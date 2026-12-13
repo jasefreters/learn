@@ -775,8 +775,8 @@ const Topics = (() => {
     'lucky-dip':       { title: 'Lucky Dip',          emoji: '🎒', make: luckyDip,       goal: 'Respond to questions, collect information and discuss possible outcomes of activities' },
     'letters':         { title: 'Letters & Sounds',   emoji: '🔤', make: letters,        goal: 'Phonic knowledge' },
     // Read-aloud levels: played on read.html (they listen to the child reading).
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`read-${n}`, {
-      title: `Read Aloud ${n}`, emoji: '📖', page: 'read.html', level: n,
+    ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((n) => [`read-${n}`, {
+      title: typeof READINGS !== 'undefined' ? READINGS[n].title : `Read Aloud ${n}`, emoji: typeof READINGS !== 'undefined' ? READINGS[n].emoji : '📖', page: 'read.html', level: n,
       goal: `Reading fluency and accuracy · ${typeof READINGS !== 'undefined' ? READINGS[n].focus : ''}`,
     }])),
   };
@@ -806,7 +806,7 @@ const Topics = (() => {
     ] },
     { title: 'Reading', emoji: '📖', colour: '#f3e8ff', areas: [
       { id: 'letters-sounds', title: 'Letters & Reading', emoji: '🔤', syllabus: 'Phonic knowledge · Reading fluency', colour: '#e4c1f9',
-        skills: ['letters', 'read-1', 'read-2', 'read-3'], s1: ['read-4', 'read-5', 'read-6', 'read-7'] },
+        skills: ['letters', 'read-0', 'read-1', 'read-2', 'read-3'], s1: ['read-4', 'read-5', 'read-6', 'read-7'] },
     ] },
   ];
 

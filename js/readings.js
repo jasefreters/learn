@@ -1,10 +1,26 @@
 // Read-aloud texts, written for Let's Learn (original, free to use).
 // Each level only uses sounds from that level and the ones before it, following the
 // usual phonics order, so children can sound words out instead of guessing.
-// Levels 1–3: Early Stage 1 (ages 4–5). Levels 4–7: Stage 1 (ages 6–7).
+// Levels 0–3: Early Stage 1 (ages 4–5). Level 0 is predictable text (a repeated pattern
+// with pictures). Levels 4–7: Stage 1 (ages 6–7).
 // Level 7 adds a question to answer after reading.
 
 const READINGS = {
+  0: {
+    title: 'Pattern Books', emoji: '🐶', focus: 'Predictable text: a repeated sentence pattern with picture support',
+    texts: [
+      { text: 'I see a cat. I see a dog. I see a fish.', pic: ['🐱', '🐶', '🐟'] },
+      { text: 'I like apples. I like bananas. I like grapes.', pic: ['🍎', '🍌', '🍇'] },
+      { text: 'Here is my mum. Here is my dad. Here is my dog.', pic: ['👩', '👨', '🐶'] },
+      { text: 'I can run. I can jump. I can swim.', pic: ['🏃', '🤸', '🏊'] },
+      { text: 'Look at the red car. Look at the blue car. Look at the yellow car.', pic: ['🚗', '🚙', '🚕'] },
+      { text: 'The cat is little. The dog is big. The elephant is very big!', pic: ['🐱', '🐕', '🐘'] },
+      { text: 'Mum has a hat. Dad has a hat. I have a hat too!', pic: ['👒', '🎩', '🧢'] },
+      { text: 'I am going to the beach. I am going to the park. I am going home.', pic: ['🏖️', '🛝', '🏠'] },
+      { text: 'Can you see the bird? Can you see the bee? Can you see the frog?', pic: ['🐦', '🐝', '🐸'] },
+      { text: 'One star. Two stars. Three stars!', pic: ['⭐', '⭐⭐', '⭐⭐⭐'] },
+    ],
+  },
   1: {
     title: 'Short Sounds', emoji: '🐱', focus: 'Short vowel words (CVC)',
     texts: [

@@ -2,10 +2,16 @@
 <html lang="en-AU">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Let's Learn!</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌈</text></svg>">
-  <link rel="stylesheet" href="css/styles.css?v=202612131403">
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=202612131417">
 </head>
 <body>
   <header class="hero" id="hero">
@@ -66,15 +72,15 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=202612131403"></script>
-  <script src="js/rules.js?v=202612131403"></script>
-  <script src="js/sound.js?v=202612131403"></script>
-  <script src="js/avatar.js?v=202612131403"></script>
-  <script src="js/game.js?v=202612131403"></script>
-  <script src="js/draw.js?v=202612131403"></script>
-  <script src="js/readings.js?v=202612131403"></script>
-  <script src="js/skills.js?v=202612131403"></script>
-  <script src="js/skills-s1.js?v=202612131403"></script>
+  <script src="js/config.js?v=202612131417"></script>
+  <script src="js/rules.js?v=202612131417"></script>
+  <script src="js/sound.js?v=202612131417"></script>
+  <script src="js/avatar.js?v=202612131417"></script>
+  <script src="js/game.js?v=202612131417"></script>
+  <script src="js/draw.js?v=202612131417"></script>
+  <script src="js/readings.js?v=202612131417"></script>
+  <script src="js/skills.js?v=202612131417"></script>
+  <script src="js/skills-s1.js?v=202612131417"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -149,9 +155,9 @@
 
     // Where each group's landmark stands on the island (percent of the map's width / height).
     const SPOTS = {
-      'how-many': [28, 27], 'put-together': [50, 26], 'patterns-sharing': [65, 36],
-      'long-short': [86, 46], 'flat-shapes': [66, 66], 'solid-shapes': [56, 84],
-      'heavy-time': [33, 64], 'graphs-guessing': [14, 47], 'letters-sounds': [50, 46],
+      'how-many': [21, 31], 'put-together': [40, 22], 'patterns-sharing': [60, 22],
+      'long-short': [82, 35], 'graphs-guessing': [13, 60], 'letters-sounds': [49, 55],
+      'heavy-time': [31, 76], 'solid-shapes': [57, 81], 'flat-shapes': [78, 68],
     };
 
     const renderHome = (p) => {
@@ -173,16 +179,15 @@
         const started = ids.some((id) => p.activityStars[id]);
         const [x, y] = SPOTS[a.id] || [50, 50];
         const badge = done === ids.length
-          ? `<span class="spot-badge gold"><img src="img/ui/trophy.png" alt="">All done!</span>`
+          ? `<span class="spot-badge gold"><img src="img/ui/trophy.png" alt="All done"></span>`
           : started ? `<span class="spot-badge"><img src="img/ui/trophy.png" alt="">${done}/${ids.length}</span>`
-          : '<span class="spot-badge new">✨ New</span>';
+          : '<span class="spot-badge new" title="New">✨<span class="visually-hidden">New</span></span>';
         return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
             style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           <img class="spot-img" src="img/places/${a.id}.png" alt="">
           <span class="spot-name">${a.title}</span>${badge}</a>`;
       }).join('') + `
-        <div class="map-me" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg' })}
-          <span class="bubble">Hi ${Learn.esc(p.name)}! Where shall we go?</span></div>`;
+        <div class="map-me" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg' })}</div>`;
       document.querySelectorAll('.spot').forEach((spot) => spot.addEventListener('click', (e) => {
         e.preventDefault();
         Learn.sayThenGo(spot, spot.dataset.name, spot.getAttribute('href'));

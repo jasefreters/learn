@@ -661,3 +661,111 @@ body.dress-page { background: radial-gradient(circle at 15% 12%, #ffffff55 0 6%,
 /* Grown-ups: reading chart */
 .reading-chart { width: 100%; max-width: 520px; height: auto; background: #fff; border-radius: 12px; }
 .reading-summary { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0; font-family: system-ui, sans-serif; }
+.rate-card { display: inline-flex; align-items: center; gap: 12px; padding: 12px 26px; border-radius: 28px; background: #fff; box-shadow: 0 6px 0 #2d2a4a22; animation: pop .5s; }
+.rate-icon { font-size: 2.4rem; }
+.rate-number { font-size: 3.2rem; font-weight: bold; color: #1d5fd1; }
+.rate-label { font-size: 1.3rem; font-weight: bold; }
+.pic-strip { display: flex; gap: 18px; justify-content: center; font-size: clamp(2.6rem, 8vw, 4rem); }
+.pic-strip:empty { display: none; }
+.pic-strip span { padding: 4px 14px; border-radius: 22px; background: #fff; box-shadow: 0 4px 0 #2d2a4a1f; }
+
+/* Map: smaller landmarks, small badges, less clutter */
+.spot { width: 11.5%; }
+.spot-name { font-size: clamp(.62rem, 1.15vw, .95rem); padding: 3px 10px; }
+.spot-badge { top: -4%; right: -6%; padding: 2px 6px 2px 2px; font-size: clamp(.6rem, 1vw, .85rem); }
+.spot-badge.gold { padding: 2px; }
+.spot-badge.new { width: clamp(24px, 2.6vw, 34px); height: clamp(24px, 2.6vw, 34px); padding: 0; justify-content: center; border-radius: 50%; font-size: clamp(.8rem, 1.4vw, 1.1rem); background: #fff4b8; color: inherit; box-shadow: 0 2px 0 #2d2a4a33, 0 0 0 2px #ffd23f; }
+.map-me { left: 9%; top: 90%; width: 8.5%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.map { container-type: inline-size; }
+.spot-img { width: auto; max-width: 100%; max-height: 12.5cqw; }
+.spot { width: 13%; }
+.spot-img { max-height: 14cqw; }
+.spot-name { font-size: clamp(.72rem, 1.3vw, 1rem); }
+
+/* ---------- Tablets and phones ---------- */
+
+html { -webkit-text-size-adjust: 100%; }
+button, a, .choice, .word, .spot, .game-card { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.choice, .spot, .game-card, .closet-tab, .item, .look, .pill { -webkit-user-select: none; user-select: none; }
+.bar, .hud { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+body { padding-bottom: env(safe-area-inset-bottom); }
+/* Hover wobbles only where there's a mouse; on touch they "stick" after a tap. */
+@media (hover: none) {
+  a.card:hover, .game-card:hover, .icon-btn:hover, .spot:hover .spot-img { transform: none; }
+  .choice:hover { border-color: transparent; }
+}
+
+/* iPad portrait and small laptops */
+@media (max-width: 1024px) {
+  .game-page .play { grid-template-columns: minmax(120px, 18%) 1fr; }
+  .choice { min-width: 110px; min-height: 110px; font-size: 3.2rem; }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+  .bar { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .bar h1 { font-size: 1.2rem; }
+  .round { width: 48px; height: 48px; font-size: 1.4rem; }
+  .face { width: 48px; height: 48px; }
+  .face .avatar-svg.mini { width: 92px; height: 122px; margin: -6px 0 0 -22px; }
+  .wallet { padding: 2px 12px 2px 4px; font-size: 1.2rem; }
+  .wallet .ui-icon { width: 34px; height: 34px; }
+  .sound-btn .ui-icon { width: 30px; height: 30px; }
+  .hud { border-radius: 26px; gap: 6px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .hud-stat { font-size: 1.1rem; padding: 2px 10px 2px 2px; }
+  .hud-stat .ui-icon { width: 34px; height: 34px; }
+  .icon-btn { width: 50px; height: 50px; }
+  .icon-btn img { width: 40px; height: 40px; }
+  .game-page .play { padding: 0 10px 30px; gap: 8px; }
+  .board { padding: 12px 10px 18px; border-radius: 26px; gap: 12px; }
+  .buddy { width: 84px; margin: 0 auto -6px; }
+  .prompt { font-size: 1.35rem; }
+  .choices { gap: 10px; }
+  .choice { min-width: 88px; min-height: 88px; font-size: 2.6rem; padding: 8px; border-radius: 22px; }
+  .choice.words { min-height: 60px; font-size: 1.25rem; padding: 10px 16px; }
+  .choices.column .choice { min-width: 92vw; }
+  .stone { width: 34px; height: 26px; }
+  .big-slots { font-size: 2.2rem; }
+  .walker img { width: 34px; height: 34px; }
+  .passage { font-size: 1.5rem; padding: 12px 14px; }
+  .rate-number { font-size: 2.4rem; }
+  .page { padding: 0 12px 40px; }
+  .place-hero { gap: 12px; }
+  .games { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .game-card { padding: 14px 8px 10px; }
+  .sticker { width: 76px; height: 76px; font-size: 2.4rem; }
+  .game-name { font-size: 1.05rem; }
+  .dressing-room { padding: 0 10px 30px; gap: 14px; }
+  .closet-tab { min-width: 64px; min-height: 64px; font-size: .8rem; padding: 6px 6px 4px; }
+  .closet-tab img { width: 32px; height: 32px; }
+  .closet-tab .tab-emoji { font-size: 1.5rem; line-height: 32px; }
+  .closet-panel { padding: 12px 10px 18px; }
+  .look-label { width: 100%; }
+  .items, .shop-items { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .item { min-height: 96px; }
+  .item-img, .shop-items .item-img { width: 64px; height: 64px; }
+  .panel { padding: 18px 16px 22px; }
+  .panel-icon { font-size: 3.6rem; }
+  .form-card { margin: 12px; }
+}
+
+/* Phones: the island becomes a two-column list of landmarks (must come after the map sizes above). */
+@media (max-width: 720px) {
+  .map { container-type: normal; aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 14px; border-radius: 28px; }
+  .spot { position: relative; left: auto !important; top: auto !important; width: auto; transform: none; padding: 10px 6px 12px; border-radius: 24px; background: #ffffffd9; box-shadow: 0 4px 0 #1a7fa433; }
+  .spot-img { width: auto; max-width: 80%; height: 96px; max-height: none; object-fit: contain; }
+  .spot-name { margin-top: 4px; font-size: .95rem; white-space: normal; }
+  .spot-badge { top: 6px; right: 6px; }
+  .spot-badge.new { width: 30px; height: 30px; font-size: 1rem; }
+  .map-me { display: none; }
+}
+
+/* Phones: games stack in one column, avatar small on top (after the tablet rule above). */
+@media (max-width: 760px) {
+  .game-page .play { grid-template-columns: 1fr; }
+  .buddy { position: static; width: 78px; margin: 0 auto -10px; }
+  .bar h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress { justify-content: center; gap: 10px; }
+  .walker { bottom: 18px; }
+}

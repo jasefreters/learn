@@ -2,21 +2,27 @@
 <html lang="en-AU">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Read Aloud · Let's Learn!</title>
-  <link rel="stylesheet" href="css/styles.css?v=202612131403">
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=202612131417">
 </head>
 <body class="game-page">
-  <script src="js/config.js?v=202612131403"></script>
-  <script src="js/rules.js?v=202612131403"></script>
-  <script src="js/sound.js?v=202612131403"></script>
-  <script src="js/avatar.js?v=202612131403"></script>
-  <script src="js/game.js?v=202612131403"></script>
-  <script src="js/readings.js?v=202612131403"></script>
-  <script src="js/draw.js?v=202612131403"></script>
-  <script src="js/skills.js?v=202612131403"></script>
-  <script src="js/skills-s1.js?v=202612131403"></script>
-  <script src="js/listen.js?v=202612131403"></script>
+  <script src="js/config.js?v=202612131417"></script>
+  <script src="js/rules.js?v=202612131417"></script>
+  <script src="js/sound.js?v=202612131417"></script>
+  <script src="js/avatar.js?v=202612131417"></script>
+  <script src="js/game.js?v=202612131417"></script>
+  <script src="js/readings.js?v=202612131417"></script>
+  <script src="js/draw.js?v=202612131417"></script>
+  <script src="js/skills.js?v=202612131417"></script>
+  <script src="js/skills-s1.js?v=202612131417"></script>
+  <script src="js/listen.js?v=202612131417"></script>
   <script>
     // read.html?skill=read-3 : the child reads a text out loud and the device listens.
     // A round is 3 readings. Read 2 of them well (and answer the question on level 7)
@@ -27,8 +33,8 @@
     let p = skill ? Learn.requirePlayer() : null;
     if (!skill) location.replace('index.html');
 
-    const level = skill && skill.level;
-    const pack = level && READINGS[level];
+    const level = skill ? skill.level : null;
+    const pack = level !== null ? READINGS[level] : null;
     const area = skill && Topics.areaOf(id);
     const back = area ? `area.html?id=${area.id}` : 'index.html';
     const passMark = () => (p.level === 'little' ? 70 : 80);
@@ -56,6 +62,7 @@
       p = Learn.player();
       $('slots').innerHTML = Learn.starSlots(p.activityStars[id] || 0);
       $('practice').hidden = !Rules.isDone(p, id) && Rules.skillsForAge(p.age).includes(id);
+      if (!Rules.skillsForAge(p.age).includes(id)) $('practice').textContent = '🎯 Practice mode: this level is for a different age.';
       const pet = p.wearing.pet ? `<img src="img/items/${p.wearing.pet}.png" alt="">` : '🐾';
       $('path').innerHTML = [...Array(ROUND)].map((_, i) => {
         const state = i < results.length ? (results[i] ? 'good' : 'ok') : '';
@@ -67,6 +74,7 @@
 
     // The text, one tappable word at a time (tap a word to hear it).
     const showText = (marks) => {
+      $('pics').innerHTML = current.pic ? current.pic.map((e) => `<span>${e}</span>`).join('') : '';
       const words = Listen.tokens(current.text).length ? current.text.split(/\s+/) : [];
       $('passage').innerHTML = words.map((w, i) => {
         const cls = marks ? (marks[i] && marks[i].right ? 'read-right' : 'read-miss') : '';
@@ -135,19 +143,22 @@
     };
 
     // Mark the words, save the reading, then (level 7) ask the question.
+    // Score the reading. Children only see their reading rate (words per minute);
+    // which words were right stays behind the scenes (it decides stars, and grown-ups
+    // see accuracy on their page).
     const scoreReading = (heard, seconds) => {
       const r = Listen.check(current.text, heard.words, seconds);
-      showText(r.words);
       Learn.act({ t: 'reading', level, text: current.i, total: r.total, correct: r.correct, seconds: r.seconds, at: Date.now() });
       const good = r.accuracy >= passMark();
-      buddy(good ? 'cheer' : 'oops');
-      Sound.play(good ? 'right' : 'wrong');
-      $('result').innerHTML = `<div class="read-stats">
-        <span class="stat-big">${r.correct} <small>of ${r.total} words</small></span>
-        <span class="stat-big">${Learn.icon('star', '')} ${r.accuracy}%</span>
-        <span class="stat-big">⏱ ${r.seconds}s</span></div>
-        <p class="hint">${good ? 'Great reading!' : 'Good try! Tap the orange words to hear them.'}</p>`;
-      Learn.say(good ? `Great reading! You read ${r.correct} out of ${r.total} words.` : 'Good try! Tap the orange words to hear them.');
+      buddy('cheer');
+      Sound.play('right');
+      $('result').innerHTML = `<div class="rate-card" role="status">
+          <span class="rate-icon" aria-hidden="true">⏱</span>
+          <span class="rate-number">${r.wcpm}</span>
+          <span class="rate-label">words a minute</span>
+        </div>
+        <p class="hint">${good ? 'Great reading!' : 'Good reading! Keep practising.'}</p>`;
+      Learn.say(`${good ? 'Great reading!' : 'Good reading!'} You read ${r.wcpm} words a minute.`);
       if (current.q) {
         askQuestion(good);
       } else {
@@ -210,7 +221,7 @@
     if (p && pack) {
       document.title = `${skill.title} · Let's Learn!`;
       if (area) document.body.style.setProperty('--theme', area.colour);
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(`${pack.emoji} ${Learn.esc(skill.title)}: ${Learn.esc(pack.title)}`, back)}
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(`${pack.emoji} ${Learn.esc(pack.title)}`, back)}
         <main class="play">
           <aside class="buddy" id="buddy" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg buddy-size' })}</aside>
           <section class="board">
@@ -220,9 +231,10 @@
             </div>
             <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
             <p class="prompt">Read this out loud!</p>
+            <div class="pic-strip" id="pics" aria-hidden="true"></div>
             <div class="passage" id="passage" aria-live="polite"></div>
-            <div class="controls" id="controls"></div>
             <div id="result"></div>
+            <div class="controls" id="controls"></div>
             <div id="question"></div>
           </section>
         </main>`);

@@ -227,11 +227,22 @@ const Learn = (() => {
 
   // ---------- Voice ----------
 
+  // Pick the most natural-sounding English voice this device has. Newer "Natural",
+  // "Neural", "Enhanced", "Premium" and Siri voices sound far less robotic than the defaults.
+  // Australian voices first, then British, then any English.
   let voice = null;
+  const QUALITY = [/natural/i, /neural/i, /premium/i, /enhanced/i, /siri/i, /google/i];
+  const LOCALES = ['en-AU', 'en-GB', 'en-NZ', 'en-IE', 'en-US'];
+  const score = (v) => {
+    const lang = v.lang.replace('_', '-');
+    const loc = LOCALES.indexOf(lang);
+    const q = QUALITY.findIndex((re) => re.test(v.name));
+    return (q >= 0 ? (QUALITY.length - q) * 10 : 0) + (loc >= 0 ? LOCALES.length - loc : 0) + (/karen|catherine|libby|natasha|serena|kate|sonia/i.test(v.name) ? 3 : 0);
+  };
   const findVoice = () => {
-    const voices = speechSynthesis.getVoices();
-    voice = voices.find((v) => v.lang === 'en-AU') || voices.find((v) => v.lang === 'en-GB')
-      || voices.find((v) => v.lang.startsWith('en')) || null;
+    const english = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+    english.sort((a, b) => score(b) - score(a));
+    voice = english[0] || null;
   };
   if ('speechSynthesis' in window) {
     findVoice();
@@ -242,8 +253,8 @@ const Learn = (() => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
-    u.rate = 0.85;
-    u.pitch = 1.1;
+    u.rate = 0.9;
+    u.pitch = 1.05;
     speechSynthesis.speak(u);
   };
 

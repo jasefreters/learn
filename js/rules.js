@@ -15,7 +15,7 @@ const Rules = (() => {
     'patterns', 'fair-share', 'equal-groups', 'longer', 'halfway', 'where', 'name-shape',
     'shape-spotting', 'bigger-space', 'solids', 'build-it', 'fill-it', 'heavy-light',
     'takes-longer', 'days', 'oclock', 'picture-graphs', 'lucky-dip', 'letters',
-    'read-1', 'read-2', 'read-3',
+    'read-0', 'read-1', 'read-2', 'read-3',
   ];
   const S1_SKILLS = [
     'big-numbers', 'tens-ones', 'number-line', 'skip-counting', 'number-bonds', 'add-subtract',
@@ -227,7 +227,7 @@ const Rules = (() => {
         const total = Number(op.total);
         const correct = Number(op.correct);
         const seconds = Number(op.seconds);
-        if (!(level >= 1 && level <= 7 && total >= 1 && total <= 200 && correct >= 0 && correct <= total && seconds > 0 && seconds <= 600)) {
+        if (!(level >= 0 && level <= 7 && total >= 1 && total <= 200 && correct >= 0 && correct <= total && seconds > 0 && seconds <= 600)) {
           return { ok: false, reason: 'bad-reading' };
         }
         state.readings = [...(state.readings || []), {

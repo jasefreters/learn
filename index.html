@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Let's Learn!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌈</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1>🌈 Let's Learn!</h1>
+    <p>Who's playing today?</p>
+  </header>
+
+  <div class="players" id="players" role="group" aria-label="Choose a player"></div>
+
+  <nav class="me-bar">
+    <a class="pill" href="me.html">🧸 My Avatar <span class="badge" id="reward-badge" hidden></span></a>
+    <a class="pill" href="shop.html">🛍️ Star Shop</a>
+  </nav>
+
+  <main class="cards">
+    <a class="card counting" href="counting.html" data-activity="counting"><span class="icon">🔢</span>Counting<span class="slots"></span></a>
+    <a class="card letters" href="letters.html" data-activity="letters"><span class="icon">🔤</span>Letters<span class="slots"></span></a>
+    <a class="card shapes" href="shapes.html" data-activity="shapes"><span class="icon">🎨</span>Shapes &amp; Colours<span class="slots"></span></a>
+  </main>
+
+  <script src="js/game.js"></script>
+  <script>
+    const render = () => {
+      const all = Learn.players();
+      const me = Learn.player();
+      Learn.applyBackground(me);
+
+      document.getElementById('players').innerHTML = ['little', 'big'].map((id) => {
+        const p = all[id];
+        return `<button class="player" data-id="${id}" aria-pressed="${id === me.id}">
+          ${Learn.avatarHtml(p)}
+          <b>${Learn.esc(p.name)}</b>
+          <small>age ${Learn.AGES[id]} · ⭐ ${p.wallet} · 🏆 ${p.trophies}</small>
+        </button>`;
+      }).join('');
+      document.querySelectorAll('.player').forEach((b) => b.addEventListener('click', () => {
+        Learn.choosePlayer(b.dataset.id);
+        render();
+        Learn.say(`Hi ${Learn.player().name}!`);
+      }));
+
+      const badge = document.getElementById('reward-badge');
+      badge.hidden = me.rewardsToPick === 0;
+      badge.textContent = `🎁 ${me.rewardsToPick}`;
+
+      document.querySelectorAll('[data-activity]').forEach((card) => {
+        card.querySelector('.slots').innerHTML = Learn.starSlots(me.activityStars[card.dataset.activity] || 0);
+      });
+    };
+    render();
+  </script>
+</body>
+</html>

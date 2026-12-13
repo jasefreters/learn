@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counting · Let's Learn!</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <script src="js/game.js"></script>
+  <script>
+    const THINGS = [
+      ['🍎', 'apples'], ['⭐', 'stars'], ['🐟', 'fish'], ['🌸', 'flowers'], ['🚗', 'cars'],
+      ['🐞', 'ladybugs'], ['🍓', 'strawberries'], ['🎈', 'balloons'], ['🦆', 'ducks'], ['🧁', 'cupcakes'],
+    ];
+    const group = (emoji, n) => `<span>${emoji.repeat(n)}</span>`;
+    const numberChoices = (n, min, max) =>
+      Learn.numbersNear(n, min, max, 3).map((x) => ({ key: x, html: String(x), label: String(x) }));
+
+    Learn.start({
+      title: 'Counting',
+      emoji: '🔢',
+      makeQuestion(level) {
+        const [emoji, name] = Learn.pick(THINGS);
+
+        // Big level: half the time, a simple adding question up to 10.
+        if (level === 'big' && Math.random() < 0.5) {
+          const a = Learn.rand(1, 5);
+          const b = Learn.rand(1, 5);
+          return {
+            prompt: `What is ${a} + ${b}?`,
+            say: `What is ${a} plus ${b}?`,
+            show: `<div class="things">${group(emoji, a)}<span class="plus">+</span>${group(emoji, b)}</div>`,
+            answer: a + b,
+            choices: numberChoices(a + b, 2, 10),
+          };
+        }
+
+        const max = level === 'big' ? 10 : 5;
+        const n = Learn.rand(1, max);
+        return {
+          prompt: `How many ${name}?`,
+          show: `<div class="things">${[...Array(n)].map(() => `<span>${emoji}</span>`).join('')}</div>`,
+          answer: n,
+          choices: numberChoices(n, 1, max),
+        };
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Avatar · Let's Learn!</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="round" href="index.html" aria-label="Home">🏠</a>
+    <h1>🧸 My Avatar</h1>
+    <div class="wallet" id="trophies"></div>
+  </header>
+
+  <main class="page">
+    <section class="me-card">
+      <div class="me-big" id="preview"></div>
+      <label class="name-field">My name <input id="name" maxlength="16" autocomplete="off"></label>
+    </section>
+
+    <p class="reward-banner" id="banner" hidden></p>
+
+    <h2>Animals</h2>
+    <div class="items" id="animals"></div>
+
+    <h2>Backgrounds</h2>
+    <div class="items" id="backgrounds"></div>
+
+    <h2>Hats</h2>
+    <div class="items" id="hats"></div>
+  </main>
+
+  <script src="js/game.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // Locked things can be unlocked with a trophy; unlocked ones are just picked.
+    const choose = (kind, value) => {
+      const p = Learn.player();
+      const has = kind === 'avatar' ? Learn.hasAvatar(p, value) : Learn.hasBackground(p, value);
+      if (!has) {
+        if (p.rewardsToPick === 0) {
+          Learn.say('Win a trophy to unlock this one!');
+          return;
+        }
+        p.rewardsToPick -= 1;
+        p.unlocked.push(value);
+        Learn.confetti(['🎁', '✨', '🏆']);
+        Learn.say('Unlocked!');
+      }
+      if (kind === 'avatar') p.avatar = value;
+      else p.background = value;
+      Learn.savePlayer(p);
+      render();
+    };
+
+    const render = () => {
+      const p = Learn.player();
+      Learn.applyBackground(p);
+      $('trophies').textContent = `🏆 ${p.trophies}`;
+      $('preview').innerHTML = Learn.avatarHtml(p);
+      if (document.activeElement !== $('name')) $('name').value = p.name;
+
+      $('banner').hidden = p.rewardsToPick === 0;
+      $('banner').textContent = `🏆 You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Tap a 🔒 to choose.`;
+
+      const animals = [...Learn.AVATARS.free, ...Learn.AVATARS.trophy];
+      $('animals').innerHTML = animals.map((a) => {
+        const locked = !Learn.hasAvatar(p, a);
+        return `<button class="item ${locked ? 'locked' : ''}" data-kind="avatar" data-value="${a}"
+          aria-pressed="${p.avatar === a}" aria-label="${locked ? 'Locked animal' : 'Animal'}">
+          <span class="item-art">${a}</span>${locked ? '<span class="lock">🔒</span>' : ''}</button>`;
+      }).join('');
+
+      $('backgrounds').innerHTML = Object.entries(Learn.BACKGROUNDS).map(([id, bg]) => {
+        const locked = !Learn.hasBackground(p, id);
+        return `<button class="item ${locked ? 'locked' : ''}" data-kind="background" data-value="${id}"
+          aria-pressed="${p.background === id}" aria-label="${bg.name} background${locked ? ', locked' : ''}">
+          <span class="swatch" style="background:${bg.css}"></span><small>${bg.name}</small>
+          ${locked ? '<span class="lock">🔒</span>' : ''}</button>`;
+      }).join('');
+
+      const hats = Learn.SHOP.filter((item) => item.type === 'hat' && p.owned.includes(item.id));
+      $('hats').innerHTML = hats.length === 0
+        ? '<p class="hint">Buy hats with your stars in the <a href="shop.html">🛍️ Star Shop</a>!</p>'
+        : [{ id: null, emoji: '🚫', name: 'No hat' }, ...hats].map((h) =>
+            `<button class="item" data-kind="hat" data-value="${h.id || ''}" aria-pressed="${p.hat === h.id}">
+              <span class="item-art">${h.emoji}</span><small>${h.name}</small></button>`).join('');
+
+      document.querySelectorAll('.item[data-kind]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.kind === 'hat') {
+          const me = Learn.player();
+          me.hat = b.dataset.value || null;
+          Learn.savePlayer(me);
+          render();
+        } else {
+          choose(b.dataset.kind, b.dataset.value);
+        }
+      }));
+    };
+
+    $('name').addEventListener('input', () => {
+      const p = Learn.player();
+      p.name = $('name').value.trim() || (p.id === 'big' ? 'Big' : 'Little');
+      Learn.savePlayer(p);
+    });
+    render();
+  </script>
+</body>
+</html>

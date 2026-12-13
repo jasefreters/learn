@@ -4,34 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My Avatar · Let's Learn!</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=202612131403">
 </head>
 <body>
-  <script src="js/config.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/avatar.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/config.js?v=202612131403"></script>
+  <script src="js/rules.js?v=202612131403"></script>
+  <script src="js/sound.js?v=202612131403"></script>
+  <script src="js/avatar.js?v=202612131403"></script>
+  <script src="js/game.js?v=202612131403"></script>
   <script>
     const first = Learn.requirePlayer();
     if (first) {
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('🧸 My Avatar')}
-        <main class="page">
-          <div class="dress-up">
-            <div class="me-big" id="preview"></div>
-            <div class="dress-side">
-              <p class="hint">Changing how you look is free! Buy clothes and pets in the <a href="shop.html">🛍️ Star Shop</a>.</p>
-              <div id="rewards"></div>
-            </div>
-          </div>
-          <h2>🙂 Me</h2>
-          <div id="looks"></div>
-          <h2>👕 My wardrobe</h2>
-          <div id="wardrobe"></div>
-          <h2>🖼️ Backgrounds</h2>
-          <div class="items" id="backgrounds"></div>
+      document.body.classList.add('dress-page');
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('My Avatar')}
+        <main class="dressing-room">
+          <section class="stage" id="stage" aria-label="My avatar">
+            <div class="stage-avatar" id="preview"></div>
+            <div class="stage-floor"></div>
+            <p class="name-plate" id="name-plate"></p>
+          </section>
+          <section class="closet">
+            <nav class="closet-tabs" role="tablist" aria-label="Change my avatar">
+              <button class="closet-tab" role="tab" data-panel="rewards" id="tab-rewards" hidden><img src="img/ui/gift.png" alt=""><span>Rewards</span></button>
+              <button class="closet-tab" role="tab" data-panel="looks"><span class="tab-emoji">🙂</span><span>Me</span></button>
+              <button class="closet-tab" role="tab" data-panel="wardrobe"><img src="img/ui/wardrobe.png" alt=""><span>Wardrobe</span></button>
+              <button class="closet-tab" role="tab" data-panel="backgrounds"><span class="tab-emoji">🏝️</span><span>Backgrounds</span></button>
+              <a class="closet-tab shop-tab" href="shop.html"><img src="img/ui/shop.png" alt=""><span>Shop</span></a>
+            </nav>
+            <div class="closet-panel" id="panel-rewards" role="tabpanel"><div id="rewards"></div></div>
+            <div class="closet-panel" id="panel-looks" role="tabpanel"><p class="hint">Changing how you look is free!</p><div id="looks"></div></div>
+            <div class="closet-panel" id="panel-wardrobe" role="tabpanel"><div id="wardrobe"></div></div>
+            <div class="closet-panel" id="panel-backgrounds" role="tabpanel"><div class="items" id="backgrounds"></div></div>
+          </section>
         </main>`);
     }
+    let openPanel = location.hash === '#rewards' ? 'rewards' : 'looks';
+    const showPanel = () => {
+      document.querySelectorAll('.closet-tab[data-panel]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.panel === openPanel)));
+      document.querySelectorAll('.closet-panel').forEach((p) => { p.hidden = p.id !== `panel-${openPanel}`; });
+    };
+    document.addEventListener('click', (e) => {
+      const tab = e.target.closest('.closet-tab[data-panel]');
+      if (tab) { openPanel = tab.dataset.panel; Sound.play('tap'); showPanel(); }
+    });
     const $ = (id) => document.getElementById(id);
 
     const LOOK_LABELS = { skin: 'Skin', height: 'Height', hair: 'Hair', hairColour: 'Hair colour', eyes: 'Eyes' };
@@ -52,16 +67,22 @@
     const render = () => {
       const p = Learn.player();
       if (!p) return;
-      Learn.applyBackground(p);
       Learn.fillBar();
-      $('preview').innerHTML = Avatar.of(p, { cls: 'avatar-svg big-size' });
+      // The chosen background shows behind the avatar on the stage, not on the whole page.
+      $('stage').style.background = (Rules.BACKGROUNDS[p.background] || Rules.BACKGROUNDS.sunny).css;
+      $('preview').innerHTML = Avatar.of(p, { cls: 'avatar-svg stage-size' });
+      $('name-plate').textContent = p.name;
+      $('tab-rewards').hidden = p.rewardsToPick === 0;
+      $('tab-rewards').querySelector('span').textContent = p.rewardsToPick ? `Rewards (${p.rewardsToPick})` : 'Rewards';
+      if (openPanel === 'rewards' && p.rewardsToPick === 0) openPanel = 'looks';
+      showPanel();
 
       // Trophy rewards
       const rewardItems = Rules.ITEMS.filter((it) => it.trophy && !p.unlocked.includes(it.id));
       const rewardBgs = Object.entries(Rules.BACKGROUNDS).filter(([id, bg]) => !bg.free && !p.unlocked.includes(id));
       $('rewards').innerHTML = p.rewardsToPick > 0 ? `
         <div class="reward-box" id="reward-anchor">
-          <p class="reward-banner">🏆 You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Pick one:</p>
+          <p class="reward-banner"><img class="ui-icon" src="img/ui/trophy.png" alt=""> You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Pick one:</p>
           <div class="items">
             ${rewardItems.map((it) => `<button class="item" data-unlock="${it.id}" data-name="${it.name}">
               <span class="item-art">${Avatar.itemImg(it.id)}</span><small>${it.name}</small></button>`).join('')}
@@ -88,7 +109,7 @@
         const mine = Rules.ITEMS.filter((it) => it.slot === slot && Rules.has(p, it.id));
         if (!mine.length) return '';
         const none = MUST_WEAR.includes(slot) ? '' : `<button class="item" data-wear="${slot}" data-item="" aria-pressed="${!p.wearing[slot]}"><span class="item-art">🚫</span><small>None</small></button>`;
-        return `<h3>${SLOT_LABELS[slot]}</h3><div class="items">${none}${mine.map((it) => {
+        return `<h3 class="shelf">${SLOT_LABELS[slot]}</h3><div class="items">${none}${mine.map((it) => {
           const art = Avatar.hasPicture(it) ? Avatar.itemImg(it.id) : Avatar.svg(p.look, { ...p.wearing, [slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
           return `<button class="item" data-wear="${slot}" data-item="${it.id}" aria-pressed="${p.wearing[slot] === it.id}">
             <span class="item-art">${art}</span><small>${it.name}</small></button>`;
@@ -115,7 +136,6 @@
     if (first) {
       window.addEventListener('learn:update', render);
       render();
-      if (location.hash === '#rewards' && $('reward-anchor')) $('reward-anchor').scrollIntoView({ behavior: 'smooth' });
     }
   </script>
 </body>

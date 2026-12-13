@@ -15,6 +15,7 @@ const Rules = (() => {
     'patterns', 'fair-share', 'equal-groups', 'longer', 'halfway', 'where', 'name-shape',
     'shape-spotting', 'bigger-space', 'solids', 'build-it', 'fill-it', 'heavy-light',
     'takes-longer', 'days', 'oclock', 'picture-graphs', 'lucky-dip', 'letters',
+    'read-1', 'read-2', 'read-3',
   ];
   const S1_SKILLS = [
     'big-numbers', 'tens-ones', 'number-line', 'skip-counting', 'number-bonds', 'add-subtract',
@@ -23,7 +24,9 @@ const Rules = (() => {
     'shape-sorter', 'shape-puzzles', 'turns', 'slide-flip', 'tile-it', 'rows-columns',
     'solid-names', 'solid-features', 'cube-builder', 'fill-pour', 'pack-box',
     'balance', 'time-units', 'months', 'half-past', 'quarter-past', 'data-s1', 'chance-s1',
+    'read-4', 'read-5', 'read-6', 'read-7',
   ];
+  const READINGS_KEPT = 300; // reading-rate records kept per child
   const AGES = [4, 5, 6, 7];
   const stageForAge = (age) => (age <= 5 ? 'ES1' : 'S1');
   // Within ES1, 4-year-olds get the gentler version of each game.
@@ -151,6 +154,7 @@ const Rules = (() => {
     look: { ...DEFAULT_LOOK },
     wearing: { top: 'tee-white', bottom: 'pants-blue', shoes: 'shoes-basic' },
     background: 'sunny',
+    readings: [],
     ops: [],
   });
   const has = (state, id) => {
@@ -215,6 +219,21 @@ const Rules = (() => {
         const it = item(op.item);
         if (!it || it.slot !== op.slot || !has(state, op.item)) return { ok: false, reason: 'not-owned' };
         state.wearing[op.slot] = op.item;
+        return { ok: true };
+      }
+      case 'reading': {
+        // One read-aloud result, for the reading-rate chart. Numbers are checked, then kept.
+        const level = Number(op.level);
+        const total = Number(op.total);
+        const correct = Number(op.correct);
+        const seconds = Number(op.seconds);
+        if (!(level >= 1 && level <= 7 && total >= 1 && total <= 200 && correct >= 0 && correct <= total && seconds > 0 && seconds <= 600)) {
+          return { ok: false, reason: 'bad-reading' };
+        }
+        state.readings = [...(state.readings || []), {
+          at: Number(op.at) || 0, level, text: Number(op.text) || 0, total, correct,
+          seconds: Math.round(seconds * 10) / 10, wcpm: Math.round(correct / (seconds / 60)),
+        }].slice(-READINGS_KEPT);
         return { ok: true };
       }
       case 'background': {

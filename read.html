@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read Aloud · Let's Learn!</title>
+  <link rel="stylesheet" href="css/styles.css?v=202612131403">
+</head>
+<body class="game-page">
+  <script src="js/config.js?v=202612131403"></script>
+  <script src="js/rules.js?v=202612131403"></script>
+  <script src="js/sound.js?v=202612131403"></script>
+  <script src="js/avatar.js?v=202612131403"></script>
+  <script src="js/game.js?v=202612131403"></script>
+  <script src="js/readings.js?v=202612131403"></script>
+  <script src="js/draw.js?v=202612131403"></script>
+  <script src="js/skills.js?v=202612131403"></script>
+  <script src="js/skills-s1.js?v=202612131403"></script>
+  <script src="js/listen.js?v=202612131403"></script>
+  <script>
+    // read.html?skill=read-3 : the child reads a text out loud and the device listens.
+    // A round is 3 readings. Read 2 of them well (and answer the question on level 7)
+    // to fill a star. Every reading's speed and accuracy is saved for the grown-ups page.
+    const ROUND = 3;
+    const id = new URLSearchParams(location.search).get('skill');
+    const skill = Topics.SKILLS[id];
+    let p = skill ? Learn.requirePlayer() : null;
+    if (!skill) location.replace('index.html');
+
+    const level = skill && skill.level;
+    const pack = level && READINGS[level];
+    const area = skill && Topics.areaOf(id);
+    const back = area ? `area.html?id=${area.id}` : 'index.html';
+    const passMark = () => (p.level === 'little' ? 70 : 80);
+    const $ = (x) => document.getElementById(x);
+
+    let order = [];
+    let current = null;
+    let results = [];
+
+    const pickText = () => {
+      if (!order.length) order = Learn.shuffle(pack.texts.map((_, i) => i));
+      const i = order.pop();
+      const t = pack.texts[i];
+      return typeof t === 'string' ? { i, text: t } : { i, ...t };
+    };
+
+    const buddy = (mood) => {
+      const el = $('buddy');
+      el.classList.remove('cheer', 'oops', 'dance', 'listening');
+      void el.offsetWidth;
+      if (mood) el.classList.add(mood);
+    };
+
+    const showStatus = () => {
+      p = Learn.player();
+      $('slots').innerHTML = Learn.starSlots(p.activityStars[id] || 0);
+      $('practice').hidden = !Rules.isDone(p, id) && Rules.skillsForAge(p.age).includes(id);
+      const pet = p.wearing.pet ? `<img src="img/items/${p.wearing.pet}.png" alt="">` : '🐾';
+      $('path').innerHTML = [...Array(ROUND)].map((_, i) => {
+        const state = i < results.length ? (results[i] ? 'good' : 'ok') : '';
+        const here = i === Math.min(results.length, ROUND - 1) ? `<span class="walker">${pet}</span>` : '';
+        return `<li class="${state}"><span class="stone">${state === 'good' ? '✓' : state === 'ok' ? '•' : ''}</span>${here}</li>`;
+      }).join('');
+      Learn.fillBar();
+    };
+
+    // The text, one tappable word at a time (tap a word to hear it).
+    const showText = (marks) => {
+      const words = Listen.tokens(current.text).length ? current.text.split(/\s+/) : [];
+      $('passage').innerHTML = words.map((w, i) => {
+        const cls = marks ? (marks[i] && marks[i].right ? 'read-right' : 'read-miss') : '';
+        return `<button class="word ${cls}" data-word="${Learn.esc(w.replace(/[^A-Za-z']/g, ''))}">${Learn.esc(w)}</button>`;
+      }).join(' ');
+      document.querySelectorAll('.word').forEach((b) => b.addEventListener('click', () => { Sound.play('tap'); Learn.say(b.dataset.word); }));
+    };
+
+    const setControls = (mode, onNext) => {
+      $('controls').innerHTML = {
+        ready: '<button class="pill go-pill mic" id="go-read">🎤 Start reading</button><button class="pill" id="hear">🔊 Hear it</button>',
+        recording: '<button class="pill mic recording" id="done-read">⏹ I\'m done!</button>',
+        thinking: '<p class="thinking">👂 Listening… <span class="dots-anim"><i></i><i></i><i></i></span></p>',
+        result: '<button class="pill go-pill" id="next-read">Next ➜</button><button class="pill" id="again-read">🔁 Try again</button>',
+      }[mode];
+      const on = (x, f) => { if ($(x)) $(x).addEventListener('click', f); };
+      on('go-read', startReading);
+      on('done-read', finishReading);
+      on('hear', () => { Sound.play('tap'); Learn.say(current.text); });
+      on('next-read', () => { Sound.play('tap'); onNext(); });
+      on('again-read', () => { showText(); $('result').innerHTML = ''; setControls('ready'); });
+    };
+
+    const nextText = () => {
+      current = pickText();
+      $('result').innerHTML = '';
+      $('question').innerHTML = '';
+      showText();
+      setControls('ready');
+      buddy(null);
+      Learn.say('Read this out loud. Tap start when you are ready.');
+    };
+
+    let autoStop = null;
+    const startReading = async () => {
+      try {
+        await Listen.start();
+      } catch (err) {
+        Learn.panel({ icon: '🎤', title: 'I need the microphone',
+          text: 'Ask a grown-up to allow the microphone for this website, then try again.', buttons: [{ label: 'OK' }] });
+        return;
+      }
+      Sound.play('pop');
+      buddy('listening');
+      setControls('recording');
+      autoStop = setTimeout(finishReading, 90000);
+    };
+
+    const finishReading = async () => {
+      clearTimeout(autoStop);
+      if (!Listen.recording()) return;
+      setControls('thinking');
+      let heard;
+      let seconds;
+      try {
+        const rec = await Listen.stop();
+        seconds = rec.seconds;
+        heard = await Listen.transcribe(rec.audio);
+      } catch (err) {
+        console.error(err);
+        setControls('ready');
+        Learn.panel({ icon: '🙉', title: "I couldn't hear that", text: 'Try again a bit closer to the device.', buttons: [{ label: 'OK' }] });
+        return;
+      }
+      scoreReading(heard, seconds);
+    };
+
+    // Mark the words, save the reading, then (level 7) ask the question.
+    const scoreReading = (heard, seconds) => {
+      const r = Listen.check(current.text, heard.words, seconds);
+      showText(r.words);
+      Learn.act({ t: 'reading', level, text: current.i, total: r.total, correct: r.correct, seconds: r.seconds, at: Date.now() });
+      const good = r.accuracy >= passMark();
+      buddy(good ? 'cheer' : 'oops');
+      Sound.play(good ? 'right' : 'wrong');
+      $('result').innerHTML = `<div class="read-stats">
+        <span class="stat-big">${r.correct} <small>of ${r.total} words</small></span>
+        <span class="stat-big">${Learn.icon('star', '')} ${r.accuracy}%</span>
+        <span class="stat-big">⏱ ${r.seconds}s</span></div>
+        <p class="hint">${good ? 'Great reading!' : 'Good try! Tap the orange words to hear them.'}</p>`;
+      Learn.say(good ? `Great reading! You read ${r.correct} out of ${r.total} words.` : 'Good try! Tap the orange words to hear them.');
+      if (current.q) {
+        askQuestion(good);
+      } else {
+        setControls('result', () => recordResult(good));
+      }
+      window.__lastCheck = r;
+    };
+
+    const askQuestion = (readWell) => {
+      $('controls').innerHTML = '';
+      $('question').innerHTML = `<p class="prompt">${Learn.esc(current.q)}</p><div class="choices words-choices">${
+        Learn.shuffle(current.choices).map((c) => `<button class="choice words" data-c="${Learn.esc(c)}">${Learn.esc(c)}</button>`).join('')}</div>`;
+      setTimeout(() => Learn.say(`${current.q} ${current.choices.join(', or, ')}?`), 1800);
+      let missed = false;
+      document.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.c !== current.answer) { missed = true; b.classList.add('wrong'); b.disabled = true; Sound.play('wrong'); Learn.say('Try again!'); return; }
+        b.classList.add('right');
+        Sound.play('right');
+        Learn.say('Yes!');
+        setControls('result', () => recordResult(readWell && !missed));
+      }));
+    };
+
+    const recordResult = (good) => {
+      results.push(good);
+      showStatus();
+      if (results.length < ROUND) { nextText(); return; }
+      const passed = results.filter(Boolean).length;
+      results = [];
+      if (passed < 2) {
+        buddy('oops');
+        Learn.say("So close! Let's read some more.");
+        Learn.panel({ icon: Learn.icon('star', ''), title: 'So close!', text: `You read ${passed} of ${ROUND} really well. Read 2 well to fill a star.`, buttons: [{ label: 'Keep reading', onClick: nextText }] });
+        showStatus();
+        return;
+      }
+      const r = Learn.act({ t: 'star', skill: id });
+      showStatus();
+      if (!r.ok) {
+        Learn.panel({ icon: '🎯', title: 'Great practice!', text: 'Your reading is getting stronger!', buttons: [{ label: 'Keep reading', onClick: nextText }, { label: 'Pick another game', plain: true, href: back }] });
+        return;
+      }
+      if (r.event === 'trophy') {
+        buddy('dance');
+        Sound.play('trophy');
+        Learn.confetti(['🏆', '📖', '⭐', '🎉'], 50);
+        Learn.say('You won a trophy for reading!');
+        Learn.panel({ big: true, icon: `<div class="trophy-show">${Learn.icon('trophy', '')}<span class="trophy-me">${Avatar.of(Learn.player(), { cls: 'avatar-svg' })}</span></div>`,
+          title: 'Reading trophy!', text: 'Pick a special reward to unlock.',
+          buttons: [{ label: '🎁 Unlock a reward', href: 'me.html#rewards' }, { label: 'Pick another game', plain: true, href: back }] });
+        return;
+      }
+      buddy('dance');
+      Sound.play('star');
+      Learn.confetti(['⭐', '📖', '✨']);
+      Learn.say('You earned a star!');
+      Learn.panel({ icon: Learn.icon('star', ''), title: 'You earned a star!', text: `${Rules.STARS_PER_ACTIVITY - (Learn.player().activityStars[id] || 0)} more for a trophy!`, buttons: [{ label: 'Keep reading', onClick: nextText }] });
+    };
+
+    if (p && pack) {
+      document.title = `${skill.title} · Let's Learn!`;
+      if (area) document.body.style.setProperty('--theme', area.colour);
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(`${pack.emoji} ${Learn.esc(skill.title)}: ${Learn.esc(pack.title)}`, back)}
+        <main class="play">
+          <aside class="buddy" id="buddy" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg buddy-size' })}</aside>
+          <section class="board">
+            <div class="progress">
+              <ol class="path" id="path" aria-label="Readings this round"></ol>
+              <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
+            </div>
+            <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
+            <p class="prompt">Read this out loud!</p>
+            <div class="passage" id="passage" aria-live="polite"></div>
+            <div class="controls" id="controls"></div>
+            <div id="result"></div>
+            <div id="question"></div>
+          </section>
+        </main>`);
+      showStatus();
+      window.addEventListener('learn:update', showStatus);
+
+      // First, get the listening model ready (downloaded once, then instant).
+      const cover = Learn.panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
+        text: 'I will listen to you read. Getting my ears ready…', buttons: [{ label: '▶ Start', onClick: nextText }] });
+      const startBtn = cover.querySelector('.pill');
+      const note = cover.querySelector('p');
+      startBtn.disabled = true;
+      Listen.prepare((pct) => { note.textContent = `Getting my ears ready… ${pct}%`; })
+        .then(() => { note.textContent = 'Ready! Read the words out loud, then tap "I\'m done".'; startBtn.disabled = false; startBtn.focus(); })
+        .catch((err) => {
+          console.error(err);
+          note.textContent = "I couldn't get my ears ready. Check the internet and reload the page.";
+        });
+    }
+  </script>
+</body>
+</html>

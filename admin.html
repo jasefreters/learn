@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grown-ups · Let's Learn!</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=202612131403">
 </head>
 <body class="admin">
   <header class="bar">
@@ -28,13 +28,14 @@
     </section>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/draw.js"></script>
-  <script src="js/skills.js"></script>
-  <script src="js/skills-s1.js"></script>
+  <script src="js/config.js?v=202612131403"></script>
+  <script src="js/rules.js?v=202612131403"></script>
+  <script src="js/sound.js?v=202612131403"></script>
+  <script src="js/game.js?v=202612131403"></script>
+  <script src="js/draw.js?v=202612131403"></script>
+  <script src="js/readings.js?v=202612131403"></script>
+  <script src="js/skills.js?v=202612131403"></script>
+  <script src="js/skills-s1.js?v=202612131403"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -66,6 +67,28 @@
 
     const title = (id) => (Topics.SKILLS[id] ? Topics.SKILLS[id].title : id);
 
+    // Reading aloud: words correct per minute over time, plus accuracy.
+    const readingHtml = (readings) => {
+      if (!readings.length) return '<p class="reading-summary">📖 No read-aloud recordings yet.</p>';
+      const last = readings.slice(-20);
+      const max = Math.max(30, ...last.map((r) => r.wcpm));
+      const x = (i) => 30 + (i / Math.max(1, last.length - 1)) * 470;
+      const y = (v) => 150 - (v / max) * 120;
+      const line = last.map((r, i) => `${x(i)},${y(r.wcpm)}`).join(' ');
+      const dots = last.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.wcpm)}" r="4" fill="#3a86ff"><title>${new Date(r.at).toLocaleDateString('en-AU')} · level ${r.level} · ${r.wcpm} words a minute · ${Math.round((r.correct / r.total) * 100)}% right</title></circle>`).join('');
+      const recent = readings.slice(-5);
+      const avg = (k) => Math.round(recent.reduce((s, r) => s + k(r), 0) / recent.length);
+      return `<div class="reading-summary"><b>📖 Reading aloud</b>
+          <span>last 5: <b>${avg((r) => r.wcpm)}</b> words a minute</span>
+          <span><b>${avg((r) => (r.correct / r.total) * 100)}%</b> words right</span>
+          <span>${readings.length} recordings · latest level ${readings[readings.length - 1].level}</span></div>
+        <svg class="reading-chart" viewBox="0 0 520 170" role="img" aria-label="Words correct per minute, last ${last.length} readings">
+          <line x1="30" y1="150" x2="500" y2="150" stroke="#ccc"/><line x1="30" y1="30" x2="30" y2="150" stroke="#ccc"/>
+          <text x="2" y="34" font-size="11" fill="#666">${max}</text><text x="10" y="150" font-size="11" fill="#666">0</text>
+          <text x="34" y="166" font-size="11" fill="#666">words correct per minute (oldest → newest)</text>
+          <polyline points="${line}" fill="none" stroke="#3a86ff" stroke-width="3"/>${dots}</svg>`;
+    };
+
     const load = async () => {
       let data;
       try {
@@ -91,6 +114,7 @@
               <td><button class="pill small" data-reset="${s.id}" data-skill="${id}">Reset</button></td></tr>`).join('')
               : '<tr><td colspan="3">No games started yet.</td></tr>'}</tbody>
           </table>
+          ${readingHtml(s.readings || [])}
           <div class="admin-actions">
             <button class="pill small" data-reset="${s.id}" data-skill="">Reset all games</button>
             <button class="pill small" data-passcode="${s.id}">New passcode</button>

@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Let's Learn!</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=202612131403">
 </head>
 <body class="area-page">
-  <script src="js/config.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/avatar.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/draw.js"></script>
-  <script src="js/skills.js"></script>
-  <script src="js/skills-s1.js"></script>
+  <script src="js/config.js?v=202612131403"></script>
+  <script src="js/rules.js?v=202612131403"></script>
+  <script src="js/sound.js?v=202612131403"></script>
+  <script src="js/avatar.js?v=202612131403"></script>
+  <script src="js/game.js?v=202612131403"></script>
+  <script src="js/draw.js?v=202612131403"></script>
+  <script src="js/readings.js?v=202612131403"></script>
+  <script src="js/skills.js?v=202612131403"></script>
+  <script src="js/skills-s1.js?v=202612131403"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
@@ -45,7 +46,7 @@
           const done = Rules.isDone(p, id);
           const state = done ? 'done' : stars ? 'started' : 'new';
           const ribbon = done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>` : stars ? '' : '<span class="ribbon new">✨ New</span>';
-          return `<a class="game-card ${state}" href="play.html?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
+          return `<a class="game-card ${state}" href="${s.page || 'play.html'}?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
             ${ribbon}
             <span class="sticker">${s.emoji}</span>
             <span class="game-name">${Learn.esc(s.title)}</span>

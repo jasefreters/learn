@@ -202,7 +202,7 @@ const students = async (req, env) => {
     students: results.map((r) => {
       const s = stateOf(r);
       return { id: r.id, name: r.name, age: r.age, stage: Rules.stageForAge(r.age), wallet: s.wallet, totalStars: s.totalStars,
-        trophies: s.trophies, activityStars: s.activityStars, locked: r.locked_until > Date.now() };
+        trophies: s.trophies, activityStars: s.activityStars, readings: (s.readings || []).slice(-60), locked: r.locked_until > Date.now() };
     }),
   });
 };

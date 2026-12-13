@@ -4,27 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Shop · Let's Learn!</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=202612131403">
 </head>
 <body>
-  <script src="js/config.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/avatar.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/config.js?v=202612131403"></script>
+  <script src="js/rules.js?v=202612131403"></script>
+  <script src="js/sound.js?v=202612131403"></script>
+  <script src="js/avatar.js?v=202612131403"></script>
+  <script src="js/game.js?v=202612131403"></script>
   <script>
     const first = Learn.requirePlayer();
     if (first) {
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('🛍️ Star Shop')}
-        <main class="page">
-          <div class="dress-up">
-            <div class="me-big" id="preview"></div>
-            <div class="dress-side">
-              <p class="hint">Spend your stars on clothes, accessories and pets! Tap something to try it on.</p>
-              <nav class="tabs" id="tabs"></nav>
-            </div>
-          </div>
-          <div class="items shop-items" id="items"></div>
+      document.body.classList.add('dress-page');
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('Star Shop')}
+        <main class="dressing-room">
+          <section class="stage" id="stage" aria-label="Try it on">
+            <img class="stage-sign" src="img/ui/shop.png" alt="">
+            <div class="stage-avatar" id="preview"></div>
+            <div class="stage-floor"></div>
+            <p class="name-plate">Tap something to try it on!</p>
+          </section>
+          <section class="closet">
+            <nav class="closet-tabs" id="tabs" aria-label="Shop sections"></nav>
+            <div class="closet-panel"><div class="items shop-items" id="items"></div></div>
+          </section>
         </main>`);
     }
     const $ = (id) => document.getElementById(id);
@@ -67,12 +70,12 @@
     const render = () => {
       const p = Learn.player();
       if (!p) return;
-      Learn.applyBackground(p);
       Learn.fillBar();
+      $('stage').style.background = (Rules.BACKGROUNDS[p.background] || Rules.BACKGROUNDS.sunny).css;
       const wearing = trying ? { ...p.wearing, [trying.slot]: trying.id } : p.wearing;
-      $('preview').innerHTML = Avatar.svg(p.look, wearing, { cls: 'avatar-svg big-size' });
+      $('preview').innerHTML = Avatar.svg(p.look, wearing, { cls: 'avatar-svg stage-size' });
 
-      $('tabs').innerHTML = TABS.map(([id, label]) => `<button class="tab" data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('');
+      $('tabs').innerHTML = TABS.map(([id, label]) => `<button class="closet-tab" data-tab="${id}" aria-pressed="${tab === id}"><span class="tab-emoji">${label.split(' ')[0]}</span><span>${label.split(' ').slice(1).join(' ')}</span></button>`).join('');
       document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; trying = null; render(); }));
 
       const items = Rules.ITEMS.filter((it) => it.slot === tab && it.price);

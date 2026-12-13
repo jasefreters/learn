@@ -64,3 +64,16 @@ npx wrangler secret put ADMIN_PASSWORD
    that returns one question (see the comment at the top of `js/game.js`).
 2. Add it to the skills list and to a group's `skills` (ES1) or `s1` list.
 3. Add its id to `ES1_SKILLS` or `S1_SKILLS` in `js/rules.js`, then redeploy the server.
+
+## Read aloud (reading rate)
+
+`read.html?skill=read-1` … `read-7`: the child reads a text out loud and the device listens.
+Texts are in `js/readings.js` (levels 1–3 for ages 4–5, 4–7 for ages 6–7; level 7 adds a question).
+Listening uses OpenAI's Whisper tiny (English, word timings) running **in the browser** through
+Transformers.js (`js/listen.js`); the ~40 MB model downloads once and audio never leaves the device.
+Each reading saves words right, time and words-correct-per-minute; the grown-ups page charts it.
+A round is 3 readings; read 2 well (70% of words for age 4, 80% otherwise) to fill a star.
+
+## After changing js/ or css/
+
+Run `sh bump-version.sh` so browsers fetch the new files instead of old cached copies.

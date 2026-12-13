@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261213152619">
+  <link rel="stylesheet" href="css/styles.css?v=20261213153031">
 </head>
 <body>
-  <script src="js/config.js?v=20261213152619"></script>
-  <script src="js/rules.js?v=20261213152619"></script>
-  <script src="js/sound.js?v=20261213152619"></script>
-  <script src="js/voice.js?v=20261213152619"></script>
-  <script src="js/avatar.js?v=20261213152619"></script>
-  <script src="js/game.js?v=20261213152619"></script>
+  <script src="js/config.js?v=20261213153031"></script>
+  <script src="js/rules.js?v=20261213153031"></script>
+  <script src="js/sound.js?v=20261213153031"></script>
+  <script src="js/voice.js?v=20261213153031"></script>
+  <script src="js/avatar.js?v=20261213153031"></script>
+  <script src="js/game.js?v=20261213153031"></script>
   <script>
     const first = Learn.requirePlayer();
     if (first) {
@@ -32,6 +32,7 @@
             <p class="name-plate">Tap something to try it on!</p>
           </section>
           <section class="closet">
+            <p class="free-banner" id="free-banner" role="status" hidden></p>
             <nav class="closet-tabs" id="tabs" aria-label="Shop sections"></nav>
             <div class="closet-panel"><div class="items shop-items" id="items"></div></div>
           </section>
@@ -48,8 +49,27 @@
 
     // Prices depend on the player's stage (see Rules.pricesFor).
     const stars = (n) => `${n} star${n === 1 ? '' : 's'}`;
+    // A free present (won with every 3rd trophy) can pay for any one item.
+    const takeFree = (it) => {
+      Learn.say(`Take the ${it.name} as your free present?`);
+      Learn.panel({ icon: `<span class="panel-item">${Avatar.itemImg(it.id)}</span>`, title: `Free ${it.name}?`,
+        text: 'This uses your free present.',
+        buttons: [
+          { label: '🎁 Yes, it\'s free!', onClick: () => {
+            const r = Learn.act({ t: 'buy', item: it.id, free: true });
+            if (r.ok) {
+              trying = null;
+              Sound.play('trophy');
+              Learn.confetti(['🎁', '✨', '🎉']);
+              Learn.say(it.slot === 'pet' ? `Say hello to your new ${it.name}!` : `You're wearing your new ${it.name}!`);
+            }
+          } },
+          { label: 'Not now', plain: true },
+        ] });
+    };
     const buy = (it) => {
       const p = Learn.player();
+      if (p.freeItems > 0) { takeFree(it); return; }
       const price = Rules.priceFor(it.id, p.age);
       const short = price - p.wallet;
       if (short > 0) {
@@ -85,18 +105,23 @@
       $('tabs').innerHTML = TABS.map(([id, label]) => `<button class="closet-tab" data-tab="${id}" aria-pressed="${tab === id}"><span class="tab-emoji">${label.split(' ')[0]}</span><span>${label.split(' ').slice(1).join(' ')}</span></button>`).join('');
       document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; trying = null; render(); }));
 
+      const free = p.freeItems || 0;
+      $('free-banner').hidden = !free;
+      $('free-banner').innerHTML = free ? `🎁 You have ${free === 1 ? 'a free present' : `${free} free presents`}! Tap anything to get it for free.` : '';
       const items = Rules.ITEMS.filter((it) => it.slot === tab && it.price);
       const needPet = tab === 'petWear' && !p.wearing.pet ? '<p class="hint wide">Get a pet first, then dress it up!</p>' : '';
       $('items').innerHTML = needPet + items.map((it) => {
         const owned = p.owned.includes(it.id);
         const price = Rules.priceFor(it.id, p.age);
         const art = Avatar.itemImg(it.id);
-        return `<div class="shop-card ${owned ? 'owned' : ''} ${!owned && price > p.wallet ? 'pricey' : ''}">
+        return `<div class="shop-card ${owned ? 'owned' : ''} ${!owned && !free && price > p.wallet ? 'pricey' : ''}">
           <button class="item" data-try="${it.id}" aria-pressed="${trying && trying.id === it.id}" aria-label="Try on ${it.name}">
             <span class="item-art">${art}</span><small>${it.name}</small></button>
           ${owned
             ? (p.wearing[it.slot] === it.id ? '<span class="tag">✔ Wearing</span>' : `<button class="pill small" data-wear="${it.id}">Wear it</button>`)
-            : `<button class="pill small go-pill" data-buy="${it.id}" aria-label="Buy ${it.name} for ${price} star${price === 1 ? '' : 's'}">⭐ ${price}</button>`}
+            : free
+              ? `<button class="pill small go-pill free-pill" data-buy="${it.id}" aria-label="Get ${it.name} free">🎁 Free</button>`
+              : `<button class="pill small go-pill" data-buy="${it.id}" aria-label="Buy ${it.name} for ${price} star${price === 1 ? '' : 's'}">⭐ ${price}</button>`}
         </div>`;
       }).join('');
 

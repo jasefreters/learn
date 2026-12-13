@@ -7,6 +7,7 @@
 
 const Rules = (() => {
   const STARS_PER_ACTIVITY = 3;
+  const TROPHIES_FOR_FREE_ITEM = 3; // every 3rd trophy also gives a free shop item
 
   // ---------- Which games each stage can earn stars in ----------
 
@@ -172,6 +173,7 @@ const Rules = (() => {
     totalStars: 0,
     trophies: 0,
     rewardsToPick: 0,
+    freeItems: 0, // free shop items to pick: one for every TROPHIES_FOR_FREE_ITEM trophies
     activityStars: {},
     owned: [],
     unlocked: [],
@@ -201,6 +203,11 @@ const Rules = (() => {
         if (filled >= STARS_PER_ACTIVITY) {
           state.trophies += 1;
           state.rewardsToPick += 1;
+          // Every 3rd trophy also gives a free item from the shop.
+          if (state.trophies % TROPHIES_FOR_FREE_ITEM === 0) {
+            state.freeItems = (state.freeItems || 0) + 1;
+            return { ok: true, event: 'trophy', freeItem: true };
+          }
           return { ok: true, event: 'trophy' };
         }
         return { ok: true, event: 'star' };
@@ -209,9 +216,15 @@ const Rules = (() => {
         const it = item(op.item);
         if (!it || !it.price) return { ok: false, reason: 'not-for-sale' };
         if (state.owned.includes(it.id)) return { ok: false, reason: 'already-owned' };
-        const price = priceFor(it.id, age);
-        if (state.wallet < price) return { ok: false, reason: 'not-enough-stars' };
-        state.wallet -= price;
+        if (op.free) {
+          // Paid for with a free-item voucher instead of stars.
+          if (!(state.freeItems > 0)) return { ok: false, reason: 'no-free-item' };
+          state.freeItems -= 1;
+        } else {
+          const price = priceFor(it.id, age);
+          if (state.wallet < price) return { ok: false, reason: 'not-enough-stars' };
+          state.wallet -= price;
+        }
         state.owned.push(it.id);
         state.wearing[it.slot] = it.id; // put it on straight away
         return { ok: true };
@@ -271,7 +284,7 @@ const Rules = (() => {
   };
 
   return {
-    STARS_PER_ACTIVITY, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
+    STARS_PER_ACTIVITY, TROPHIES_FOR_FREE_ITEM, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
     stageForAge, levelForAge, skillsForAge, item, pricesFor, priceFor, newState, has, hasBackground, isDone, apply,
   };
 })();

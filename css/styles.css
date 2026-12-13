@@ -846,3 +846,8 @@ html, body, button, a { touch-action: manipulation; }
 button.icon-btn { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .hud-me b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .hud-me b { display: none; } }
+
+/* ---------- Free present (every 3rd trophy) ---------- */
+.gift.free { background: #2bb673; }
+.free-banner { margin: 0 0 10px; padding: 10px 16px; border-radius: 18px; background: #d9f7c7; border: 3px dashed #2bb673; font-weight: bold; font-size: 1.15rem; text-align: center; animation: bounce 1s 2; }
+.free-pill { background: #2bb673; }

@@ -598,9 +598,22 @@ const Learn = (() => {
         buddy('dance');
         Sound.play('trophy');
         confetti(['🏆', '⭐', '🎉', '✨', '🌈'], 50);
+        const trophyArt = `<div class="trophy-show">${icon('trophy', '')}<span class="trophy-me">${Avatar.of(player(), { cls: 'avatar-svg' })}</span></div>`;
+        if (r.freeItem) {
+          // Every 3rd trophy: a free item from the Star Shop as well.
+          confetti(['🎁', '🛍️', '🏆', '✨'], 40);
+          say(`You won ${Rules.TROPHIES_FOR_FREE_ITEM} trophies! You get a free present from the Star Shop!`);
+          panel({ big: true, icon: trophyArt, title: '🎁 A free present!',
+            text: `That's ${Rules.TROPHIES_FOR_FREE_ITEM} more trophies! Pick anything you like from the Star Shop for free.`,
+            buttons: [{ label: '🛍️ Pick my free present', href: 'shop.html' },
+                      { label: '🎁 Unlock a trophy reward', plain: true, href: 'me.html#rewards' },
+                      { label: 'Pick another game', plain: true, href: activity.back }] });
+          return;
+        }
+        const toGo = Rules.TROPHIES_FOR_FREE_ITEM - (player().trophies % Rules.TROPHIES_FOR_FREE_ITEM);
         say('You won a trophy! You can unlock a special reward!');
-        panel({ big: true, icon: `<div class="trophy-show">${icon('trophy', '')}<span class="trophy-me">${Avatar.of(player(), { cls: 'avatar-svg' })}</span></div>`,
-          title: 'You won a trophy!', text: 'Pick a special reward to unlock.',
+        panel({ big: true, icon: trophyArt,
+          title: 'You won a trophy!', text: `Pick a special reward to unlock. ${toGo === 1 ? 'One more trophy' : `${toGo} more trophies`} and you get a free present from the shop!`,
           buttons: [{ label: '🎁 Unlock a reward', href: 'me.html#rewards' },
                     { label: 'Pick another game', plain: true, href: activity.back }] });
         return;

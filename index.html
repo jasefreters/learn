@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261213153031">
+  <link rel="stylesheet" href="css/styles.css?v=20261214103329">
 </head>
 <body>
   <header class="hero" id="hero">
@@ -61,6 +61,7 @@
       <span class="hud-stat" title="Stars to spend"><img class="ui-icon" src="img/ui/star-jar.png" alt="Stars"><b id="my-stars"></b></span>
       <span class="hud-stat" title="Trophies"><img class="ui-icon" src="img/ui/trophy.png" alt="Trophies"><b id="my-trophies"></b></span>
       <span class="hud-space"></span>
+      <a class="icon-btn tricky-btn" id="tricky-btn" href="play.html?skill=tricky" aria-label="Practise my tricky ones" title="Practise my tricky ones" hidden>🎯<span class="gift tricky" id="tricky-badge"></span></a>
       <a class="icon-btn" href="me.html" aria-label="My avatar and wardrobe"><img src="img/ui/wardrobe.png" alt=""><span class="gift" id="reward-badge" hidden></span></a>
       <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""><span class="gift free" id="free-badge" hidden></span></a>
       <button class="icon-btn sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
@@ -73,17 +74,17 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261213153031"></script>
-  <script src="js/rules.js?v=20261213153031"></script>
-  <script src="js/sound.js?v=20261213153031"></script>
-  <script src="js/voice.js?v=20261213153031"></script>
-  <script src="js/avatar.js?v=20261213153031"></script>
-  <script src="js/game.js?v=20261213153031"></script>
-  <script src="js/draw.js?v=20261213153031"></script>
-  <script src="js/readings.js?v=20261213153031"></script>
-  <script src="js/skills.js?v=20261213153031"></script>
-  <script src="js/skills-s1.js?v=20261213153031"></script>
-  <script src="js/stories.js?v=20261213153031"></script>
+  <script src="js/config.js?v=20261214103329"></script>
+  <script src="js/rules.js?v=20261214103329"></script>
+  <script src="js/sound.js?v=20261214103329"></script>
+  <script src="js/voice.js?v=20261214103329"></script>
+  <script src="js/avatar.js?v=20261214103329"></script>
+  <script src="js/game.js?v=20261214103329"></script>
+  <script src="js/draw.js?v=20261214103329"></script>
+  <script src="js/readings.js?v=20261214103329"></script>
+  <script src="js/skills.js?v=20261214103329"></script>
+  <script src="js/skills-s1.js?v=20261214103329"></script>
+  <script src="js/stories.js?v=20261214103329"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -173,6 +174,9 @@
       $('sync').textContent = p.unsent ? '⏳ Saving…' : '';
       $('reward-badge').hidden = p.rewardsToPick === 0;
       $('reward-badge').innerHTML = `<img src="img/ui/gift.png" alt="">${p.rewardsToPick}`;
+      const tricky = Learn.trickyCount();
+      $('tricky-btn').hidden = tricky === 0;
+      $('tricky-badge').textContent = tricky;
       $('free-badge').hidden = !(p.freeItems > 0);
       $('free-badge').innerHTML = `<img src="img/ui/gift.png" alt="">${p.freeItems || 0}`;
       Learn.fillBar();

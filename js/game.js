@@ -337,27 +337,52 @@ const Learn = (() => {
   document.addEventListener('touchend', (e) => { if (e.touches.length > 0) e.preventDefault(); }, { passive: false });
 
   // ---------- Full screen ----------
-  // Browsers leave full screen whenever a new page opens, so it's remembered for this visit
-  // and switched back on at the first tap on the next page. iPhones can't do full screen in
-  // the browser: there the button explains Add to Home Screen, which opens it like an app.
-  const FULL_KEY = 'learn-full';
+  // Browsers leave full screen whenever a new page opens. So when full screen starts, this page
+  // becomes a "frame" that stays on screen and every page after it opens inside, which keeps
+  // full screen on. iPhones can't do full screen in the browser: there the button explains
+  // Add to Home Screen, which opens it like an app.
   const root = document.documentElement;
-  const canFull = Boolean(root.requestFullscreen || root.webkitRequestFullscreen);
-  const isFull = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const sameTop = (() => { try { return window.top !== window && window.top.document.body.classList.contains('full-shell'); } catch (e) { return false; } })();
+  const topDoc = sameTop ? window.top.document : document;
+  const topRoot = topDoc.documentElement;
+  const canFull = Boolean(topRoot.requestFullscreen || topRoot.webkitRequestFullscreen);
+  const isFull = () => Boolean(topDoc.fullscreenElement || topDoc.webkitFullscreenElement);
   const asApp = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
   const FULL_SVG = '<svg class="full-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>';
   const EXIT_SVG = '<svg class="full-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg>';
   const fullButton = (cls) => (asApp() ? '' : `<button class="${cls} full-btn${canFull ? '' : ' no-api'}" data-full aria-label="Full screen" title="Full screen">${FULL_SVG}</button>`);
+  // Turn this page into the frame that holds every page from now on.
+  const makeShell = () => {
+    if (sameTop || document.body.classList.contains('full-shell')) return;
+    hush();
+    const frame = document.createElement('iframe');
+    frame.className = 'full-frame';
+    frame.title = document.title;
+    frame.allow = 'fullscreen; autoplay; microphone';
+    frame.src = location.href;
+    document.body.className = 'full-shell';
+    document.body.removeAttribute('style');
+    document.body.replaceChildren(frame);
+    frame.addEventListener('load', () => {
+      try {
+        // Keep the address and tab title in step, so a refresh opens the page being used.
+        const inner = frame.contentWindow;
+        document.title = inner.document.title;
+        history.replaceState(null, '', inner.location.href);
+        inner.focus();
+      } catch (e) { /* not ours */ }
+    });
+  };
   const enterFull = () => {
-    const go = root.requestFullscreen || root.webkitRequestFullscreen;
+    const go = topRoot.requestFullscreen || topRoot.webkitRequestFullscreen;
     try {
-      const r = go.call(root);
-      if (r && r.catch) r.catch(() => {});
+      const r = go.call(topRoot);
+      if (r && r.then) r.then(makeShell, () => {}); else makeShell();
     } catch (e) { /* not allowed here */ }
   };
   const exitFull = () => {
-    const go = document.exitFullscreen || document.webkitExitFullscreen;
-    if (go) { const r = go.call(document); if (r && r.catch) r.catch(() => {}); }
+    const go = topDoc.exitFullscreen || topDoc.webkitExitFullscreen;
+    if (go) { const r = go.call(topDoc); if (r && r.catch) r.catch(() => {}); }
   };
   const showFull = () => {
     const on = isFull();
@@ -367,21 +392,7 @@ const Learn = (() => {
       el.title = el.getAttribute('aria-label');
     });
   };
-  let leaving = false;
-  window.addEventListener('pagehide', () => { leaving = true; });
-  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => {
-    if (!leaving) sessionStorage.setItem(FULL_KEY, isFull() ? '1' : '');
-    showFull();
-  }));
-  // Was full screen on the last page? Go back to it at the first tap or key press.
-  if (canFull && sessionStorage.getItem(FULL_KEY) === '1') {
-    const again = (e) => {
-      if (e.target.closest && e.target.closest('[data-full]')) return;
-      ['pointerup', 'keydown'].forEach((t) => document.removeEventListener(t, again, true));
-      if (!isFull()) enterFull();
-    };
-    ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, again, true));
-  }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => topDoc.addEventListener(ev, showFull));
   const fullTapped = () => {
     Sound.play('tap');
     if (!canFull) {
@@ -396,7 +407,7 @@ const Learn = (() => {
       });
       return;
     }
-    if (isFull()) { sessionStorage.setItem(FULL_KEY, ''); exitFull(); } else enterFull();
+    if (isFull()) exitFull(); else enterFull();
   };
 
   // Header bar used on most pages.
@@ -428,6 +439,42 @@ const Learn = (() => {
     const btn = e.target.closest('[data-sound]');
     if (btn) { if (Sound.toggle()) hush(); fillBar(); }
   });
+
+  // ---------- Tricky ones ----------
+  // Questions a child got wrong first time are kept on this device (per player), then asked
+  // again in "Practice my tricky ones". Two right-first-time answers later, one is "fixed".
+  const TRICKY_MAX = 40;
+  const TRICKY_FIXED_AFTER = 2;
+  const trickyKey = () => { const p = player(); return p ? `learn-tricky-${p.id || p.name}` : null; };
+  const trickyList = () => {
+    const key = trickyKey();
+    try { return key ? JSON.parse(localStorage.getItem(key) || '[]') : []; } catch { return []; }
+  };
+  const trickySave = (list) => { const key = trickyKey(); if (key) localStorage.setItem(key, JSON.stringify(list.slice(-TRICKY_MAX))); };
+  const trickySig = (skill, q) => `${skill}|${q.say || q.prompt}|${JSON.stringify(q.order ? q.order.answer : q.answer)}|${(q.show || '').length}`;
+  // Only plain questions can be kept and asked again later (nothing that needs code to run).
+  const plain = (q) => { try { return JSON.stringify(JSON.parse(JSON.stringify(q))) === JSON.stringify(q) && !Object.values(q).some((v) => typeof v === 'function'); } catch { return false; } };
+  // Returns 'added', 'again', 'better', 'fixed' or ''.
+  const trickyNote = (skill, q, wasMissed) => {
+    if (!skill || skill === 'tricky' || !Topics.SKILLS[skill]) return '';
+    const list = trickyList();
+    const sig = trickySig(skill, q);
+    const i = list.findIndex((t) => t.sig === sig);
+    if (wasMissed) {
+      if (i >= 0) { list[i].misses += 1; list[i].wins = 0; list[i].at = Date.now(); trickySave(list); return 'again'; }
+      if (!plain(q)) return '';
+      const { _skill, ...clean } = q;
+      list.push({ sig, skill, q: clean, misses: 1, wins: 0, at: Date.now() });
+      trickySave(list);
+      return 'added';
+    }
+    if (i < 0) return '';
+    list[i].wins += 1;
+    if (list[i].wins >= TRICKY_FIXED_AFTER) { list.splice(i, 1); trickySave(list); return 'fixed'; }
+    trickySave(list);
+    return 'better';
+  };
+  const trickyCount = () => trickyList().length;
 
   // ---------- Game loop ----------
 
@@ -474,8 +521,8 @@ const Learn = (() => {
     const showStatus = () => {
       p = player();
       if (!p) return;
-      $('slots').innerHTML = starSlots(p.activityStars[id] || 0);
-      $('practice').hidden = !Rules.isDone(p, id) && allowed;
+      $('slots').innerHTML = activity.noStars ? '' : starSlots(p.activityStars[id] || 0);
+      $('practice').hidden = activity.noStars || (!Rules.isDone(p, id) && allowed);
       if (!allowed) $('practice').textContent = '🎯 Practice mode: this game is for a different age.';
       // Stepping stones: one per question, with the pet (or a paw) hopping along.
       const pet = p.wearing.pet ? `<img src="img/items/${p.wearing.pet}.png" alt="">` : '🐾';
@@ -574,6 +621,7 @@ const Learn = (() => {
       const rightFirstTime = results.filter(Boolean).length;
       results = [];
       p = player();
+      if (activity.onEnd) { showStatus(); activity.onEnd({ rightFirstTime, next, buddy }); return; }
       if (rightFirstTime < needed(p.level)) {
         showStatus();
         buddy('oops');
@@ -678,6 +726,8 @@ const Learn = (() => {
       clearTimeout(flashTimer);
       if (button) button.classList.add('right');
       results.push(!missed);
+      const note = trickyNote(current._skill || id, current, missed);
+      if (activity.onNote) activity.onNote(note);
       buddy('cheer');
       Sound.play('right');
       showStatus();
@@ -703,13 +753,61 @@ const Learn = (() => {
     showStatus();
     // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
-      text: Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`,
+      text: activity.intro || (Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`),
       buttons: [{ label: '▶ Play!', onClick: next }] });
+  };
+
+  // "Practice my tricky ones": the questions this child missed, oldest and most-missed first.
+  // A short list is topped up with new questions from the same games.
+  const startTricky = () => {
+    const p = requirePlayer();
+    if (!p) return;
+    const list = trickyList();
+    if (!list.length) {
+      document.body.insertAdjacentHTML('afterbegin', bar('🎯 Tricky ones'));
+      fillBar();
+      panel({ icon: '🌟', title: 'No tricky ones!', text: 'You have nothing tricky to practise. Keep playing games!',
+        buttons: [{ label: 'Back to the map', href: 'index.html' }] });
+      return;
+    }
+    const byNeed = (all) => [...all].sort((a, b) => b.misses - a.misses || a.at - b.at);
+    let n = 0;
+    let fixed = 0;
+    let round = [];
+    const makeQuestion = (level) => {
+      // Each round starts with the saved ones (most missed first), then adds new questions
+      // from the same games.
+      const slot = n % QUESTIONS_PER_STAR;
+      n += 1;
+      if (slot === 0) round = byNeed(trickyList());
+      const t = round[slot];
+      if (t) return { ...t.q, _skill: t.skill };
+      const skills = [...new Set((round.length ? round : list).map((x) => x.skill))];
+      const skill = skills[Math.floor(Math.random() * skills.length)];
+      return { ...Topics.SKILLS[skill].make(level), _skill: skill };
+    };
+    start({
+      id: 'tricky', title: 'Tricky ones', emoji: '🎯', theme: '#c9f2d8', back: 'index.html', noStars: true, makeQuestion,
+      intro: `Let's practise the ${list.length === 1 ? 'one' : list.length} you found tricky. Get each one right two times to fix it!`,
+      onNote: (note) => { if (note === 'fixed') fixed += 1; },
+      onEnd: ({ rightFirstTime, next: more, buddy: mood }) => {
+        const left = trickyCount();
+        mood('dance');
+        Sound.play(fixed ? 'trophy' : 'star');
+        confetti(fixed ? ['🎯', '🌟', '💪', '✨'] : ['⭐', '✨']);
+        const done = fixed ? `You fixed ${fixed} tricky one${fixed === 1 ? '' : 's'}!` : `You got ${rightFirstTime} right first time!`;
+        say(left ? `${done} Keep practising!` : `${done} No tricky ones left!`);
+        panel({ big: Boolean(fixed), icon: fixed ? '💪' : '🎯', title: done,
+          text: left ? `${left} tricky one${left === 1 ? '' : 's'} left. Get each one right two times to fix it.` : 'You fixed them all. Amazing!',
+          buttons: left ? [{ label: 'Keep practising', onClick: () => { fixed = 0; more(); } }, { label: 'Back to the map', plain: true, href: 'index.html' }]
+            : [{ label: 'Back to the map', href: 'index.html' }] });
+      },
+    });
   };
 
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, fullButton, say, hush, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

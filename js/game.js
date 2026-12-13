@@ -248,7 +248,7 @@ const Learn = (() => {
     findVoice();
     speechSynthesis.addEventListener('voiceschanged', findVoice);
   }
-  const say = (text) => {
+  const deviceSay = (text) => {
     if (!text || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -257,6 +257,21 @@ const Learn = (() => {
     u.pitch = 1.05;
     speechSynthesis.speak(u);
   };
+  // Stop all talking straight away (AI voice, a line about to be said, and the device voice).
+  const hush = () => {
+    if (typeof Voice !== 'undefined') Voice.stop();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  };
+  // The AI voice (js/voice.js) when it's ready on this device, otherwise the device's own voice.
+  const say = (text) => {
+    if (!text) return;
+    if (typeof Voice !== 'undefined' && Voice.speak(text, deviceSay)) return;
+    deviceSay(text);
+  };
+  // Lines that come up all the time: make them early so they play straight away.
+  if (typeof Voice !== 'undefined') {
+    Voice.prefetch(['Try again!', 'Great job!', 'You earned a star!', 'Well done!', 'Yes!', 'You got it!', 'Brilliant!', 'Super!', "So close! Let's try again."]);
+  }
 
   const confetti = (bits = ['🎉', '⭐', '🌈', '🎈', '✨', '💖'], count = 26) => {
     for (let i = 0; i < count; i++) {
@@ -416,10 +431,17 @@ const Learn = (() => {
     };
 
     // What the voice reads: the question, plus the answers when they are words.
-    const speech = () => {
-      const q = current.say || current.prompt;
-      return current.words ? `${q} ${current.choices.map((c) => c.label).join(', or, ')}?` : q;
+    const speechOf = (question) => {
+      const q = question.say || question.prompt;
+      return question.words ? `${q} ${question.choices.map((c) => c.label).join(', or, ')}?` : q;
     };
+    const speech = () => speechOf(current);
+
+    // The question after this one is made early, so the AI voice can get its words ready
+    // while the child is still working on this one.
+    let upcoming = activity.makeQuestion(p.level);
+    const getReady = (question) => { if (typeof Voice !== 'undefined') Voice.prefetch([speechOf(question)], { soon: true }); };
+    getReady(upcoming);
 
     let flashTimer = null;
     const hideAfter = (ms) => {
@@ -435,7 +457,9 @@ const Learn = (() => {
       missed = false;
       clearTimeout(flashTimer);
       buddy(null);
-      current = activity.makeQuestion(p.level);
+      current = upcoming;
+      upcoming = activity.makeQuestion(p.level);
+      getReady(upcoming);
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
       // Optional extras a question can ask for:
@@ -521,6 +545,7 @@ const Learn = (() => {
         return;
       }
       busy = true;
+      hush(); // the right answer is in: stop reading the question
       clearTimeout(flashTimer);
       button.classList.add('right');
       results.push(!missed);
@@ -542,6 +567,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, say, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

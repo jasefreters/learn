@@ -72,5 +72,5 @@ const Sound = (() => {
     return muted;
   };
 
-  return { play, toggle, get muted() { return muted; } };
+  return { play, toggle, context: audio, get muted() { return muted; } };
 })();

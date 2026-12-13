@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=202612131417">
+  <link rel="stylesheet" href="css/styles.css?v=202612131434">
 </head>
 <body class="admin">
   <header class="bar">
@@ -28,20 +28,34 @@
       <button class="pill go-pill" type="submit">Sign in</button>
     </form>
 
+
+    <section class="form-card voice-card" aria-labelledby="voice-title">
+      <h2 id="voice-title">🗣️ Voice on this device</h2>
+      <p class="hint">The AI voice sounds like a real person. It runs on this device (nothing is sent anywhere) and downloads about 90 MB once. Set it on each device. If a device is too slow to keep up, it automatically keeps its own voice.</p>
+      <div class="voice-modes" role="radiogroup" aria-label="Which voice">
+        <label><input type="radio" name="voice-mode" value="ai"> AI voice</label>
+        <label><input type="radio" name="voice-mode" value="device"> Device voice</label>
+      </div>
+      <label class="voice-pick">Voice <select id="voice-name"></select></label>
+      <p class="voice-status" id="voice-status" role="status"></p>
+      <button class="pill" type="button" id="voice-test">🔊 Hear it</button>
+    </section>
+
     <section id="panel" hidden>
       <p class="hint">Reset a game so a student can redo it and earn its stars again. Stars and trophies they already won stay.</p>
       <div id="students"></div>
     </section>
   </main>
 
-  <script src="js/config.js?v=202612131417"></script>
-  <script src="js/rules.js?v=202612131417"></script>
-  <script src="js/sound.js?v=202612131417"></script>
-  <script src="js/game.js?v=202612131417"></script>
-  <script src="js/draw.js?v=202612131417"></script>
-  <script src="js/readings.js?v=202612131417"></script>
-  <script src="js/skills.js?v=202612131417"></script>
-  <script src="js/skills-s1.js?v=202612131417"></script>
+  <script src="js/config.js?v=202612131434"></script>
+  <script src="js/rules.js?v=202612131434"></script>
+  <script src="js/sound.js?v=202612131434"></script>
+  <script src="js/voice.js?v=202612131434"></script>
+  <script src="js/game.js?v=202612131434"></script>
+  <script src="js/draw.js?v=202612131434"></script>
+  <script src="js/readings.js?v=202612131434"></script>
+  <script src="js/skills.js?v=202612131434"></script>
+  <script src="js/skills-s1.js?v=202612131434"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -153,6 +167,32 @@
     };
 
     if (token()) load();
+
+    // ---------- Voice on this device ----------
+    (() => {
+      let tests = 0;
+      const status = document.getElementById('voice-status');
+      const pickName = document.getElementById('voice-name');
+      pickName.innerHTML = Voice.VOICES.map((v) => `<option value="${v.id}">${v.name}</option>`).join('');
+      const show = (st) => {
+        document.querySelectorAll('[name="voice-mode"]').forEach((r) => { r.checked = r.value === st.mode; });
+        pickName.value = st.voice;
+        pickName.disabled = st.mode !== 'ai';
+        const pace = st.speed ? ` It makes speech at ${(1 / st.speed).toFixed(1)}× talking speed.` : '';
+        status.textContent = !st.supported ? 'This device can\'t run the AI voice, so it uses its own voice.'
+          : st.mode === 'device' ? 'Using the device\'s own voice.'
+          : st.state === 'failed' ? 'The AI voice couldn\'t load here, so the device voice is used.'
+          : st.state !== 'ready' ? `Downloading the AI voice… ${st.percent}% (the device voice talks until it's ready)`
+          : st.slow ? `⚠️ This device is too slow for the AI voice, so it keeps using its own voice.${pace}`
+          : st.speed ? `AI voice is on and this device keeps up ✅${pace}`
+          : 'AI voice is ready. Tap "Hear it" a few times to check this device is fast enough.';
+      };
+      Voice.onChange(show);
+      show(Voice.status());
+      document.querySelectorAll('[name="voice-mode"]').forEach((r) => r.addEventListener('change', () => Voice.setMode(r.value)));
+      pickName.addEventListener('change', () => { Voice.setVoice(pickName.value); Learn.say('Hello! Let\'s learn together.'); });
+      document.getElementById('voice-test').addEventListener('click', () => Learn.say(['Hello! Let\'s learn together. Can you count to ten?', 'How many apples are there? Count them, then tap the number.', 'Which number sentence matches the picture? 5 plus 4 equals 9, or 9 minus 4 equals 5?'][tests++ % 3]));
+    })();
   </script>
 </body>
 </html>

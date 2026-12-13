@@ -47,7 +47,15 @@ const Avatar = (() => {
     return `<path d="M46 136 L94 136 L91 188 L74 188 L70 152 L66 188 L49 188 Z" fill="${c}"/>${deco}`;
   };
 
+  // Shop shoes are pictures: each picture is cut into a left and right shoe (img/items/<id>-l/-r.png)
+  // and one goes on each foot. [width, height] of one shoe on the avatar, bottoms on the ground.
+  const SHOE_SIZE = { gumboots: [25, 44], 'shoes-red': [25, 36], 'sparkle-shoes': [25, 40] };
   const shoeSvg = (it) => {
+    if (SHOE_SIZE[it.id]) {
+      const [w, h] = SHOE_SIZE[it.id];
+      const foot = (cx, side) => `<image href="img/items/${it.id}-${side}.png" x="${cx - w / 2}" y="${201 - h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/>`;
+      return foot(58, 'l') + foot(82, 'r');
+    }
     const c = it.colour;
     if (it.tall) return `<rect x="51" y="172" width="16" height="22" rx="4" fill="${c}"/><rect x="73" y="172" width="16" height="22" rx="4" fill="${c}"/>`;
     const sparkle = it.sparkle ? '<text x="59" y="196" font-size="8">✨</text><text x="77" y="196" font-size="8">✨</text>' : '';

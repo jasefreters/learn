@@ -1,0 +1,8 @@
+name = "learn-api"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "learn"
+database_id = "49deef5e-9064-454b-b331-c708f9db7a26"

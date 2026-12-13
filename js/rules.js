@@ -1,0 +1,211 @@
+// Shared by the website AND the Cloudflare server (server/src/worker.js), so both
+// follow exactly the same rules. The server's copy is the one that counts.
+//
+// Progress changes are sent as small "ops" (earn a star, buy a hat...). The server
+// applies each op once, in order, so two devices signed in at the same time never
+// overwrite each other's progress.
+
+const Rules = (() => {
+  const STARS_PER_ACTIVITY = 3;
+
+  // ---------- Which games each stage can earn stars in ----------
+
+  const ES1_SKILLS = [
+    'count-match', 'quick-look', 'counting-on', 'number-pictures', 'hiding', 'more-or-less',
+    'patterns', 'fair-share', 'equal-groups', 'longer', 'halfway', 'where', 'name-shape',
+    'shape-spotting', 'bigger-space', 'solids', 'build-it', 'fill-it', 'heavy-light',
+    'takes-longer', 'days', 'oclock', 'picture-graphs', 'lucky-dip', 'letters',
+  ];
+  const S1_SKILLS = [
+    'big-numbers', 'tens-ones', 'number-line', 'skip-counting', 'number-bonds', 'add-subtract',
+    'tens-jumps', 'equality', 'multiply-groups', 'share-divide', 'double-half',
+    'measure-units', 'order-lengths', 'ruler', 'halves-quarters', 'eighths', 'find-the-way',
+    'shape-sorter', 'shape-puzzles', 'turns', 'slide-flip', 'tile-it', 'rows-columns',
+    'solid-names', 'solid-features', 'cube-builder', 'fill-pour', 'pack-box',
+    'balance', 'time-units', 'months', 'half-past', 'quarter-past', 'data-s1', 'chance-s1',
+  ];
+  const AGES = [4, 5, 6, 7];
+  const stageForAge = (age) => (age <= 5 ? 'ES1' : 'S1');
+  // Within ES1, 4-year-olds get the gentler version of each game.
+  const levelForAge = (age) => (age <= 4 ? 'little' : 'big');
+  const skillsForAge = (age) => (stageForAge(age) === 'ES1' ? ES1_SKILLS : S1_SKILLS);
+
+  // ---------- The avatar: free looks, and things to buy ----------
+
+  const LOOKS = {
+    skin: ['#ffe0c4', '#f5c9a0', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'],
+    height: ['short', 'medium', 'tall'],
+    hair: ['short', 'long', 'bunches', 'curly', 'bun', 'bob'],
+    hairColour: ['#2b1b0e', '#6b3e1e', '#a0522d', '#e8c170', '#d94f2b', '#9aa0a6'],
+    eyes: ['#3b2a1a', '#2e6fb7', '#3c8d4f', '#7a5a2a'],
+  };
+  const DEFAULT_LOOK = { skin: LOOKS.skin[1], height: 'medium', hair: 'long', hairColour: LOOKS.hairColour[1], eyes: LOOKS.eyes[0] };
+
+  // slot: where it goes. price: stars. trophy: unlocked with a trophy instead. free: everyone has it.
+  const ITEMS = [
+    // Tops (a dress also covers the bottom half)
+    { id: 'tee-white', slot: 'top', name: 'White T-shirt', free: true, colour: '#ffffff' },
+    { id: 'tee-red', slot: 'top', name: 'Red T-shirt', price: 2, colour: '#e63946' },
+    { id: 'tee-yellow', slot: 'top', name: 'Yellow T-shirt', price: 2, colour: '#ffd60a' },
+    { id: 'tee-green', slot: 'top', name: 'Green T-shirt', price: 2, colour: '#2bb673' },
+    { id: 'tee-purple', slot: 'top', name: 'Purple T-shirt', price: 2, colour: '#8338ec' },
+    { id: 'stripes', slot: 'top', name: 'Stripy top', price: 4, colour: '#3a86ff', pattern: 'stripes' },
+    { id: 'hoodie', slot: 'top', name: 'Hoodie', price: 5, colour: '#ff70a6', pattern: 'hoodie' },
+    { id: 'dress-blue', slot: 'top', name: 'Blue dress', price: 6, colour: '#4ea8de', dress: true },
+    { id: 'dress-party', slot: 'top', name: 'Party dress', price: 9, colour: '#ff5d8f', dress: true, pattern: 'dots' },
+    { id: 'hero-suit', slot: 'top', name: 'Superhero suit', price: 8, colour: '#e63946', pattern: 'hero' },
+    { id: 'rainbow-top', slot: 'top', name: 'Rainbow top', trophy: true, colour: '#ffd60a', pattern: 'rainbow' },
+    // Bottoms
+    { id: 'pants-blue', slot: 'bottom', name: 'Blue pants', free: true, colour: '#3d5a80', style: 'pants' },
+    { id: 'shorts', slot: 'bottom', name: 'Shorts', price: 2, colour: '#2a9d8f', style: 'shorts' },
+    { id: 'skirt', slot: 'bottom', name: 'Skirt', price: 3, colour: '#8338ec', style: 'skirt' },
+    { id: 'jeans', slot: 'bottom', name: 'Jeans', price: 3, colour: '#457b9d', style: 'pants' },
+    { id: 'tutu', slot: 'bottom', name: 'Tutu', price: 5, colour: '#ffafcc', style: 'tutu' },
+    { id: 'leggings', slot: 'bottom', name: 'Spotty leggings', price: 4, colour: '#ff70a6', style: 'pants', pattern: 'dots' },
+    // Shoes
+    { id: 'shoes-basic', slot: 'shoes', name: 'Sneakers', free: true, colour: '#6c757d' },
+    { id: 'shoes-red', slot: 'shoes', name: 'Red shoes', price: 2, colour: '#e63946' },
+    { id: 'gumboots', slot: 'shoes', name: 'Gumboots', price: 3, colour: '#ffd60a', tall: true },
+    { id: 'sparkle-shoes', slot: 'shoes', name: 'Sparkly shoes', price: 4, colour: '#c77dff', sparkle: true },
+    // Hats and hair things
+    { id: 'bow', slot: 'hat', name: 'Bow', price: 2, emoji: '🎀' },
+    { id: 'cap', slot: 'hat', name: 'Cap', price: 3, emoji: '🧢' },
+    { id: 'flower-crown', slot: 'hat', name: 'Flowers', price: 4, emoji: '🌸' },
+    { id: 'top-hat', slot: 'hat', name: 'Top hat', price: 6, emoji: '🎩' },
+    { id: 'grad-hat', slot: 'hat', name: 'Smart hat', price: 7, emoji: '🎓' },
+    { id: 'crown', slot: 'hat', name: 'Crown', price: 12, emoji: '👑' },
+    // Glasses
+    { id: 'glasses', slot: 'glasses', name: 'Glasses', price: 3, emoji: '👓' },
+    { id: 'sunnies', slot: 'glasses', name: 'Sunglasses', price: 4, emoji: '🕶️' },
+    // On the back
+    { id: 'backpack', slot: 'back', name: 'Backpack', price: 4, colour: '#f4a261', style: 'backpack' },
+    { id: 'cape', slot: 'back', name: 'Cape', price: 6, colour: '#e63946', style: 'cape' },
+    { id: 'wings', slot: 'back', name: 'Fairy wings', price: 8, colour: '#bde0fe', style: 'wings' },
+    { id: 'rainbow-wings', slot: 'back', name: 'Rainbow wings', trophy: true, colour: '#ffafcc', style: 'wings' },
+    // Held in the hand
+    { id: 'balloon', slot: 'hold', name: 'Balloon', price: 3, emoji: '🎈' },
+    { id: 'teddy', slot: 'hold', name: 'Teddy', price: 4, emoji: '🧸' },
+    { id: 'wand', slot: 'hold', name: 'Magic wand', price: 5, emoji: '🪄' },
+    { id: 'ice-cream', slot: 'hold', name: 'Ice cream', price: 3, emoji: '🍦' },
+    // Pets
+    { id: 'pet-dog', slot: 'pet', name: 'Puppy', price: 8, emoji: '🐶' },
+    { id: 'pet-cat', slot: 'pet', name: 'Kitten', price: 8, emoji: '🐱' },
+    { id: 'pet-bunny', slot: 'pet', name: 'Bunny', price: 8, emoji: '🐰' },
+    { id: 'pet-hamster', slot: 'pet', name: 'Hamster', price: 6, emoji: '🐹' },
+    { id: 'pet-turtle', slot: 'pet', name: 'Turtle', price: 6, emoji: '🐢' },
+    { id: 'pet-unicorn', slot: 'pet', name: 'Unicorn', trophy: true, emoji: '🦄' },
+    { id: 'pet-dragon', slot: 'pet', name: 'Dragon', trophy: true, emoji: '🐉' },
+    // Things for the pet to wear
+    { id: 'pet-bow', slot: 'petWear', name: 'Pet bow', price: 2, emoji: '🎀' },
+    { id: 'pet-hat', slot: 'petWear', name: 'Pet party hat', price: 3, emoji: '🥳' },
+    { id: 'pet-crown', slot: 'petWear', name: 'Pet crown', price: 5, emoji: '👑' },
+    { id: 'pet-flower', slot: 'petWear', name: 'Pet flower', price: 2, emoji: '🌼' },
+  ];
+  const BACKGROUNDS = {
+    sunny: { name: 'Sunny', free: true, css: 'linear-gradient(#fff7e8, #ffe6bf)' },
+    mint: { name: 'Mint', free: true, css: 'linear-gradient(#f0fff5, #c9f2d8)' },
+    rainbow: { name: 'Rainbow', css: 'linear-gradient(135deg, #ffd6e0, #ffe8b3, #d9f7c7, #c9e7ff, #e3d4ff)' },
+    ocean: { name: 'Ocean', css: 'linear-gradient(#e0f5ff, #9ad8f5)' },
+    starry: { name: 'Starry', css: 'radial-gradient(#fff 1.5px, transparent 2.5px) 0 0 / 44px 44px, linear-gradient(#d9ceff, #b3a6f5)' },
+    garden: { name: 'Garden', css: 'linear-gradient(#e9f9ff 0 62%, #bfe9a8 62%)' },
+    candy: { name: 'Candy', css: 'repeating-linear-gradient(45deg, #ffe3ef 0 28px, #fff6fa 28px 56px)' },
+    sunset: { name: 'Sunset', css: 'linear-gradient(#ffe0b8, #ffb3b8)' },
+  };
+  const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'glasses', 'back', 'hold', 'pet', 'petWear'];
+  const item = (id) => ITEMS.find((x) => x.id === id);
+
+  // ---------- Player state ----------
+
+  const newState = () => ({
+    wallet: 0,
+    totalStars: 0,
+    trophies: 0,
+    rewardsToPick: 0,
+    activityStars: {},
+    owned: [],
+    unlocked: [],
+    look: { ...DEFAULT_LOOK },
+    wearing: { top: 'tee-white', bottom: 'pants-blue', shoes: 'shoes-basic' },
+    background: 'sunny',
+    ops: [],
+  });
+  const has = (state, id) => {
+    const it = item(id);
+    return Boolean(it && (it.free || state.owned.includes(id) || state.unlocked.includes(id)));
+  };
+  const hasBackground = (state, id) => Boolean(BACKGROUNDS[id] && (BACKGROUNDS[id].free || state.unlocked.includes(id)));
+  const isDone = (state, skill) => (state.activityStars[skill] || 0) >= STARS_PER_ACTIVITY;
+
+  // Apply one op to the state (changes it). Returns { ok, event?, reason? }.
+  const apply = (state, op, age) => {
+    switch (op.t) {
+      case 'star': {
+        if (!skillsForAge(age).includes(op.skill)) return { ok: false, reason: 'not-your-stage' };
+        if (isDone(state, op.skill)) return { ok: false, reason: 'already-done' };
+        const filled = (state.activityStars[op.skill] || 0) + 1;
+        state.activityStars[op.skill] = filled;
+        state.wallet += 1;
+        state.totalStars += 1;
+        if (filled >= STARS_PER_ACTIVITY) {
+          state.trophies += 1;
+          state.rewardsToPick += 1;
+          return { ok: true, event: 'trophy' };
+        }
+        return { ok: true, event: 'star' };
+      }
+      case 'buy': {
+        const it = item(op.item);
+        if (!it || !it.price) return { ok: false, reason: 'not-for-sale' };
+        if (state.owned.includes(it.id)) return { ok: false, reason: 'already-owned' };
+        if (state.wallet < it.price) return { ok: false, reason: 'not-enough-stars' };
+        state.wallet -= it.price;
+        state.owned.push(it.id);
+        state.wearing[it.slot] = it.id; // put it on straight away
+        return { ok: true };
+      }
+      case 'unlock': {
+        const isItem = item(op.item) && item(op.item).trophy;
+        const isBg = BACKGROUNDS[op.item] && !BACKGROUNDS[op.item].free;
+        if (!isItem && !isBg) return { ok: false, reason: 'not-a-reward' };
+        if (state.unlocked.includes(op.item)) return { ok: false, reason: 'already-unlocked' };
+        if (state.rewardsToPick < 1) return { ok: false, reason: 'no-trophy' };
+        state.rewardsToPick -= 1;
+        state.unlocked.push(op.item);
+        if (isItem) state.wearing[item(op.item).slot] = op.item;
+        else state.background = op.item;
+        return { ok: true };
+      }
+      case 'look': {
+        if (!LOOKS[op.key] || !LOOKS[op.key].includes(op.value)) return { ok: false, reason: 'bad-look' };
+        state.look[op.key] = op.value;
+        return { ok: true };
+      }
+      case 'wear': {
+        if (!SLOTS.includes(op.slot)) return { ok: false, reason: 'bad-slot' };
+        if (op.item === null) {
+          if (['top', 'bottom', 'shoes'].includes(op.slot)) return { ok: false, reason: 'need-clothes' };
+          delete state.wearing[op.slot];
+          return { ok: true };
+        }
+        const it = item(op.item);
+        if (!it || it.slot !== op.slot || !has(state, op.item)) return { ok: false, reason: 'not-owned' };
+        state.wearing[op.slot] = op.item;
+        return { ok: true };
+      }
+      case 'background': {
+        if (!hasBackground(state, op.bg)) return { ok: false, reason: 'locked' };
+        state.background = op.bg;
+        return { ok: true };
+      }
+      default:
+        return { ok: false, reason: 'unknown-op' };
+    }
+  };
+
+  return {
+    STARS_PER_ACTIVITY, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
+    stageForAge, levelForAge, skillsForAge, item, newState, has, hasBackground, isDone, apply,
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Rules;

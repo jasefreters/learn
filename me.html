@@ -7,105 +7,115 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="bar">
-    <a class="round" href="index.html" aria-label="Home">🏠</a>
-    <h1>🧸 My Avatar</h1>
-    <div class="wallet" id="trophies"></div>
-  </header>
-
-  <main class="page">
-    <section class="me-card">
-      <div class="me-big" id="preview"></div>
-      <label class="name-field">My name <input id="name" maxlength="16" autocomplete="off"></label>
-    </section>
-
-    <p class="reward-banner" id="banner" hidden></p>
-
-    <h2>Animals</h2>
-    <div class="items" id="animals"></div>
-
-    <h2>Backgrounds</h2>
-    <div class="items" id="backgrounds"></div>
-
-    <h2>Hats</h2>
-    <div class="items" id="hats"></div>
-  </main>
-
+  <script src="js/config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
   <script>
+    const first = Learn.requirePlayer();
+    if (first) {
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('🧸 My Avatar')}
+        <main class="page">
+          <div class="dress-up">
+            <div class="me-big" id="preview"></div>
+            <div class="dress-side">
+              <p class="hint">Changing how you look is free! Buy clothes and pets in the <a href="shop.html">🛍️ Star Shop</a>.</p>
+              <div id="rewards"></div>
+            </div>
+          </div>
+          <h2>🙂 Me</h2>
+          <div id="looks"></div>
+          <h2>👕 My wardrobe</h2>
+          <div id="wardrobe"></div>
+          <h2>🖼️ Backgrounds</h2>
+          <div class="items" id="backgrounds"></div>
+        </main>`);
+    }
     const $ = (id) => document.getElementById(id);
 
-    // Locked things can be unlocked with a trophy; unlocked ones are just picked.
-    const choose = (kind, value) => {
-      const p = Learn.player();
-      const has = kind === 'avatar' ? Learn.hasAvatar(p, value) : Learn.hasBackground(p, value);
-      if (!has) {
-        if (p.rewardsToPick === 0) {
-          Learn.say('Win a trophy to unlock this one!');
-          return;
-        }
-        p.rewardsToPick -= 1;
-        p.unlocked.push(value);
-        Learn.confetti(['🎁', '✨', '🏆']);
-        Learn.say('Unlocked!');
-      }
-      if (kind === 'avatar') p.avatar = value;
-      else p.background = value;
-      Learn.savePlayer(p);
-      render();
-    };
+    const LOOK_LABELS = { skin: 'Skin', height: 'Height', hair: 'Hair', hairColour: 'Hair colour', eyes: 'Eyes' };
+    const SLOT_LABELS = { top: 'Tops', bottom: 'Bottoms', shoes: 'Shoes', hat: 'Hats', glasses: 'Glasses', back: 'On my back', hold: 'In my hand', pet: 'Pets', petWear: 'Pet things' };
+    const MUST_WEAR = ['top', 'bottom', 'shoes'];
+
+    const unlock = (id, name) => Learn.panel({
+      icon: '🎁', title: `Unlock ${name}?`, text: 'This uses one of your trophy rewards.',
+      buttons: [
+        { label: 'Yes!', onClick: () => {
+          const r = Learn.act({ t: 'unlock', item: id });
+          if (r.ok) { Learn.confetti(['🎁', '✨', '🏆']); Learn.say('Unlocked!'); }
+        } },
+        { label: 'Not now', plain: true },
+      ],
+    });
 
     const render = () => {
       const p = Learn.player();
+      if (!p) return;
       Learn.applyBackground(p);
-      $('trophies').textContent = `🏆 ${p.trophies}`;
-      $('preview').innerHTML = Learn.avatarHtml(p);
-      if (document.activeElement !== $('name')) $('name').value = p.name;
+      Learn.fillBar();
+      $('preview').innerHTML = Avatar.of(p, { cls: 'avatar-svg big-size' });
 
-      $('banner').hidden = p.rewardsToPick === 0;
-      $('banner').textContent = `🏆 You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Tap a 🔒 to choose.`;
+      // Trophy rewards
+      const rewardItems = Rules.ITEMS.filter((it) => it.trophy && !p.unlocked.includes(it.id));
+      const rewardBgs = Object.entries(Rules.BACKGROUNDS).filter(([id, bg]) => !bg.free && !p.unlocked.includes(id));
+      $('rewards').innerHTML = p.rewardsToPick > 0 ? `
+        <div class="reward-box" id="reward-anchor">
+          <p class="reward-banner">🏆 You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Pick one:</p>
+          <div class="items">
+            ${rewardItems.map((it) => `<button class="item" data-unlock="${it.id}" data-name="${it.name}">
+              <span class="item-art">${it.emoji ? it.emoji : Avatar.svg(p.look, { ...p.wearing, [it.slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false })}</span><small>${it.name}</small></button>`).join('')}
+            ${rewardBgs.map(([id, bg]) => `<button class="item" data-unlock="${id}" data-name="the ${bg.name} background">
+              <span class="swatch" style="background:${bg.css}"></span><small>${bg.name}</small></button>`).join('')}
+          </div></div>`
+        : '<p class="hint">🏆 Win trophies to unlock special rewards: rainbow wings, a unicorn, a dragon and more!</p>';
 
-      const animals = [...Learn.AVATARS.free, ...Learn.AVATARS.trophy];
-      $('animals').innerHTML = animals.map((a) => {
-        const locked = !Learn.hasAvatar(p, a);
-        return `<button class="item ${locked ? 'locked' : ''}" data-kind="avatar" data-value="${a}"
-          aria-pressed="${p.avatar === a}" aria-label="${locked ? 'Locked animal' : 'Animal'}">
-          <span class="item-art">${a}</span>${locked ? '<span class="lock">🔒</span>' : ''}</button>`;
+      // Free looks
+      $('looks').innerHTML = Object.entries(Rules.LOOKS).map(([key, values]) => `
+        <div class="look-row"><span class="look-label">${LOOK_LABELS[key]}</span><div class="look-options">
+          ${values.map((v) => {
+            const on = p.look[key] === v;
+            let inner;
+            if (key === 'height') inner = `<span class="word-opt">${v}</span>`;
+            else if (key === 'hair') inner = Avatar.svg({ ...p.look, hair: v }, { top: p.wearing.top }, { cls: 'avatar-svg face-crop', withPet: false });
+            else inner = `<span class="dot" style="background:${v}"></span>`;
+            return `<button class="look ${key === 'hair' ? 'hair-opt' : ''}" data-look="${key}" data-value="${v}" aria-pressed="${on}" aria-label="${LOOK_LABELS[key]} ${v}">${inner}</button>`;
+          }).join('')}
+        </div></div>`).join('');
+
+      // Things owned (and the free basics), grouped by where they go
+      $('wardrobe').innerHTML = Rules.SLOTS.map((slot) => {
+        const mine = Rules.ITEMS.filter((it) => it.slot === slot && Rules.has(p, it.id));
+        if (!mine.length) return '';
+        const none = MUST_WEAR.includes(slot) ? '' : `<button class="item" data-wear="${slot}" data-item="" aria-pressed="${!p.wearing[slot]}"><span class="item-art">🚫</span><small>None</small></button>`;
+        return `<h3>${SLOT_LABELS[slot]}</h3><div class="items">${none}${mine.map((it) => {
+          const art = it.emoji ? it.emoji : Avatar.svg(p.look, { ...p.wearing, [slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
+          return `<button class="item" data-wear="${slot}" data-item="${it.id}" aria-pressed="${p.wearing[slot] === it.id}">
+            <span class="item-art">${art}</span><small>${it.name}</small></button>`;
+        }).join('')}</div>`;
+      }).join('') + (Rules.ITEMS.some((it) => it.price && p.owned.includes(it.id)) ? '' : '<p class="hint">Buy more clothes, hats and pets with your stars in the <a href="shop.html">🛍️ Star Shop</a>!</p>');
+
+      // Backgrounds
+      $('backgrounds').innerHTML = Object.entries(Rules.BACKGROUNDS).map(([id, bg]) => {
+        const locked = !Rules.hasBackground(p, id);
+        return `<button class="item ${locked ? 'locked' : ''}" data-bg="${id}" aria-pressed="${p.background === id}" aria-label="${bg.name}${locked ? ', locked' : ''}">
+          <span class="swatch" style="background:${bg.css}"></span><small>${bg.name}</small>${locked ? '<span class="lock">🔒</span>' : ''}</button>`;
       }).join('');
 
-      $('backgrounds').innerHTML = Object.entries(Learn.BACKGROUNDS).map(([id, bg]) => {
-        const locked = !Learn.hasBackground(p, id);
-        return `<button class="item ${locked ? 'locked' : ''}" data-kind="background" data-value="${id}"
-          aria-pressed="${p.background === id}" aria-label="${bg.name} background${locked ? ', locked' : ''}">
-          <span class="swatch" style="background:${bg.css}"></span><small>${bg.name}</small>
-          ${locked ? '<span class="lock">🔒</span>' : ''}</button>`;
-      }).join('');
-
-      const hats = Learn.SHOP.filter((item) => item.type === 'hat' && p.owned.includes(item.id));
-      $('hats').innerHTML = hats.length === 0
-        ? '<p class="hint">Buy hats with your stars in the <a href="shop.html">🛍️ Star Shop</a>!</p>'
-        : [{ id: null, emoji: '🚫', name: 'No hat' }, ...hats].map((h) =>
-            `<button class="item" data-kind="hat" data-value="${h.id || ''}" aria-pressed="${p.hat === h.id}">
-              <span class="item-art">${h.emoji}</span><small>${h.name}</small></button>`).join('');
-
-      document.querySelectorAll('.item[data-kind]').forEach((b) => b.addEventListener('click', () => {
-        if (b.dataset.kind === 'hat') {
-          const me = Learn.player();
-          me.hat = b.dataset.value || null;
-          Learn.savePlayer(me);
-          render();
-        } else {
-          choose(b.dataset.kind, b.dataset.value);
-        }
+      document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => Learn.act({ t: 'look', key: b.dataset.look, value: b.dataset.value })));
+      document.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => Learn.act({ t: 'wear', slot: b.dataset.wear, item: b.dataset.item || null })));
+      document.querySelectorAll('[data-unlock]').forEach((b) => b.addEventListener('click', () => unlock(b.dataset.unlock, b.dataset.name)));
+      document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => {
+        const id = b.dataset.bg;
+        if (Rules.hasBackground(Learn.player(), id)) Learn.act({ t: 'background', bg: id });
+        else if (Learn.player().rewardsToPick > 0) unlock(id, `the ${Rules.BACKGROUNDS[id].name} background`);
+        else Learn.say('Win a trophy to unlock this one!');
       }));
     };
-
-    $('name').addEventListener('input', () => {
-      const p = Learn.player();
-      p.name = $('name').value.trim() || (p.id === 'big' ? 'Big' : 'Little');
-      Learn.savePlayer(p);
-    });
-    render();
+    if (first) {
+      window.addEventListener('learn:update', render);
+      render();
+      if (location.hash === '#rewards' && $('reward-anchor')) $('reward-anchor').scrollIntoView({ behavior: 'smooth' });
+    }
   </script>
 </body>
 </html>

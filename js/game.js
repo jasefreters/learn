@@ -1,107 +1,187 @@
-// Shared code for every page: players, rewards, voice and the activity game loop.
+// Shared code for every page: signing in, syncing progress, voice, and the game loop.
+// Needs js/config.js and js/rules.js loaded first.
 //
-// An activity page calls Learn.start({ title, emoji, makeQuestion(level) }).
+// An activity calls Learn.start({ id, title, emoji, back, makeQuestion(level) }).
 // makeQuestion gets 'little' or 'big' and returns:
-//   { prompt: 'Text shown on screen',
-//     say:    'What the voice reads out (defaults to prompt)',
-//     show:   'Optional HTML shown big above the answers',
-//     answer: key of the right choice,
-//     choices: [{ key, html, label }] }
+//   { prompt, say?, show?, answer, choices: [{ key, html, label }], and optional extras
+//     layout / words / flash / lead (see next() below) }
 //
-// How rewards work:
-//   - Each round is 5 questions. Get enough right first time (3 for Little, 4 for Big)
-//     and the next of the activity's 3 stars fills in. Each star also goes in the
-//     star wallet, to spend in the Star Shop.
-//   - Fill all 3 stars in an activity to win a trophy. Each trophy unlocks one new
-//     animal or background on the My Avatar page. Then the activity's stars start again.
+// How rewards work (the rules live in js/rules.js and are checked by the server):
+//   - Each round is 5 questions. Get enough right first time (3 for age 4, otherwise 4)
+//     and one of the game's 3 stars fills in. Stars also go in the wallet for the shop.
+//   - Fill all 3 stars to win a trophy (unlocks a special reward). After that the game is
+//     practice only, until a grown-up resets it on the admin page.
+//
+// Syncing: every change is an "op" saved on this device first, then sent to the server.
+// If the device is offline the ops wait and are sent later, so nothing is lost.
 
 const Learn = (() => {
   const QUESTIONS_PER_STAR = 5;
-  const STARS_PER_TROPHY = 3;
+  const STORE_KEY = 'learn-v2';
   const needed = (level) => (level === 'big' ? 4 : 3);
 
-  // ---------- Rewards catalogue ----------
+  // ---------- Saved accounts on this device ----------
 
-  const AVATARS = {
-    free: ['🐱', '🐶', '🐰', '🐻'],
-    trophy: ['🦄', '🐼', '🦊', '🐯', '🐨', '🦁', '🐸', '🐧', '🦉', '🐙', '🐢', '🐳'],
+  const load = () => {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { current: null, accounts: {} }; } catch { return { current: null, accounts: {} }; }
+  };
+  const save = (store) => localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  const account = () => {
+    const store = load();
+    return store.current ? store.accounts[store.current] || null : null;
+  };
+  const updateAccount = (id, change) => {
+    const store = load();
+    if (!store.accounts[id]) return;
+    change(store.accounts[id]);
+    save(store);
   };
 
-  const BACKGROUNDS = {
-    sunny:   { name: 'Sunny',   free: true, css: 'linear-gradient(#fff7e8, #ffe6bf)' },
-    mint:    { name: 'Mint',    free: true, css: 'linear-gradient(#f0fff5, #c9f2d8)' },
-    rainbow: { name: 'Rainbow', css: 'linear-gradient(135deg, #ffd6e0, #ffe8b3, #d9f7c7, #c9e7ff, #e3d4ff)' },
-    ocean:   { name: 'Ocean',   css: 'linear-gradient(#e0f5ff, #9ad8f5)' },
-    starry:  { name: 'Starry',  css: 'radial-gradient(#fff 1.5px, transparent 2.5px) 0 0 / 44px 44px, linear-gradient(#d9ceff, #b3a6f5)' },
-    garden:  { name: 'Garden',  css: 'linear-gradient(#e9f9ff 0 62%, #bfe9a8 62%)' },
-    candy:   { name: 'Candy',   css: 'repeating-linear-gradient(45deg, #ffe3ef 0 28px, #fff6fa 28px 56px)' },
-    sunset:  { name: 'Sunset',  css: 'linear-gradient(#ffe0b8, #ffb3b8)' },
-  };
+  const opId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-  const SHOP = [
-    { id: 'bow',     emoji: '🎀', name: 'Bow',         type: 'hat', price: 3 },
-    { id: 'flower',  emoji: '🌸', name: 'Flower',      type: 'hat', price: 4 },
-    { id: 'cap',     emoji: '🧢', name: 'Cap',         type: 'hat', price: 4 },
-    { id: 'tophat',  emoji: '🎩', name: 'Top hat',     type: 'hat', price: 6 },
-    { id: 'grad',    emoji: '🎓', name: 'Smart hat',   type: 'hat', price: 8 },
-    { id: 'crown',   emoji: '👑', name: 'Crown',       type: 'hat', price: 10 },
-    { id: 'bfly',    emoji: '🦋', name: 'Butterfly',   type: 'sticker', price: 2 },
-    { id: 'icecream',emoji: '🍦', name: 'Ice cream',   type: 'sticker', price: 2 },
-    { id: 'donut',   emoji: '🍩', name: 'Donut',       type: 'sticker', price: 2 },
-    { id: 'sunflower',emoji: '🌻', name: 'Sunflower',  type: 'sticker', price: 2 },
-    { id: 'rainbow', emoji: '🌈', name: 'Rainbow',     type: 'sticker', price: 3 },
-    { id: 'rocket',  emoji: '🚀', name: 'Rocket',      type: 'sticker', price: 3 },
-    { id: 'cake',    emoji: '🎂', name: 'Cake',        type: 'sticker', price: 3 },
-    { id: 'dino',    emoji: '🦖', name: 'Dinosaur',    type: 'sticker', price: 4 },
-    { id: 'fairy',   emoji: '🧚', name: 'Fairy',       type: 'sticker', price: 5 },
-    { id: 'castle',  emoji: '🏰', name: 'Castle',      type: 'sticker', price: 5 },
-    { id: 'dragon',  emoji: '🐉', name: 'Dragon',      type: 'sticker', price: 6 },
-    { id: 'mermaid', emoji: '🧜‍♀️', name: 'Mermaid',  type: 'sticker', price: 6 },
-  ];
-  const shopItem = (id) => SHOP.find((item) => item.id === id);
-
-  // ---------- Players (saved in this browser) ----------
-
-  const PLAYERS_KEY = 'learn-players';
-  const CURRENT_KEY = 'learn-current';
-  const AGES = { little: 4, big: 6 };
-
-  const newPlayer = (id) => ({
-    id,
-    level: id,
-    name: id === 'big' ? 'Big' : 'Little',
-    avatar: id === 'big' ? '🐶' : '🐱',
-    hat: null,
-    background: 'sunny',
-    wallet: 0,          // stars to spend in the shop
-    totalStars: 0,      // every star ever earned
-    trophies: 0,
-    rewardsToPick: 0,   // trophies not yet turned into an unlock
-    unlocked: [],       // animals and backgrounds unlocked with trophies
-    owned: [],          // shop items bought with stars
-    activityStars: {},  // e.g. { counting: 2 }
-  });
-
-  const loadAll = () => {
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(PLAYERS_KEY)) || {}; } catch { /* start fresh */ }
+  // The player as this device sees them: last server copy + changes not yet sent.
+  const player = () => {
+    const acc = account();
+    if (!acc) return null;
+    const state = JSON.parse(JSON.stringify({ ...Rules.newState(), ...acc.state }));
+    acc.pending.forEach((op) => Rules.apply(state, op, acc.user.age));
     return {
-      little: { ...newPlayer('little'), ...saved.little },
-      big: { ...newPlayer('big'), ...saved.big },
+      ...state,
+      id: acc.user.id,
+      name: acc.user.name,
+      age: acc.user.age,
+      stage: Rules.stageForAge(acc.user.age),
+      level: Rules.levelForAge(acc.user.age),
+      unsent: acc.pending.length,
     };
   };
-  const players = () => loadAll();
-  const currentId = () => (localStorage.getItem(CURRENT_KEY) === 'big' ? 'big' : 'little');
-  const player = () => loadAll()[currentId()];
-  const choosePlayer = (id) => localStorage.setItem(CURRENT_KEY, id);
-  const savePlayer = (p) => {
-    const all = loadAll();
-    all[p.id] = p;
-    localStorage.setItem(PLAYERS_KEY, JSON.stringify(all));
+
+  const changed = () => window.dispatchEvent(new Event('learn:update'));
+
+  // ---------- Talking to the server ----------
+
+  const api = async (method, path, body, token) => {
+    const res = await fetch(LEARN_CONFIG.api + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch { /* empty */ }
+    if (!res.ok) {
+      const err = new Error(data.error || 'Something went wrong');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
   };
 
-  const hasAvatar = (p, emoji) => AVATARS.free.includes(emoji) || p.unlocked.includes(emoji);
-  const hasBackground = (p, id) => Boolean(BACKGROUNDS[id] && (BACKGROUNDS[id].free || p.unlocked.includes(id)));
+  const signedIn = (data) => {
+    const store = load();
+    const old = store.accounts[data.user.id];
+    store.accounts[data.user.id] = { user: data.user, token: data.token, state: data.state, pending: old ? old.pending : [] };
+    store.current = data.user.id;
+    save(store);
+    changed();
+    flush();
+  };
+  const signUp = async (name, age, passcode) => signedIn(await api('POST', '/api/signup', { name, age, passcode }));
+  const signIn = async (name, passcode) => signedIn(await api('POST', '/api/login', { name, passcode }));
+  const switchTo = (id) => {
+    const store = load();
+    store.current = store.accounts[id] ? id : null;
+    save(store);
+    changed();
+    refresh();
+  };
+  const signOut = async (id) => {
+    const store = load();
+    const acc = store.accounts[id];
+    if (!acc) return;
+    if (acc.pending.length) await flush();
+    try { await api('POST', '/api/logout', null, acc.token); } catch { /* offline is fine */ }
+    const fresh = load();
+    delete fresh.accounts[id];
+    if (fresh.current === id) fresh.current = null;
+    save(fresh);
+    changed();
+  };
+  const savedAccounts = () => Object.values(load().accounts);
+
+  // The server said this device's sign-in is no longer valid (e.g. passcode changed).
+  const expired = (id) => {
+    updateAccount(id, (acc) => { acc.expired = true; });
+    changed();
+  };
+
+  let sending = false;
+  let retryTimer = null;
+  let retryDelay = 3000;
+  const flush = async () => {
+    const acc = account();
+    if (!acc || !acc.pending.length || sending) return;
+    sending = true;
+    const batch = acc.pending.slice(0, 50);
+    try {
+      const data = await api('POST', '/api/ops', { ops: batch }, acc.token);
+      const done = new Set(data.results.map((r) => r.id));
+      updateAccount(acc.user.id, (a) => {
+        a.state = data.state;
+        a.user = data.user;
+        a.pending = a.pending.filter((op) => !done.has(op.id));
+      });
+      retryDelay = 3000;
+      changed();
+      sending = false;
+      if (account() && account().pending.length) flush();
+    } catch (err) {
+      sending = false;
+      if (err.status === 401) { expired(acc.user.id); return; }
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(flush, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 60000);
+    }
+  };
+  const refresh = async () => {
+    const acc = account();
+    if (!acc) return;
+    try {
+      const data = await api('GET', '/api/state', null, acc.token);
+      updateAccount(acc.user.id, (a) => { a.state = data.state; a.user = data.user; delete a.expired; });
+      changed();
+      flush();
+    } catch (err) {
+      if (err.status === 401) expired(acc.user.id);
+    }
+  };
+
+  // Make a change: it shows straight away and is sent to the server in the background.
+  const act = (op) => {
+    const acc = account();
+    if (!acc) return { ok: false, reason: 'signed-out' };
+    const full = { ...op, id: opId() };
+    const check = JSON.parse(JSON.stringify({ ...Rules.newState(), ...acc.state }));
+    acc.pending.forEach((o) => Rules.apply(check, o, acc.user.age));
+    const result = Rules.apply(check, full, acc.user.age);
+    if (result.ok) {
+      updateAccount(acc.user.id, (a) => { a.pending.push(full); });
+      changed();
+      flush();
+    }
+    return result;
+  };
+
+  window.addEventListener('online', () => { flush(); refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+
+  // Pages other than the home page send you to sign in first.
+  const requirePlayer = () => {
+    const p = player();
+    if (!p) { location.replace('index.html'); return null; }
+    refresh();
+    return p;
+  };
 
   // ---------- Little helpers ----------
 
@@ -117,36 +197,31 @@ const Learn = (() => {
     }
     return a;
   };
-  // The correct item plus (count - 1) different items from pool, shuffled.
   const withDistractors = (correct, pool, count) =>
     shuffle([correct, ...shuffle(pool.filter((x) => x !== correct)).slice(0, count - 1)]);
-  // A few numbers close to n (so the wrong answers are believable).
   const numbersNear = (n, min, max, count) => {
     const pool = [];
     for (let i = Math.max(min, n - 3); i <= Math.min(max, n + 3); i++) pool.push(i);
+    if (pool.length < count) for (let i = min; i <= max && pool.length < count; i++) if (!pool.includes(i)) pool.push(i);
     return withDistractors(n, pool, count);
   };
 
-  const avatarHtml = (p) => {
-    const hat = p.hat && p.owned.includes(p.hat) ? shopItem(p.hat) : null;
-    return `<span class="avatar">${hat ? `<span class="hat">${hat.emoji}</span>` : ''}${p.avatar}</span>`;
-  };
   const applyBackground = (p = player()) => {
-    document.body.style.background = (BACKGROUNDS[p.background] || BACKGROUNDS.sunny).css;
+    const bg = p && Rules.BACKGROUNDS[p.background] ? Rules.BACKGROUNDS[p.background] : Rules.BACKGROUNDS.sunny;
+    document.body.style.background = bg.css;
     document.body.style.backgroundAttachment = 'fixed';
   };
   const starSlots = (filled) =>
-    [...Array(STARS_PER_TROPHY)].map((_, i) => `<span class="${i < filled ? 'on' : ''}">★</span>`).join('');
+    [...Array(Rules.STARS_PER_ACTIVITY)].map((_, i) => `<span class="${i < filled ? 'on' : ''}">★</span>`).join('');
+  const face = (p) => `<span class="face">${Avatar.of(p, { cls: 'avatar-svg mini', withPet: false })}</span>`;
 
   // ---------- Voice ----------
 
   let voice = null;
   const findVoice = () => {
     const voices = speechSynthesis.getVoices();
-    voice = voices.find((v) => v.lang === 'en-AU')
-      || voices.find((v) => v.lang === 'en-GB')
-      || voices.find((v) => v.lang.startsWith('en'))
-      || null;
+    voice = voices.find((v) => v.lang === 'en-AU') || voices.find((v) => v.lang === 'en-GB')
+      || voices.find((v) => v.lang.startsWith('en')) || null;
   };
   if ('speechSynthesis' in window) {
     findVoice();
@@ -193,22 +268,35 @@ const Learn = (() => {
     return cover;
   };
 
+  // Header bar used on most pages.
+  const bar = (title, back = 'index.html') => `
+    <header class="bar">
+      <a class="round" href="${back}" aria-label="Back">⬅️</a>
+      <h1>${title}</h1>
+      <div class="wallet" data-wallet aria-live="polite"></div>
+      <a class="round me" href="me.html" aria-label="My avatar" data-face></a>
+    </header>`;
+  const fillBar = () => {
+    const p = player();
+    if (!p) return;
+    document.querySelectorAll('[data-wallet]').forEach((el) => { el.textContent = `⭐ ${p.wallet}`; });
+    document.querySelectorAll('[data-face]').forEach((el) => { el.innerHTML = face(p); });
+  };
+  window.addEventListener('learn:update', fillBar);
+
   // ---------- Game loop ----------
 
   const start = (activity) => {
-    const id = location.pathname.split('/').pop().replace('.html', '') || 'activity';
-    let p = player();
+    const id = activity.id;
+    let p = requirePlayer();
+    if (!p) return;
     document.title = `${activity.title} · Let's Learn!`;
     applyBackground(p);
     document.body.innerHTML = `
-      <header class="bar">
-        <a class="round" href="index.html" aria-label="Home">🏠</a>
-        <h1>${activity.emoji} ${activity.title}</h1>
-        <div class="slots" id="slots" aria-label="Stars in this activity"></div>
-        <div class="wallet" id="wallet" aria-live="polite"></div>
-        <a class="round me" href="me.html" aria-label="My avatar" id="me"></a>
-      </header>
+      ${bar(`${activity.emoji} ${activity.title}`, activity.back)}
+      <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
       <main class="play">
+        <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
         <div class="dots" id="dots" aria-hidden="true"></div>
         <div class="ask">
           <p class="prompt" id="prompt"></p>
@@ -219,35 +307,63 @@ const Learn = (() => {
       </main>`;
 
     const $ = (el) => document.getElementById(el);
+    const allowed = Rules.skillsForAge(p.age).includes(id);
     let current = null;
     let busy = false;
-    let missed = false;   // got this question wrong at least once
-    let results = [];     // this round: true = right first time
+    let missed = false;
+    let results = [];
 
     const showStatus = () => {
       p = player();
+      if (!p) return;
       $('slots').innerHTML = starSlots(p.activityStars[id] || 0);
-      $('wallet').textContent = `⭐ ${p.wallet}`;
-      $('me').innerHTML = avatarHtml(p);
+      $('practice').hidden = !Rules.isDone(p, id) && allowed;
+      if (!allowed) $('practice').textContent = '🎯 Practice mode: this game is for a different age.';
       $('dots').innerHTML = [...Array(QUESTIONS_PER_STAR)].map((_, i) =>
         `<span class="${i < results.length ? (results[i] ? 'good' : 'ok') : ''}"></span>`).join('');
+      fillBar();
+    };
+    window.addEventListener('learn:update', showStatus);
+
+    // What the voice reads: the question, plus the answers when they are words.
+    const speech = () => {
+      const q = current.say || current.prompt;
+      return current.words ? `${q} ${current.choices.map((c) => c.label).join(', or, ')}?` : q;
     };
 
+    let flashTimer = null;
     const next = () => {
       busy = false;
       missed = false;
+      clearTimeout(flashTimer);
       current = activity.makeQuestion(p.level);
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
-      $('choices').replaceChildren(...current.choices.map((choice) => {
+      // Optional extras a question can ask for:
+      //   layout: 'column'  answers stacked (good for comparing lengths)
+      //   words: true       answers are words: smaller text, read aloud
+      //   flash: ms         hide the picture after a quick look
+      //   lead: html        a picture placed before the answers
+      $('choices').className = `choices ${current.layout || ''}`;
+      const buttons = current.choices.map((choice) => {
         const button = document.createElement('button');
-        button.className = 'choice';
+        button.className = `choice ${current.words ? 'words' : ''}`;
         button.innerHTML = choice.html;
         button.setAttribute('aria-label', choice.label);
         button.addEventListener('click', () => answer(button, choice));
         return button;
-      }));
-      say(current.say || current.prompt);
+      });
+      if (current.lead) {
+        const lead = document.createElement('span');
+        lead.className = 'lead';
+        lead.innerHTML = current.lead;
+        buttons.unshift(lead);
+      }
+      $('choices').replaceChildren(...buttons);
+      if (current.flash) {
+        flashTimer = setTimeout(() => { $('show').innerHTML = '<div class="peek">🙈</div>'; }, current.flash);
+      }
+      say(speech());
     };
 
     const endRound = () => {
@@ -262,31 +378,27 @@ const Learn = (() => {
           buttons: [{ label: 'Try again', onClick: next }] });
         return;
       }
-      p.wallet += 1;
-      p.totalStars += 1;
-      const filled = (p.activityStars[id] || 0) + 1;
-      if (filled < STARS_PER_TROPHY) {
-        p.activityStars[id] = filled;
-        savePlayer(p);
-        showStatus();
-        confetti(['⭐', '✨']);
-        say('You earned a star!');
-        panel({ icon: '⭐', title: 'You earned a star!',
-          text: `${STARS_PER_TROPHY - filled} more for a trophy!`,
-          buttons: [{ label: 'Keep going', onClick: next }] });
+      const r = act({ t: 'star', skill: id });
+      showStatus();
+      if (!r.ok) {
+        say('Great practice!');
+        panel({ icon: '🎯', title: 'Great practice!', text: `You got ${rightFirstTime} out of ${QUESTIONS_PER_STAR}.`,
+          buttons: [{ label: 'Keep going', onClick: next }, { label: 'Pick another game', plain: true, href: activity.back }] });
         return;
       }
-      // All stars filled: trophy! The activity's stars start again.
-      p.activityStars[id] = 0;
-      p.trophies += 1;
-      p.rewardsToPick += 1;
-      savePlayer(p);
-      $('slots').innerHTML = starSlots(STARS_PER_TROPHY);
-      confetti(['🏆', '⭐', '🎉', '✨']);
-      say('You won a trophy! You can unlock a new reward!');
-      panel({ icon: '🏆', title: 'You won a trophy!', text: 'Pick a new animal or background to unlock.',
-        buttons: [{ label: '🎁 Unlock a reward', href: 'me.html' },
-                  { label: 'Keep playing', plain: true, onClick: () => { showStatus(); next(); } }] });
+      if (r.event === 'trophy') {
+        confetti(['🏆', '⭐', '🎉', '✨']);
+        say('You won a trophy! You can unlock a special reward!');
+        panel({ icon: '🏆', title: 'You won a trophy!', text: 'Pick a special reward to unlock.',
+          buttons: [{ label: '🎁 Unlock a reward', href: 'me.html#rewards' },
+                    { label: 'Pick another game', plain: true, href: activity.back }] });
+        return;
+      }
+      const filled = player().activityStars[id] || 0;
+      confetti(['⭐', '✨']);
+      say('You earned a star!');
+      panel({ icon: '⭐', title: 'You earned a star!', text: `${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
+        buttons: [{ label: 'Keep going', onClick: next }] });
     };
 
     const answer = (button, choice) => {
@@ -306,18 +418,17 @@ const Learn = (() => {
       setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
     };
 
-    $('again').addEventListener('click', () => say(current.say || current.prompt));
+    $('again').addEventListener('click', () => { if (current) say(speech()); });
     showStatus();
     // Browsers only allow speech after a tap, so the first question waits for "Play!".
-    panel({ icon: avatarHtml(p), title: `Hi ${p.name}!`,
-      text: `Fill the ${STARS_PER_TROPHY} stars to win a trophy!`,
+    panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
+      text: Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`,
       buttons: [{ label: '▶ Play!', onClick: next }] });
   };
 
   return {
-    AVATARS, BACKGROUNDS, SHOP, AGES, STARS_PER_TROPHY,
-    players, player, choosePlayer, savePlayer, hasAvatar, hasBackground, shopItem,
+    player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    avatarHtml, applyBackground, starSlots, say, confetti, panel, start,
+    applyBackground, starSlots, face, say, confetti, panel, bar, fillBar, start,
   };
 })();

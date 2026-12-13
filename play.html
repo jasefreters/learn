@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Let's Learn!</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <script src="js/config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/avatar.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/skills-s1.js"></script>
+  <script>
+    // play.html?skill=count-match runs that game.
+    const id = new URLSearchParams(location.search).get('skill');
+    const skill = Topics.SKILLS[id];
+    if (!skill) {
+      location.replace('index.html');
+    } else {
+      const area = Topics.areaOf(id);
+      Learn.start({
+        id,
+        title: skill.title,
+        emoji: skill.emoji,
+        back: area ? `area.html?id=${area.id}` : 'index.html',
+        makeQuestion: skill.make,
+      });
+    }
+  </script>
+</body>
+</html>

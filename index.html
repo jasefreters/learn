@@ -10,52 +10,178 @@
 <body>
   <header class="hero">
     <h1>🌈 Let's Learn!</h1>
-    <p>Who's playing today?</p>
+    <p id="hello">Who's playing today?</p>
   </header>
 
-  <div class="players" id="players" role="group" aria-label="Choose a player"></div>
+  <!-- Signed out: pick a saved player, sign in, or make a new player -->
+  <section id="signin" hidden>
+    <div class="players" id="saved"></div>
+    <div class="me-bar">
+      <button class="pill go-pill" id="show-login">🔑 Sign in</button>
+      <button class="pill" id="show-new">✨ New player</button>
+    </div>
 
-  <nav class="me-bar">
-    <a class="pill" href="me.html">🧸 My Avatar <span class="badge" id="reward-badge" hidden></span></a>
-    <a class="pill" href="shop.html">🛍️ Star Shop</a>
-  </nav>
+    <form class="form-card" id="login-form" hidden>
+      <h2>🔑 Sign in</h2>
+      <label>Name <input name="name" maxlength="20" autocomplete="username" required></label>
+      <label>Passcode <input name="passcode" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" required></label>
+      <p class="form-error" hidden></p>
+      <button class="pill go-pill" type="submit">Let's go!</button>
+    </form>
 
-  <main class="cards">
-    <a class="card counting" href="counting.html" data-activity="counting"><span class="icon">🔢</span>Counting<span class="slots"></span></a>
-    <a class="card letters" href="letters.html" data-activity="letters"><span class="icon">🔤</span>Letters<span class="slots"></span></a>
-    <a class="card shapes" href="shapes.html" data-activity="shapes"><span class="icon">🎨</span>Shapes &amp; Colours<span class="slots"></span></a>
-  </main>
+    <form class="form-card" id="new-form" hidden>
+      <h2>✨ New player</h2>
+      <label>Name <input name="name" maxlength="20" autocomplete="off" required></label>
+      <fieldset class="ages">
+        <legend>How old are you?</legend>
+        <label><input type="radio" name="age" value="4" required><span>4</span></label>
+        <label><input type="radio" name="age" value="5"><span>5</span></label>
+        <label><input type="radio" name="age" value="6"><span>6</span></label>
+        <label><input type="radio" name="age" value="7"><span>7</span></label>
+      </fieldset>
+      <label>Make a passcode (4 to 8 numbers) <input name="passcode" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" required></label>
+      <label>Type it again <input name="passcode2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" required></label>
+      <p class="form-error" hidden></p>
+      <button class="pill go-pill" type="submit">Make my player</button>
+    </form>
+  </section>
 
+  <!-- Signed in -->
+  <section id="home" hidden>
+    <div class="me-row">
+      <a class="me-avatar" href="me.html" id="my-avatar" aria-label="My avatar"></a>
+      <div class="me-info">
+        <b id="my-name"></b>
+        <span id="my-stats"></span>
+        <span class="sync" id="sync"></span>
+      </div>
+    </div>
+    <nav class="me-bar">
+      <a class="pill" href="me.html">🧸 My Avatar <span class="badge" id="reward-badge" hidden></span></a>
+      <a class="pill" href="shop.html">🛍️ Star Shop</a>
+      <button class="pill" id="switch">🔄 Change player</button>
+    </nav>
+    <main id="strands"></main>
+  </section>
+
+  <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/skills-s1.js"></script>
   <script>
-    const render = () => {
-      const all = Learn.players();
-      const me = Learn.player();
-      Learn.applyBackground(me);
+    const $ = (id) => document.getElementById(id);
 
-      document.getElementById('players').innerHTML = ['little', 'big'].map((id) => {
-        const p = all[id];
-        return `<button class="player" data-id="${id}" aria-pressed="${id === me.id}">
-          ${Learn.avatarHtml(p)}
-          <b>${Learn.esc(p.name)}</b>
-          <small>age ${Learn.AGES[id]} · ⭐ ${p.wallet} · 🏆 ${p.trophies}</small>
-        </button>`;
-      }).join('');
-      document.querySelectorAll('.player').forEach((b) => b.addEventListener('click', () => {
-        Learn.choosePlayer(b.dataset.id);
-        render();
-        Learn.say(`Hi ${Learn.player().name}!`);
-      }));
-
-      const badge = document.getElementById('reward-badge');
-      badge.hidden = me.rewardsToPick === 0;
-      badge.textContent = `🎁 ${me.rewardsToPick}`;
-
-      document.querySelectorAll('[data-activity]').forEach((card) => {
-        card.querySelector('.slots').innerHTML = Learn.starSlots(me.activityStars[card.dataset.activity] || 0);
-      });
+    const showForm = (which) => {
+      $('login-form').hidden = which !== 'login';
+      $('new-form').hidden = which !== 'new';
+      const form = $(`${which}-form`);
+      if (form) form.querySelector('input').focus();
     };
+    $('show-login').addEventListener('click', () => showForm('login'));
+    $('show-new').addEventListener('click', () => showForm('new'));
+
+    const formError = (form, message) => {
+      const el = form.querySelector('.form-error');
+      el.textContent = message;
+      el.hidden = !message;
+    };
+    const submit = (form, action) => form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      formError(form, '');
+      const button = form.querySelector('button[type=submit]');
+      button.disabled = true;
+      try {
+        await action(new FormData(form));
+        form.reset();
+        showForm(null);
+      } catch (err) {
+        formError(form, err.status ? err.message : "Can't reach the internet. Check the Wi-Fi and try again.");
+      }
+      button.disabled = false;
+    });
+    submit($('login-form'), (data) => Learn.signIn(data.get('name'), data.get('passcode')));
+    submit($('new-form'), (data) => {
+      if (data.get('passcode') !== data.get('passcode2')) {
+        const err = new Error("The two passcodes don't match.");
+        err.status = 400;
+        throw err;
+      }
+      return Learn.signUp(data.get('name'), Number(data.get('age')), data.get('passcode'));
+    });
+
+    $('switch').addEventListener('click', () => {
+      Learn.switchTo(null);
+    });
+
+    const renderSignin = () => {
+      const saved = Learn.savedAccounts();
+      $('saved').innerHTML = saved.map((a) => {
+        const look = Avatar.svg(a.state.look, a.state.wearing, { cls: 'avatar-svg card-size' });
+        return `<div class="player-wrap"><button class="player" data-id="${a.user.id}">
+            ${look}<b>${Learn.esc(a.user.name)}</b>
+            <small>${a.expired ? '🔑 sign in again' : `age ${a.user.age} · ⭐ ${a.state.wallet} · 🏆 ${a.state.trophies}`}</small>
+          </button><button class="forget" data-forget="${a.user.id}" aria-label="Remove ${Learn.esc(a.user.name)} from this device">✖</button></div>`;
+      }).join('');
+      $('hello').textContent = saved.length ? "Who's playing today?" : 'Sign in, or make a new player!';
+      document.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => {
+        const acc = saved.find((a) => String(a.user.id) === b.dataset.id);
+        if (acc.expired) {
+          showForm('login');
+          $('login-form').elements.name.value = acc.user.name;
+          $('login-form').elements.passcode.focus();
+        } else {
+          Learn.switchTo(acc.user.id);
+          Learn.say(`Hi ${acc.user.name}!`);
+        }
+      }));
+      document.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
+        const acc = saved.find((a) => String(a.user.id) === b.dataset.forget);
+        if (confirm(`Remove ${acc.user.name} from this device? Their progress stays saved online.`)) await Learn.signOut(acc.user.id);
+      }));
+    };
+
+    const renderHome = (p) => {
+      $('hello').textContent = `Hi ${p.name}!`;
+      $('my-avatar').innerHTML = Avatar.of(p, { cls: 'avatar-svg home-size' });
+      $('my-name').textContent = p.name;
+      $('my-stats').textContent = `age ${p.age} · ⭐ ${p.wallet} stars · 🏆 ${p.trophies} trophies`;
+      $('sync').textContent = p.unsent ? '⏳ saving…' : '✅ saved';
+      $('reward-badge').hidden = p.rewardsToPick === 0;
+      $('reward-badge').textContent = `🎁 ${p.rewardsToPick}`;
+
+      // Only the games for this player's age group.
+      const stageIds = (area) => (p.stage === 'S1' ? area.s1 || [] : area.skills);
+      $('strands').innerHTML = Topics.STRANDS.map((strand) => {
+        const areas = strand.areas.filter((a) => stageIds(a).length);
+        if (!areas.length) return '';
+        return `<section class="strand" style="background:${strand.colour}cc">
+          <h2>${strand.emoji} ${strand.title}</h2>
+          <div class="cards">${areas.map((a) => {
+            const ids = stageIds(a);
+            const stars = ids.reduce((n, id) => n + (p.activityStars[id] || 0), 0);
+            return `<a class="card" style="background:${a.colour}" href="area.html?id=${a.id}" title="${a.syllabus}">
+              <span class="icon">${a.emoji}</span>${a.title}
+              <small class="games">⭐ ${stars} of ${ids.length * Rules.STARS_PER_ACTIVITY}</small></a>`;
+          }).join('')}</div></section>`;
+      }).join('');
+    };
+
+    const render = () => {
+      const p = Learn.player();
+      Learn.applyBackground(p);
+      $('signin').hidden = Boolean(p);
+      $('home').hidden = !p;
+      if (p) renderHome(p);
+      else renderSignin();
+    };
+    window.addEventListener('learn:update', render);
     render();
+    Learn.refresh();
   </script>
 </body>
 </html>

@@ -7,52 +7,53 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="bar">
-    <a class="round" href="index.html" aria-label="Home">🏠</a>
-    <h1>🛍️ Star Shop</h1>
-    <div class="wallet" id="wallet" aria-live="polite"></div>
-    <a class="round me" href="me.html" aria-label="My avatar" id="me"></a>
-  </header>
-
-  <main class="page">
-    <p class="hint">Spend your stars! Win more stars by playing.</p>
-
-    <h2>Hats</h2>
-    <div class="items" id="hats"></div>
-
-    <h2>Stickers</h2>
-    <div class="items" id="stickers"></div>
-
-    <h2>📒 My Sticker Book</h2>
-    <div class="sticker-book" id="book"></div>
-  </main>
-
+  <script src="js/config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
   <script>
+    const first = Learn.requirePlayer();
+    if (first) {
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('🛍️ Star Shop')}
+        <main class="page">
+          <div class="dress-up">
+            <div class="me-big" id="preview"></div>
+            <div class="dress-side">
+              <p class="hint">Spend your stars on clothes, accessories and pets! Tap something to try it on.</p>
+              <nav class="tabs" id="tabs"></nav>
+            </div>
+          </div>
+          <div class="items shop-items" id="items"></div>
+        </main>`);
+    }
     const $ = (id) => document.getElementById(id);
 
-    const buy = (item) => {
+    const TABS = [
+      ['top', '👕 Tops'], ['bottom', '👖 Bottoms'], ['shoes', '👟 Shoes'], ['hat', '👒 Hats'], ['glasses', '👓 Glasses'],
+      ['back', '🦋 On my back'], ['hold', '🎈 In my hand'], ['pet', '🐶 Pets'], ['petWear', '🎀 Pet things'],
+    ];
+    let tab = 'top';
+    let trying = null; // item being tried on in the preview
+
+    const buy = (it) => {
       const p = Learn.player();
-      const short = item.price - p.wallet;
+      const short = it.price - p.wallet;
       if (short > 0) {
         Learn.say(`You need ${short} more star${short > 1 ? 's' : ''}.`);
-        Learn.panel({ icon: item.emoji, title: `${short} more star${short > 1 ? 's' : ''}!`,
-          text: `The ${item.name} costs ${item.price} stars. Keep playing to win more.`,
-          buttons: [{ label: 'OK' }] });
+        Learn.panel({ icon: '⭐', title: `${short} more star${short > 1 ? 's' : ''}!`,
+          text: `The ${it.name} costs ${it.price} stars. Play games to win more.`, buttons: [{ label: 'OK' }] });
         return;
       }
-      Learn.say(`Buy the ${item.name} for ${item.price} stars?`);
-      Learn.panel({ icon: item.emoji, title: `Buy the ${item.name}?`, text: `It costs ${item.price} stars.`,
+      Learn.say(`Buy the ${it.name} for ${it.price} stars?`);
+      Learn.panel({ icon: it.emoji || '🛍️', title: `Buy the ${it.name}?`, text: `It costs ${it.price} stars.`,
         buttons: [
-          { label: `Yes! ⭐ ${item.price}`, onClick: () => {
-            const me = Learn.player();
-            me.wallet -= item.price;
-            me.owned.push(item.id);
-            if (item.type === 'hat') me.hat = item.id; // wear it straight away
-            Learn.savePlayer(me);
-            Learn.confetti([item.emoji, '✨']);
-            Learn.say(item.type === 'hat' ? `You're wearing your new ${item.name}!` : 'Added to your sticker book!');
-            render();
+          { label: `Yes! ⭐ ${it.price}`, onClick: () => {
+            const r = Learn.act({ t: 'buy', item: it.id });
+            if (r.ok) {
+              trying = null;
+              Learn.confetti([it.emoji || '✨', '✨', '⭐']);
+              Learn.say(it.slot === 'pet' ? `Say hello to your new ${it.name}!` : `You're wearing your new ${it.name}!`);
+            }
           } },
           { label: 'Not now', plain: true },
         ] });
@@ -60,31 +61,47 @@
 
     const render = () => {
       const p = Learn.player();
+      if (!p) return;
       Learn.applyBackground(p);
-      $('wallet').textContent = `⭐ ${p.wallet}`;
-      $('me').innerHTML = Learn.avatarHtml(p);
+      Learn.fillBar();
+      const wearing = trying ? { ...p.wearing, [trying.slot]: trying.id } : p.wearing;
+      $('preview').innerHTML = Avatar.svg(p.look, wearing, { cls: 'avatar-svg big-size' });
 
-      for (const type of ['hat', 'sticker']) {
-        const box = $(type === 'hat' ? 'hats' : 'stickers');
-        box.replaceChildren(...Learn.SHOP.filter((item) => item.type === type).map((item) => {
-          const owned = p.owned.includes(item.id);
-          const b = document.createElement('button');
-          b.className = `item ${owned ? 'owned' : ''} ${!owned && item.price > p.wallet ? 'pricey' : ''}`;
-          b.disabled = owned;
-          b.setAttribute('aria-label', `${item.name}, ${owned ? 'yours' : `${item.price} stars`}`);
-          b.innerHTML = `<span class="item-art">${item.emoji}</span>
-            <small>${owned ? '✔ Yours' : `⭐ ${item.price}`}</small>`;
-          b.addEventListener('click', () => buy(item));
-          return b;
-        }));
-      }
+      $('tabs').innerHTML = TABS.map(([id, label]) => `<button class="tab" data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('');
+      document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; trying = null; render(); }));
 
-      const stickers = Learn.SHOP.filter((item) => item.type === 'sticker' && p.owned.includes(item.id));
-      $('book').innerHTML = stickers.length
-        ? stickers.map((s) => `<span title="${s.name}">${s.emoji}</span>`).join('')
-        : '<p class="hint">No stickers yet. Buy one above!</p>';
+      const items = Rules.ITEMS.filter((it) => it.slot === tab && it.price);
+      const needPet = tab === 'petWear' && !p.wearing.pet ? '<p class="hint wide">Get a pet first, then dress it up!</p>' : '';
+      $('items').innerHTML = needPet + items.map((it) => {
+        const owned = p.owned.includes(it.id);
+        const art = it.slot === 'pet' || it.slot === 'petWear'
+          ? `<span class="pet-art">${it.slot === 'pet' ? it.emoji : `${p.wearing.pet ? Rules.item(p.wearing.pet).emoji : '🐾'}<span class="pet-on">${it.emoji}</span>`}</span>`
+          : Avatar.svg(p.look, { ...p.wearing, [it.slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
+        return `<div class="shop-card ${owned ? 'owned' : ''} ${!owned && it.price > p.wallet ? 'pricey' : ''}">
+          <button class="item" data-try="${it.id}" aria-pressed="${trying && trying.id === it.id}" aria-label="Try on ${it.name}">
+            <span class="item-art">${art}</span><small>${it.name}</small></button>
+          ${owned
+            ? (p.wearing[it.slot] === it.id ? '<span class="tag">✔ Wearing</span>' : `<button class="pill small" data-wear="${it.id}">Wear it</button>`)
+            : `<button class="pill small go-pill" data-buy="${it.id}">⭐ ${it.price}</button>`}
+        </div>`;
+      }).join('');
+
+      document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {
+        const it = Rules.item(b.dataset.try);
+        trying = trying && trying.id === it.id ? null : it;
+        Learn.say(it.name);
+        render();
+      }));
+      document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => buy(Rules.item(b.dataset.buy))));
+      document.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => {
+        const it = Rules.item(b.dataset.wear);
+        Learn.act({ t: 'wear', slot: it.slot, item: it.id });
+      }));
     };
-    render();
+    if (first) {
+      window.addEventListener('learn:update', render);
+      render();
+    }
   </script>
 </body>
 </html>

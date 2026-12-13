@@ -1,0 +1,129 @@
+// Draws the player's avatar (a child) and their pet as one SVG.
+// Avatar.svg(look, wearing) — look = skin/height/hair/hairColour/eyes, wearing = slot → item id.
+
+const Avatar = (() => {
+  const INK = '#2d2a4a';
+  const HEIGHTS = { short: 0.84, medium: 0.93, tall: 1.02 };
+  const darker = (hex, by = 0.82) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * by));
+    return `rgb(${c.join(',')})`;
+  };
+
+  // ---------- Hair ----------
+
+  const FRINGE = 'M44 58 Q40 28 70 27 Q100 28 96 58 Q92 42 70 40 Q48 42 44 58 Z';
+  const HAIR = {
+    short: { front: `<path d="${FRINGE}"/>` },
+    long: { back: '<path d="M41 56 Q38 116 52 120 L88 120 Q102 116 99 56 Q98 28 70 28 Q42 28 41 56 Z"/>', front: `<path d="${FRINGE}"/>` },
+    bunches: { front: `<path d="${FRINGE}"/><circle cx="38" cy="66" r="11"/><circle cx="102" cy="66" r="11"/>`, ties: true },
+    curly: { front: [[44, 56], [45, 44], [52, 34], [62, 28], [75, 27], [87, 31], [95, 41], [97, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/>`).join('') },
+    bun: { front: `<circle cx="70" cy="25" r="12"/><path d="${FRINGE}"/>` },
+    bob: { back: '<path d="M41 56 Q38 92 47 95 L93 95 Q102 92 99 56 Q98 28 70 28 Q42 28 41 56 Z"/>', front: '<path d="M43 56 Q42 28 70 28 Q98 28 97 56 L93 50 Q70 43 47 50 Z"/>' },
+  };
+
+  // ---------- Clothes ----------
+
+  const TORSO = 'M49 97 Q70 89 91 97 L94 142 L46 142 Z';
+  const DRESS = 'M49 97 Q70 89 91 97 L106 174 L34 174 Z';
+  const pattern = (it, outline) => {
+    const clip = `<clipPath id="clip-${it.id}"><path d="${outline}"/></clipPath>`;
+    const inClip = (body) => `${clip}<g clip-path="url(#clip-${it.id})">${body}</g>`;
+    if (it.pattern === 'stripes') return inClip([0, 1, 2, 3, 4].map((i) => `<rect x="30" y="${102 + i * 10}" width="80" height="4" fill="#fff" opacity=".85"/>`).join(''));
+    if (it.pattern === 'dots') return inClip([...Array(14)].map((_, i) => `<circle cx="${44 + (i % 5) * 13 + (Math.floor(i / 5) % 2) * 6}" cy="${106 + Math.floor(i / 5) * 18}" r="3" fill="#fff"/>`).join(''));
+    if (it.pattern === 'rainbow') return inClip(['#e63946', '#fb8500', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'].map((c, i) => `<rect x="30" y="${92 + i * 9}" width="80" height="9" fill="${c}"/>`).join(''));
+    if (it.pattern === 'hero') return '<polygon points="70,104 74,114 85,114 76,120 80,131 70,124 60,131 64,120 55,114 66,114" fill="#ffd60a" stroke="#2d2a4a" stroke-width="1.5"/>';
+    if (it.pattern === 'hoodie') return `<path d="M56 96 Q70 112 84 96" fill="none" stroke="${darker(it.colour, 0.7)}" stroke-width="3"/><line x1="64" y1="104" x2="64" y2="116" stroke="#fff" stroke-width="2"/><line x1="76" y1="104" x2="76" y2="116" stroke="#fff" stroke-width="2"/><rect x="56" y="124" width="28" height="12" rx="4" fill="${darker(it.colour, 0.85)}"/>`;
+    return '';
+  };
+
+  const bottomSvg = (it) => {
+    const c = it.colour;
+    const deco = it.pattern === 'dots'
+      ? [...Array(8)].map((_, i) => `<circle cx="${(i % 2 ? 79 : 61) + (i % 4 > 1 ? 2 : -2)}" cy="${150 + Math.floor(i / 2) * 9}" r="2" fill="#fff"/>`).join('') : '';
+    if (it.style === 'shorts') return `<path d="M46 138 L94 138 L95 162 L72 162 L70 150 L68 162 L45 162 Z" fill="${c}"/>`;
+    if (it.style === 'skirt') return `<path d="M48 136 L92 136 L102 166 L38 166 Z" fill="${c}"/><path d="M48 136 L92 136" stroke="${darker(c)}" stroke-width="3"/>`;
+    if (it.style === 'tutu') return `<path d="M48 136 L92 136 L108 160 Q100 166 92 160 Q84 168 76 160 Q70 168 64 160 Q56 168 48 160 Q40 166 32 160 Z" fill="${c}" stroke="${darker(c)}" stroke-width="1.5"/>`;
+    return `<path d="M46 136 L94 136 L91 188 L74 188 L70 152 L66 188 L49 188 Z" fill="${c}"/>${deco}`;
+  };
+
+  const shoeSvg = (it) => {
+    const c = it.colour;
+    if (it.tall) return `<rect x="51" y="172" width="16" height="22" rx="4" fill="${c}"/><rect x="73" y="172" width="16" height="22" rx="4" fill="${c}"/>`;
+    const sparkle = it.sparkle ? '<text x="59" y="196" font-size="8">✨</text><text x="77" y="196" font-size="8">✨</text>' : '';
+    return `<ellipse cx="58" cy="193" rx="11" ry="6" fill="${c}"/><ellipse cx="82" cy="193" rx="11" ry="6" fill="${c}"/>${sparkle}`;
+  };
+
+  const backSvg = (it) => {
+    if (it.style === 'wings') {
+      const fill = it.id === 'rainbow-wings' ? 'url(#rainbowWing)' : it.colour;
+      return `<defs><linearGradient id="rainbowWing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffafcc"/><stop offset=".5" stop-color="#ffe066"/><stop offset="1" stop-color="#9bf6ff"/></linearGradient></defs>
+        <ellipse cx="38" cy="104" rx="28" ry="20" fill="${fill}" opacity=".85" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="102" cy="104" rx="28" ry="20" fill="${fill}" opacity=".85" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="44" cy="128" rx="18" ry="12" fill="${fill}" opacity=".85" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="96" cy="128" rx="18" ry="12" fill="${fill}" opacity=".85" stroke="${INK}" stroke-width="1.5"/>`;
+    }
+    if (it.style === 'cape') return `<path d="M50 96 L90 96 L104 176 Q70 184 36 176 Z" fill="${it.colour}" stroke="${darker(it.colour)}" stroke-width="2"/>`;
+    return `<rect x="44" y="100" width="52" height="40" rx="10" fill="${it.colour}" stroke="${darker(it.colour)}" stroke-width="2"/>`;
+  };
+
+  // ---------- Whole avatar ----------
+
+  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true } = {}) => {
+    const L = { ...Rules.DEFAULT_LOOK, ...look };
+    const get = (slot) => (wearing && wearing[slot] ? Rules.item(wearing[slot]) : null);
+    const top = get('top') || Rules.item('tee-white');
+    const bottom = get('bottom') || Rules.item('pants-blue');
+    const shoes = get('shoes') || Rules.item('shoes-basic');
+    const hat = get('hat');
+    const glasses = get('glasses');
+    const back = get('back');
+    const hold = get('hold');
+    const pet = get('pet');
+    const petWear = get('petWear');
+    const hair = HAIR[L.hair] || HAIR.short;
+    const skin = L.skin;
+    const shade = darker(skin, 0.9);
+    const outline = top.dress ? DRESS : TORSO;
+    const sleeve = top.dress ? top.colour : top.colour;
+
+    const figure = `
+      ${back ? backSvg(back) : ''}
+      <g fill="${L.hairColour}">${hair.back || ''}</g>
+      <rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}"/>
+      <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}"/>
+      ${top.dress ? '' : bottomSvg(bottom)}
+      ${shoeSvg(shoes)}
+      <path d="${outline}" fill="${top.colour}" stroke="${darker(top.colour, 0.75)}" stroke-width="1.5"/>
+      ${pattern(top, outline)}
+      <line x1="51" y1="101" x2="40" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="100" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
+      <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="94" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
+      <rect x="64" y="80" width="12" height="12" fill="${shade}"/>
+      <circle cx="44" cy="61" r="5.5" fill="${shade}"/><circle cx="96" cy="61" r="5.5" fill="${shade}"/>
+      <circle cx="70" cy="58" r="26" fill="${skin}"/>
+      <circle cx="61" cy="59" r="4" fill="${L.eyes}"/><circle cx="79" cy="59" r="4" fill="${L.eyes}"/>
+      <circle cx="62.3" cy="57.6" r="1.3" fill="#fff"/><circle cx="80.3" cy="57.6" r="1.3" fill="#fff"/>
+      <circle cx="55" cy="68" r="4.5" fill="#ff8fa3" opacity=".45"/><circle cx="85" cy="68" r="4.5" fill="#ff8fa3" opacity=".45"/>
+      <path d="M62 69 Q70 77 78 69" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+      <g fill="${L.hairColour}">${hair.front}</g>
+      ${hair.ties ? '<circle cx="46" cy="60" r="3" fill="#ff5d8f"/><circle cx="94" cy="60" r="3" fill="#ff5d8f"/>' : ''}
+      ${glasses ? `<text x="70" y="67" font-size="27" text-anchor="middle">${glasses.emoji}</text>` : ''}
+      ${hat ? `<text x="70" y="${hat.id === 'bow' || hat.id === 'flower-crown' ? 38 : 36}" font-size="${hat.id === 'bow' ? 22 : 32}" text-anchor="middle">${hat.emoji}</text>` : ''}
+      ${hold ? `<text x="106" y="150" font-size="22" text-anchor="middle">${hold.emoji}</text>` : ''}`;
+
+    const scale = HEIGHTS[L.height] || 1;
+    const petSvg = withPet && pet ? `
+      <text x="16" y="200" font-size="30" text-anchor="middle">${pet.emoji}</text>
+      ${petWear ? `<text x="16" y="174" font-size="15" text-anchor="middle">${petWear.emoji}</text>` : ''}` : '';
+    return `<svg viewBox="-12 0 152 205" class="${cls}" aria-hidden="true">
+      <ellipse cx="70" cy="198" rx="34" ry="5" fill="#2d2a4a" opacity=".12"/>
+      <g transform="translate(70 200) scale(${scale}) translate(-70 -200)">${figure}</g>${petSvg}</svg>`;
+  };
+
+  // The current player's avatar.
+  const of = (p, opts) => svg(p.look, p.wearing, opts);
+
+  return { svg, of };
+})();

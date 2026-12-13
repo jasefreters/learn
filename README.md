@@ -1,40 +1,66 @@
 # Let's Learn! 🌈
 
-A little learning website for the girls (ages 4 and 6). Plain HTML, CSS and JavaScript —
-no build step, no installs. Hosted on GitHub Pages at https://jasefreters.github.io/learn/
+A learning website for kids aged 4–7, based on the NSW syllabus (Early Stage 1 and Stage 1).
+Live at https://jasefreters.github.io/learn/
 
-## What's in it
+## How it works
 
-- **Home page** (`index.html`) — pick a level, then an activity.
-  - 🐣 **Little** (age 4): counting to 5, matching letters, one colour *or* one shape.
-  - 🦊 **Big** (age 6): counting to 10 and adding, first-letter sounds, colour *and* shape together.
-- **Activities**: `counting.html`, `letters.html`, `shapes.html`.
-- Every question is read aloud (tap 🔊 to hear it again), so no reading is needed.
-- Wrong answers just wiggle — no penalties. Every 5 stars there's confetti.
+- **Players** sign up with a name, their age and a 4–8 digit passcode, then sign in on any device.
+  Progress is saved online, so it follows them between devices.
+  - Ages **4–5** get the **Early Stage 1** (Kindy) games; 4-year-olds get gentler versions.
+  - Ages **6–7** get the **Stage 1** (Year 1 & 2) games.
+- **Games** are grouped like the syllabus focus areas, with kid-friendly names
+  (e.g. *Representing whole numbers* → **How Many?**). Hover a game card to see the syllabus outcome.
+- **Stars:** each round is 5 questions. Enough right first time fills one of the game's 3 stars.
+  Filling all 3 wins a **trophy**, which unlocks a special reward (rainbow wings, unicorn, backgrounds…).
+  After that the game is practice only, so stars can't be farmed, until a grown-up resets it.
+- **My Avatar** (`me.html`): skin, height, hair and eyes are free to change.
+- **Star Shop** (`shop.html`): stars buy clothes, hats, glasses, wings, pets and things for the pet.
+- **Grown-ups** (`admin.html`, linked at the bottom of the home page): see each student's progress,
+  reset one game or all games so they can redo them, set a new passcode, or change their age.
 
-## Stars, trophies and the Star Shop
+## Files
 
-- **Players:** pick Little or Big on the home page. Each has their own name, avatar, stars and trophies,
-  saved in that browser (so progress stays on the device they play on).
-- **Stars:** each round is 5 questions. Get 3 (Little) or 4 (Big) right first time and one of the
-  activity's 3 stars fills in, and a star goes in the wallet.
-- **Trophies:** fill all 3 stars in an activity to win a trophy. Each trophy unlocks one new animal or
-  background on **My Avatar** (`me.html`). The activity's stars then start again.
-- **Star Shop** (`shop.html`): spend wallet stars on hats for your avatar and stickers for your sticker book.
-- To change rewards or prices, edit `AVATARS`, `BACKGROUNDS` and `SHOP` at the top of `js/game.js`.
+| File | What it is |
+|---|---|
+| `index.html` | Sign in / home page |
+| `area.html?id=…` | The games in one group |
+| `play.html?skill=…` | Plays one game |
+| `me.html`, `shop.html` | Avatar and Star Shop |
+| `admin.html` | Grown-ups page |
+| `js/rules.js` | Stars, trophies, shop items and prices. **Shared with the server.** |
+| `js/skills.js` | Early Stage 1 games and the groups |
+| `js/skills-s1.js` | Stage 1 games |
+| `js/draw.js`, `js/avatar.js` | Pictures for questions, and the avatar |
+| `js/game.js` | Sign-in, syncing and the game loop |
+| `js/config.js` | Address of the sync server |
+| `server/` | The Cloudflare Worker (sync server) and database tables |
 
-## Try it on your computer
+## The sync server (Cloudflare)
 
-Double-click `index.html` to open it in a browser.
+The server is a Cloudflare Worker called `learn-api` with a D1 database called `learn`,
+at https://learn-api.freters.workers.dev. Every change (earn a star, buy a hat) is sent as a small
+"op" with an id. The server applies each op once, in order, with a version check, so two devices
+playing at the same time never overwrite each other. If a device is offline, its changes wait and
+are sent when it reconnects.
 
-## Adding a new activity
+After changing `js/rules.js` or anything in `server/`, redeploy (needs Node):
 
-1. Copy `counting.html` to a new file, e.g. `animals.html`.
-2. Change the `Learn.start({ ... })` part. `makeQuestion(level)` gets `'little'` or `'big'` and returns
-   a question — see the comment at the top of `js/game.js` for the exact shape.
-3. Add a card for it on `index.html`.
+```
+cd server
+npx wrangler deploy
+```
 
-## Publishing
+To change the admin password:
 
-GitHub Pages is set to deploy from the `main` branch, root folder. Anything pushed to `main`
-goes live in a minute or two.
+```
+cd server
+npx wrangler secret put ADMIN_PASSWORD
+```
+
+## Adding a game
+
+1. Write a `make(level)` function in `js/skills.js` (Early Stage 1) or `js/skills-s1.js` (Stage 1)
+   that returns one question (see the comment at the top of `js/game.js`).
+2. Add it to the skills list and to a group's `skills` (ES1) or `s1` list.
+3. Add its id to `ES1_SKILLS` or `S1_SKILLS` in `js/rules.js`, then redeploy the server.

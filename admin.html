@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grown-ups · Let's Learn!</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="admin">
+  <header class="bar">
+    <a class="round" href="index.html" aria-label="Home">🏠</a>
+    <h1>🔐 Grown-ups</h1>
+    <button class="pill small" id="logout" hidden>Sign out</button>
+  </header>
+
+  <main class="page">
+    <form class="form-card" id="login">
+      <h2>Admin sign in</h2>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" hidden></p>
+      <button class="pill go-pill" type="submit">Sign in</button>
+    </form>
+
+    <section id="panel" hidden>
+      <p class="hint">Reset a game so a student can redo it and earn its stars again. Stars and trophies they already won stay.</p>
+      <div id="students"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/skills-s1.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const KEY = 'learn-admin-token';
+    const token = () => sessionStorage.getItem(KEY);
+    const call = (method, path, body) => Learn.api(method, path, body, token());
+
+    const signedOut = () => {
+      sessionStorage.removeItem(KEY);
+      $('login').hidden = false;
+      $('panel').hidden = true;
+      $('logout').hidden = true;
+    };
+
+    $('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('login').querySelector('.form-error');
+      err.hidden = true;
+      try {
+        const data = await Learn.api('POST', '/api/admin/login', { password: $('login').elements.password.value });
+        sessionStorage.setItem(KEY, data.token);
+        $('login').reset();
+        load();
+      } catch (error) {
+        err.textContent = error.status ? error.message : "Can't reach the server.";
+        err.hidden = false;
+      }
+    });
+    $('logout').addEventListener('click', signedOut);
+
+    const title = (id) => (Topics.SKILLS[id] ? Topics.SKILLS[id].title : id);
+
+    const load = async () => {
+      let data;
+      try {
+        data = await call('GET', '/api/admin/students');
+      } catch (error) {
+        if (error.status === 401) signedOut();
+        return;
+      }
+      $('login').hidden = true;
+      $('panel').hidden = false;
+      $('logout').hidden = false;
+      $('students').innerHTML = data.students.length ? data.students.map((s) => {
+        const games = Rules.skillsForAge(s.age);
+        const started = Object.entries(s.activityStars).filter(([, n]) => n > 0);
+        const done = started.filter(([, n]) => n >= Rules.STARS_PER_ACTIVITY).length;
+        return `<article class="student">
+          <header><b>${Learn.esc(s.name)}</b> <span>age ${s.age} · ${s.stage === 'ES1' ? 'Early Stage 1' : 'Stage 1'}</span>
+            <span>⭐ ${s.wallet} to spend · ${s.totalStars} earned · 🏆 ${s.trophies} · ${done} of ${games.length} games done</span>
+            ${s.locked ? '<span class="warn">🔒 locked after wrong passcodes</span>' : ''}</header>
+          <table>
+            <thead><tr><th>Game</th><th>Stars</th><th></th></tr></thead>
+            <tbody>${started.length ? started.map(([id, n]) => `<tr><td>${Learn.esc(title(id))}</td><td>${'★'.repeat(n)}${'☆'.repeat(Math.max(0, Rules.STARS_PER_ACTIVITY - n))}</td>
+              <td><button class="pill small" data-reset="${s.id}" data-skill="${id}">Reset</button></td></tr>`).join('')
+              : '<tr><td colspan="3">No games started yet.</td></tr>'}</tbody>
+          </table>
+          <div class="admin-actions">
+            <button class="pill small" data-reset="${s.id}" data-skill="">Reset all games</button>
+            <button class="pill small" data-passcode="${s.id}">New passcode</button>
+            <label>Age <select data-age="${s.id}">${Rules.AGES.map((a) => `<option ${a === s.age ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+          </div>
+        </article>`;
+      }).join('') : '<p class="hint">No students yet.</p>';
+
+      document.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+        const name = b.closest('.student').querySelector('b').textContent;
+        const what = b.dataset.skill ? `"${title(b.dataset.skill)}"` : 'ALL games';
+        if (!confirm(`Reset ${what} for ${name}? They can then redo it and earn its stars again.`)) return;
+        await call('POST', '/api/admin/reset', { userId: Number(b.dataset.reset), skill: b.dataset.skill || null });
+        load();
+      }));
+      document.querySelectorAll('[data-passcode]').forEach((b) => b.addEventListener('click', async () => {
+        const passcode = prompt('New passcode (4 to 8 numbers). Their devices will need to sign in again.');
+        if (!passcode) return;
+        try {
+          await call('POST', '/api/admin/passcode', { userId: Number(b.dataset.passcode), passcode });
+          alert('Passcode changed.');
+        } catch (error) { alert(error.message); }
+        load();
+      }));
+      document.querySelectorAll('[data-age]').forEach((sel) => sel.addEventListener('change', async () => {
+        if (!confirm(`Change age to ${sel.value}? Ages 4–5 play Early Stage 1 games and 6–7 play Stage 1 games.`)) { load(); return; }
+        await call('POST', '/api/admin/age', { userId: Number(sel.dataset.age), age: Number(sel.value) });
+        load();
+      }));
+    };
+
+    if (token()) load();
+  </script>
+</body>
+</html>

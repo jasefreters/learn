@@ -1,0 +1,281 @@
+// Let's Learn! sync server (Cloudflare Worker + D1 database).
+//
+// Players sign in with a name + passcode. Every change (earn a star, buy a hat) is sent
+// as an "op" with its own id. The server applies each op once, in order, using the shared
+// rules in js/rules.js, and saves with a version check, so two devices playing at the same
+// time can't overwrite each other's progress.
+//
+// The admin password is a Worker secret (ADMIN_PASSWORD), never in this code.
+
+import Rules from '../../js/rules.js';
+
+const ALLOWED_ORIGINS = ['https://jasefreters.github.io', 'http://localhost:8123'];
+const PBKDF2_ROUNDS = 10000;
+const MAX_FAILS = 5;
+const LOCK_MS = 10 * 60 * 1000;
+const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
+const OPS_REMEMBERED = 400; // recent op ids kept to ignore repeats
+
+// ---------- Small helpers ----------
+
+const cors = (req) => {
+  const origin = req.headers.get('Origin');
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    Vary: 'Origin',
+  };
+};
+const json = (req, body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+const fail = (req, status, error) => json(req, { error }, status);
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+const hashPasscode = async (passcode, saltHex) => {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(passcode), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ROUNDS }, key, 256));
+};
+const sameText = (a, b) => {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+
+const cleanName = (name) => String(name || '').trim().replace(/\s+/g, ' ');
+const validName = (name) => /^[A-Za-z0-9 '-]{1,20}$/.test(name);
+const validPasscode = (p) => /^[0-9]{4,8}$/.test(String(p || ''));
+const validAge = (age) => Rules.AGES.includes(Number(age));
+
+const publicUser = (row) => ({ id: row.id, name: row.name, age: row.age, stage: Rules.stageForAge(row.age) });
+const stateOf = (row) => {
+  const state = { ...Rules.newState(), ...JSON.parse(row.state) };
+  return state;
+};
+const clientState = (state) => {
+  const { ops, ...rest } = state;
+  return rest;
+};
+
+// A short random wait before trying again, so clashing saves spread out.
+const pause = (attempt) => new Promise((r) => setTimeout(r, Math.random() * 15 * attempt));
+
+const body = async (req) => {
+  try { return await req.json(); } catch { return {}; }
+};
+
+// ---------- Sign up / sign in ----------
+
+const newSession = async (env, userId, role = 'player') => {
+  const token = randomHex(32);
+  await env.DB.prepare('INSERT INTO sessions (token, user_id, role, created) VALUES (?, ?, ?, ?)')
+    .bind(token, userId, role, Date.now()).run();
+  return token;
+};
+
+const signup = async (req, env) => {
+  const { name: rawName, age, passcode } = await body(req);
+  const name = cleanName(rawName);
+  if (!validName(name)) return fail(req, 400, 'Names can use letters and numbers (up to 20).');
+  if (!validAge(age)) return fail(req, 400, 'Pick an age from 4 to 7.');
+  if (!validPasscode(passcode)) return fail(req, 400, 'The passcode needs 4 to 8 numbers.');
+  const nameKey = name.toLowerCase();
+  const exists = await env.DB.prepare('SELECT id FROM users WHERE name_key = ?').bind(nameKey).first();
+  if (exists) return fail(req, 409, 'That name is taken. Try adding a number or your last initial.');
+  const salt = randomHex(16);
+  const hash = await hashPasscode(String(passcode), salt);
+  const state = Rules.newState();
+  const result = await env.DB.prepare(
+    'INSERT INTO users (name, name_key, salt, hash, age, state, version, failed, locked_until, created) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?)',
+  ).bind(name, nameKey, salt, hash, Number(age), JSON.stringify(state), Date.now()).run();
+  const id = result.meta.last_row_id;
+  const token = await newSession(env, id);
+  return json(req, { token, user: { id, name, age: Number(age), stage: Rules.stageForAge(Number(age)) }, state: clientState(state) });
+};
+
+const login = async (req, env) => {
+  const { name: rawName, passcode } = await body(req);
+  const row = await env.DB.prepare('SELECT * FROM users WHERE name_key = ?').bind(cleanName(rawName).toLowerCase()).first();
+  if (!row) return fail(req, 401, "We couldn't find that name and passcode.");
+  if (row.locked_until > Date.now()) return fail(req, 429, 'Too many tries. Wait 10 minutes, or ask a grown-up.');
+  const hash = await hashPasscode(String(passcode || ''), row.salt);
+  if (!sameText(hash, row.hash)) {
+    const failed = row.failed + 1;
+    const locked = failed >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
+    await env.DB.prepare('UPDATE users SET failed = ?, locked_until = ? WHERE id = ?').bind(locked ? 0 : failed, locked, row.id).run();
+    return fail(req, 401, "We couldn't find that name and passcode.");
+  }
+  if (row.failed) await env.DB.prepare('UPDATE users SET failed = 0 WHERE id = ?').bind(row.id).run();
+  const token = await newSession(env, row.id);
+  return json(req, { token, user: publicUser(row), state: clientState(stateOf(row)) });
+};
+
+// Who is this request from?
+const sessionUser = async (req, env) => {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!token) return null;
+  const s = await env.DB.prepare('SELECT * FROM sessions WHERE token = ?').bind(token).first();
+  if (!s) return null;
+  if (s.role === 'admin') {
+    if (Date.now() - s.created > ADMIN_SESSION_MS) return null;
+    return { admin: true };
+  }
+  const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(s.user_id).first();
+  return row ? { row, token } : null;
+};
+
+// ---------- Progress ----------
+
+const getState = async (req, env) => {
+  const who = await sessionUser(req, env);
+  if (!who || !who.row) return fail(req, 401, 'Please sign in again.');
+  return json(req, { user: publicUser(who.row), state: clientState(stateOf(who.row)) });
+};
+
+// Apply ops with a version check; if another device saved in between, reload and try again.
+const postOps = async (req, env) => {
+  const who = await sessionUser(req, env);
+  if (!who || !who.row) return fail(req, 401, 'Please sign in again.');
+  const { ops } = await body(req);
+  if (!Array.isArray(ops) || ops.length > 100) return fail(req, 400, 'Bad ops');
+
+  let row = who.row;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (attempt) await pause(attempt);
+    const state = stateOf(row);
+    const seen = new Set(state.ops);
+    const results = [];
+    for (const op of ops) {
+      if (!op || typeof op.id !== 'string' || op.id.length > 64) continue;
+      if (seen.has(op.id)) { results.push({ id: op.id, ok: true, repeat: true }); continue; }
+      const r = Rules.apply(state, op, row.age);
+      results.push({ id: op.id, ...r });
+      state.ops.push(op.id);
+      seen.add(op.id);
+    }
+    state.ops = state.ops.slice(-OPS_REMEMBERED);
+    const saved = await env.DB.prepare('UPDATE users SET state = ?, version = version + 1 WHERE id = ? AND version = ?')
+      .bind(JSON.stringify(state), row.id, row.version).run();
+    if (saved.meta.changes === 1) {
+      return json(req, { user: publicUser(row), state: clientState(state), results });
+    }
+    row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.id).first();
+  }
+  return fail(req, 503, 'Busy, try again');
+};
+
+const logout = async (req, env) => {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (token) await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
+  return json(req, { ok: true });
+};
+
+// ---------- Admin ----------
+
+const adminLogin = async (req, env) => {
+  const { password } = await body(req);
+  const t = await env.DB.prepare("SELECT * FROM throttle WHERE key = 'admin'").first();
+  if (t && t.locked_until > Date.now()) return fail(req, 429, 'Too many wrong tries. Wait 10 minutes.');
+  if (!env.ADMIN_PASSWORD || !sameText(String(password || ''), env.ADMIN_PASSWORD)) {
+    const failed = (t ? t.failed : 0) + 1;
+    const locked = failed >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
+    await env.DB.prepare("INSERT INTO throttle (key, failed, locked_until) VALUES ('admin', ?, ?) ON CONFLICT(key) DO UPDATE SET failed = excluded.failed, locked_until = excluded.locked_until")
+      .bind(locked ? 0 : failed, locked).run();
+    return fail(req, 401, 'Wrong password.');
+  }
+  await env.DB.prepare("DELETE FROM throttle WHERE key = 'admin'").run();
+  return json(req, { token: await newSession(env, 0, 'admin') });
+};
+
+const requireAdmin = async (req, env) => {
+  const who = await sessionUser(req, env);
+  return Boolean(who && who.admin);
+};
+
+const students = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { results } = await env.DB.prepare('SELECT id, name, age, state, locked_until FROM users ORDER BY name_key').all();
+  return json(req, {
+    students: results.map((r) => {
+      const s = stateOf(r);
+      return { id: r.id, name: r.name, age: r.age, stage: Rules.stageForAge(r.age), wallet: s.wallet, totalStars: s.totalStars,
+        trophies: s.trophies, activityStars: s.activityStars, locked: r.locked_until > Date.now() };
+    }),
+  });
+};
+
+// Change one student's saved state safely (same version check as players).
+const editStudent = async (env, id, change) => {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (attempt) await pause(attempt);
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
+    if (!row) return false;
+    const state = stateOf(row);
+    change(state);
+    const saved = await env.DB.prepare('UPDATE users SET state = ?, version = version + 1 WHERE id = ? AND version = ?')
+      .bind(JSON.stringify(state), id, row.version).run();
+    if (saved.meta.changes === 1) return true;
+  }
+  return false;
+};
+
+const adminReset = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { userId, skill } = await body(req);
+  const ok = await editStudent(env, Number(userId), (state) => {
+    if (skill) delete state.activityStars[skill];
+    else state.activityStars = {};
+  });
+  return ok ? json(req, { ok: true }) : fail(req, 404, 'Student not found');
+};
+
+const adminPasscode = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { userId, passcode } = await body(req);
+  if (!validPasscode(passcode)) return fail(req, 400, 'The passcode needs 4 to 8 numbers.');
+  const salt = randomHex(16);
+  const hash = await hashPasscode(String(passcode), salt);
+  await env.DB.prepare('UPDATE users SET salt = ?, hash = ?, failed = 0, locked_until = 0 WHERE id = ?').bind(salt, hash, Number(userId)).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND role = ?').bind(Number(userId), 'player').run();
+  return json(req, { ok: true });
+};
+
+const adminAge = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { userId, age } = await body(req);
+  if (!validAge(age)) return fail(req, 400, 'Pick an age from 4 to 7.');
+  await env.DB.prepare('UPDATE users SET age = ? WHERE id = ?').bind(Number(age), Number(userId)).run();
+  return json(req, { ok: true });
+};
+
+// ---------- Router ----------
+
+const ROUTES = {
+  'POST /api/signup': signup,
+  'POST /api/login': login,
+  'POST /api/logout': logout,
+  'GET /api/state': getState,
+  'POST /api/ops': postOps,
+  'POST /api/admin/login': adminLogin,
+  'GET /api/admin/students': students,
+  'POST /api/admin/reset': adminReset,
+  'POST /api/admin/passcode': adminPasscode,
+  'POST /api/admin/age': adminAge,
+};
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    const route = ROUTES[`${req.method} ${new URL(req.url).pathname}`];
+    if (!route) return fail(req, 404, 'Not found');
+    try {
+      return await route(req, env);
+    } catch (err) {
+      console.error(err);
+      return fail(req, 500, 'Something went wrong');
+    }
+  },
+};

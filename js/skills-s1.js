@@ -623,7 +623,9 @@
   // Tens sticks + ones cubes (and hundreds flats).
   const tensSticks = (tens, ones, hundreds = 0) => `<div class="mab">${'<span class="flat"></span>'.repeat(hundreds)}${'<span class="long"></span>'.repeat(tens)}<span class="ones">${'<span class="one"></span>'.repeat(ones)}</span></div>`;
   // Bundles of ten things in boxes, plus loose ones.
-  const bundles = (e, tens, ones) => `<div class="bundles">${`<span class="bundle">${e.repeat(10)}</span>`.repeat(tens)}<span class="loose">${e.repeat(ones)}</span></div>`;
+  // Each thing is its own element so the grid lays out 5 across, 2 rows (10) per box.
+  const items = (e, n) => `<span>${e}</span>`.repeat(n);
+  const bundles = (e, tens, ones) => `<div class="bundles">${`<span class="bundle">${items(e, 10)}</span>`.repeat(tens)}<span class="loose">${items(e, ones)}</span></div>`;
   // Dots in pairs: an odd number leaves one without a partner.
   const pairsArray = (n, colour) => {
     let body = '';

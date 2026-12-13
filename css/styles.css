@@ -584,8 +584,8 @@ body.game-page { background: radial-gradient(circle at 30% 20%, #ffffff66 0 6%, 
 
 /* Stage 1 number pictures: bundles of ten, digit tiles, dots in pairs */
 .bundles { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; font-size: .32em; }
-.bundle { display: grid; grid-template-columns: repeat(5, 1.2em); padding: 4px 6px; border: 3px solid #b07a3a; border-radius: 12px; background: #fff3dd; }
-.loose { display: grid; grid-template-columns: repeat(5, 1.2em); }
+.bundle { display: grid; grid-template-columns: repeat(5, 1.25em); grid-auto-rows: 1.25em; place-items: center; padding: 4px 6px; border: 3px solid #b07a3a; border-radius: 12px; background: #fff3dd; }
+.loose { display: grid; grid-template-columns: repeat(5, 1.25em); grid-auto-rows: 1.25em; place-items: center; padding: 7px 9px; }
 .digit-tiles { display: flex; gap: 12px; justify-content: center; font-size: .6em; }
 .digit-tiles span { padding: 4px 18px; border-radius: 14px; background: #ffd23f; box-shadow: 0 4px 0 #2d2a4a33; font-weight: bold; }
 .show .pic.pairs { width: clamp(70px, 14vw, 110px); }

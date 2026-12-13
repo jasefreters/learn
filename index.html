@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="hero">
+  <header class="hero" id="hero">
     <h1>🌈 Let's Learn!</h1>
     <p id="hello">Who's playing today?</p>
   </header>
@@ -25,7 +25,7 @@
       <h2>🔑 Sign in</h2>
       <label>Name <input name="name" maxlength="20" autocomplete="username" required></label>
       <label>Passcode <input name="passcode" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" required></label>
-      <p class="form-error" hidden></p>
+      <p class="form-error" role="alert" hidden></p>
       <button class="pill go-pill" type="submit">Let's go!</button>
     </form>
 
@@ -41,33 +41,34 @@
       </fieldset>
       <label>Make a passcode (4 to 8 numbers) <input name="passcode" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" required></label>
       <label>Type it again <input name="passcode2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" required></label>
-      <p class="form-error" hidden></p>
+      <p class="form-error" role="alert" hidden></p>
       <button class="pill go-pill" type="submit">Make my player</button>
     </form>
   </section>
 
   <!-- Signed in -->
   <section id="home" hidden>
-    <div class="me-row">
-      <a class="me-avatar" href="me.html" id="my-avatar" aria-label="My avatar"></a>
-      <div class="me-info">
-        <b id="my-name"></b>
-        <span id="my-stats"></span>
-        <span class="sync" id="sync"></span>
-      </div>
-    </div>
-    <nav class="me-bar">
-      <a class="pill" href="me.html">🧸 My Avatar <span class="badge" id="reward-badge" hidden></span></a>
-      <a class="pill" href="shop.html">🛍️ Star Shop</a>
-      <button class="pill" id="switch">🔄 Change player</button>
-    </nav>
-    <main id="strands"></main>
+    <header class="hud">
+      <a class="hud-me" href="me.html" aria-label="My avatar">
+        <span id="hud-face"></span><b id="my-name"></b>
+      </a>
+      <span class="hud-stat" title="Stars to spend"><img class="ui-icon" src="img/ui/star-jar.png" alt="Stars"><b id="my-stars"></b></span>
+      <span class="hud-stat" title="Trophies"><img class="ui-icon" src="img/ui/trophy.png" alt="Trophies"><b id="my-trophies"></b></span>
+      <span class="hud-space"></span>
+      <a class="icon-btn" href="me.html" aria-label="My avatar and wardrobe"><img src="img/ui/wardrobe.png" alt=""><span class="gift" id="reward-badge" hidden></span></a>
+      <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""></a>
+      <button class="icon-btn sound-btn" data-sound aria-label="Sound on or off"></button>
+      <button class="icon-btn small" id="switch" aria-label="Change player">👥</button>
+    </header>
+    <main class="map" id="map" aria-label="Learning island"></main>
+    <p class="sync" id="sync" aria-live="polite"></p>
   </section>
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
   <script src="js/config.js"></script>
   <script src="js/rules.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
   <script src="js/draw.js"></script>
@@ -145,30 +146,46 @@
       }));
     };
 
-    const renderHome = (p) => {
-      $('hello').textContent = `Hi ${p.name}!`;
-      $('my-avatar').innerHTML = Avatar.of(p, { cls: 'avatar-svg home-size' });
-      $('my-name').textContent = p.name;
-      $('my-stats').textContent = `age ${p.age} · ⭐ ${p.wallet} stars · 🏆 ${p.trophies} trophies`;
-      $('sync').textContent = p.unsent ? '⏳ saving…' : '✅ saved';
-      $('reward-badge').hidden = p.rewardsToPick === 0;
-      $('reward-badge').textContent = `🎁 ${p.rewardsToPick}`;
+    // Where each group's landmark stands on the island (percent of the map's width / height).
+    const SPOTS = {
+      'how-many': [31, 30], 'put-together': [50, 17], 'patterns-sharing': [65, 36],
+      'long-short': [86, 46], 'flat-shapes': [66, 66], 'solid-shapes': [48, 80],
+      'heavy-time': [35, 60], 'graphs-guessing': [14, 47], 'letters-sounds': [50, 46],
+    };
 
-      // Only the games for this player's age group.
+    const renderHome = (p) => {
+      $('hud-face').innerHTML = Learn.face(p);
+      $('my-name').textContent = p.name;
+      $('my-stars').textContent = p.wallet;
+      $('my-trophies').textContent = p.trophies;
+      $('sync').textContent = p.unsent ? '⏳ Saving…' : '';
+      $('reward-badge').hidden = p.rewardsToPick === 0;
+      $('reward-badge').innerHTML = `<img src="img/ui/gift.png" alt="">${p.rewardsToPick}`;
+      Learn.fillBar();
+
+      // One landmark per group (only the games for this player's age group).
       const stageIds = (area) => (p.stage === 'S1' ? area.s1 || [] : area.skills);
-      $('strands').innerHTML = Topics.STRANDS.map((strand) => {
-        const areas = strand.areas.filter((a) => stageIds(a).length);
-        if (!areas.length) return '';
-        return `<section class="strand" style="background:${strand.colour}cc">
-          <h2>${strand.emoji} ${strand.title}</h2>
-          <div class="cards">${areas.map((a) => {
-            const ids = stageIds(a);
-            const stars = ids.reduce((n, id) => n + (p.activityStars[id] || 0), 0);
-            return `<a class="card" style="background:${a.colour}" href="area.html?id=${a.id}" title="${a.syllabus}">
-              <span class="icon">${a.emoji}</span>${a.title}
-              <small class="games">⭐ ${stars} of ${ids.length * Rules.STARS_PER_ACTIVITY}</small></a>`;
-          }).join('')}</div></section>`;
-      }).join('');
+      const areas = Topics.STRANDS.flatMap((s) => s.areas).filter((a) => stageIds(a).length);
+      $('map').innerHTML = areas.map((a) => {
+        const ids = stageIds(a);
+        const done = ids.filter((id) => Rules.isDone(p, id)).length;
+        const started = ids.some((id) => p.activityStars[id]);
+        const [x, y] = SPOTS[a.id] || [50, 50];
+        const badge = done === ids.length
+          ? `<span class="spot-badge gold"><img src="img/ui/trophy.png" alt="">All done!</span>`
+          : started ? `<span class="spot-badge"><img src="img/ui/trophy.png" alt="">${done}/${ids.length}</span>`
+          : '<span class="spot-badge new">✨ New</span>';
+        return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
+            style="left:${x}%;top:${y}%" data-name="${a.title}" title="${a.syllabus}">
+          <img class="spot-img" src="img/places/${a.id}.png" alt="">
+          <span class="spot-name">${a.title}</span>${badge}</a>`;
+      }).join('') + `
+        <div class="map-me" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg' })}
+          <span class="bubble">Hi ${Learn.esc(p.name)}! Where shall we go?</span></div>`;
+      document.querySelectorAll('.spot').forEach((spot) => spot.addEventListener('click', (e) => {
+        e.preventDefault();
+        Learn.sayThenGo(spot, spot.dataset.name, spot.getAttribute('href'));
+      }));
     };
 
     const render = () => {
@@ -176,6 +193,8 @@
       Learn.applyBackground(p);
       $('signin').hidden = Boolean(p);
       $('home').hidden = !p;
+      $('hero').hidden = Boolean(p);
+      document.body.classList.toggle('home-map', Boolean(p));
       if (p) renderHome(p);
       else renderSignin();
     };

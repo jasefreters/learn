@@ -6,9 +6,10 @@
   <title>Let's Learn!</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body class="area-page">
   <script src="js/config.js"></script>
   <script src="js/rules.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
   <script src="js/draw.js"></script>
@@ -21,22 +22,39 @@
     if (!area) location.replace('index.html');
     else if (first) {
       document.title = `${area.title} · Let's Learn!`;
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(`${area.emoji} ${area.title}`)}
-        <main class="page"><p class="syllabus">NSW syllabus: ${area.syllabus}</p><div class="cards" id="games"></div></main>`);
+      document.body.style.setProperty('--theme', area.colour);
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(Learn.esc(area.title))}
+        <main class="page">
+          <div class="place-hero">
+            <img class="place-img" src="img/places/${area.id}.png" alt="">
+            <div>
+              <h2 class="place-title">${Learn.esc(area.title)}</h2>
+              <p class="syllabus">NSW syllabus: ${area.syllabus}</p>
+            </div>
+          </div>
+          <div class="cards games" id="games"></div>
+        </main>`);
       const render = () => {
         const p = Learn.player();
         if (!p) return;
-        Learn.applyBackground(p);
         Learn.fillBar();
         const ids = p.stage === 'S1' ? area.s1 || [] : area.skills;
         document.getElementById('games').innerHTML = ids.map((id) => {
           const s = Topics.SKILLS[id];
+          const stars = p.activityStars[id] || 0;
           const done = Rules.isDone(p, id);
-          return `<a class="card skill ${done ? 'done' : ''}" style="background:${area.colour}" href="play.html?skill=${id}" title="${Learn.esc(s.goal)}">
-            <span class="icon">${s.emoji}</span>${Learn.esc(s.title)}
-            <span class="slots">${Learn.starSlots(p.activityStars[id] || 0)}</span>
-            ${done ? '<small class="games">🏆 Done! Practice any time</small>' : ''}</a>`;
+          const state = done ? 'done' : stars ? 'started' : 'new';
+          const ribbon = done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>` : stars ? '' : '<span class="ribbon new">✨ New</span>';
+          return `<a class="game-card ${state}" href="play.html?skill=${id}" data-name="${Learn.esc(s.title)}" title="${Learn.esc(s.goal)}">
+            ${ribbon}
+            <span class="sticker">${s.emoji}</span>
+            <span class="game-name">${Learn.esc(s.title)}</span>
+            <span class="slots">${Learn.starSlots(stars)}</span></a>`;
         }).join('');
+        document.querySelectorAll('.game-card').forEach((card) => card.addEventListener('click', (e) => {
+          e.preventDefault();
+          Learn.sayThenGo(card, card.dataset.name, card.getAttribute('href'));
+        }));
       };
       window.addEventListener('learn:update', render);
       render();

@@ -1,14 +1,14 @@
-// Shared code for every page: signing in, syncing progress, voice, and the game loop.
-// Needs js/config.js and js/rules.js loaded first.
+// Shared code for every page: signing in, syncing progress, voice, sounds, and the game loop.
+// Needs js/config.js, js/rules.js, js/avatar.js and js/sound.js loaded first.
 //
-// An activity calls Learn.start({ id, title, emoji, back, makeQuestion(level) }).
+// An activity calls Learn.start({ id, title, emoji, back, theme, makeQuestion(level) }).
 // makeQuestion gets 'little' or 'big' and returns:
 //   { prompt, say?, show?, answer, choices: [{ key, html, label }], and optional extras
 //     layout / words / flash / lead (see next() below) }
 //
 // How rewards work (the rules live in js/rules.js and are checked by the server):
 //   - Each round is 5 questions. Get enough right first time (3 for age 4, otherwise 4)
-//     and one of the game's 3 stars fills in. Stars also go in the wallet for the shop.
+//     and one of the game's 3 stars fills in. Stars also go in the star jar for the shop.
 //   - Fill all 3 stars to win a trophy (unlocks a special reward). After that the game is
 //     practice only, until a grown-up resets it on the admin page.
 //
@@ -211,9 +211,19 @@ const Learn = (() => {
     document.body.style.background = bg.css;
     document.body.style.backgroundAttachment = 'fixed';
   };
+  // Filled stars ★ and empty stars ☆ (different shapes, not just colours).
   const starSlots = (filled) =>
-    [...Array(Rules.STARS_PER_ACTIVITY)].map((_, i) => `<span class="${i < filled ? 'on' : ''}">★</span>`).join('');
+    [...Array(Rules.STARS_PER_ACTIVITY)].map((_, i) => (i < filled ? '<span class="on">★</span>' : '<span>☆</span>')).join('');
   const face = (p) => `<span class="face">${Avatar.of(p, { cls: 'avatar-svg mini', withPet: false })}</span>`;
+  const icon = (name, alt = '') => `<img class="ui-icon" src="img/ui/${name}.png" alt="${alt}">`;
+
+  // Tap something for pre-readers: it makes a sound, says its name, then goes.
+  const sayThenGo = (el, words, href) => {
+    Sound.play('pop');
+    say(words);
+    el.classList.add('chosen');
+    setTimeout(() => { location.href = href; }, 900);
+  };
 
   // ---------- Voice ----------
 
@@ -237,8 +247,8 @@ const Learn = (() => {
     speechSynthesis.speak(u);
   };
 
-  const confetti = (bits = ['🎉', '⭐', '🌈', '🎈', '✨', '💖']) => {
-    for (let i = 0; i < 26; i++) {
+  const confetti = (bits = ['🎉', '⭐', '🌈', '🎈', '✨', '💖'], count = 26) => {
+    for (let i = 0; i < count; i++) {
       const bit = document.createElement('span');
       bit.className = 'confetti';
       bit.textContent = pick(bits);
@@ -249,40 +259,71 @@ const Learn = (() => {
     }
   };
 
-  // A pop-up card. buttons: [{ label, href } or { label, onClick, plain }]
-  const panel = ({ icon, title, text = '', buttons }) => {
+  // A pop-up card. buttons: [{ label, href } or { label, onClick, plain }].
+  // It's a proper dialog: focus moves into it, Tab stays inside, Escape closes it.
+  const panel = ({ icon: art, title, text = '', buttons, big = false }) => {
+    const before = document.activeElement;
     const cover = document.createElement('div');
     cover.className = 'cover';
-    cover.innerHTML = `<div class="panel" role="dialog" aria-label="${esc(title)}">
-      <div class="panel-icon">${icon}</div><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}
+    cover.innerHTML = `<div class="panel ${big ? 'big' : ''}" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <div class="panel-icon">${art}</div><h2 id="panel-title">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}
       <div class="panel-buttons"></div></div>`;
-    buttons.forEach((b) => {
+    const close = (b) => {
+      cover.remove();
+      if (before && before.focus && document.contains(before)) before.focus();
+      if (b && b.onClick) b.onClick();
+    };
+    const els = buttons.map((b) => {
       const el = document.createElement(b.href ? 'a' : 'button');
       el.className = b.plain ? 'pill' : 'pill go-pill';
       el.textContent = b.label;
       if (b.href) el.href = b.href;
-      el.addEventListener('click', () => { cover.remove(); if (b.onClick) b.onClick(); });
+      el.addEventListener('click', () => { Sound.play('tap'); close(b); });
       cover.querySelector('.panel-buttons').append(el);
+      return el;
+    });
+    cover.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        const fallback = buttons.findIndex((b) => b.plain);
+        els[fallback >= 0 ? fallback : 0].click();
+      }
+      if (e.key === 'Tab') {
+        const i = els.indexOf(document.activeElement);
+        const nextI = e.shiftKey ? (i <= 0 ? els.length - 1 : i - 1) : (i + 1) % els.length;
+        e.preventDefault();
+        els[nextI].focus();
+      }
     });
     document.body.append(cover);
+    els[0].focus();
     return cover;
   };
 
   // Header bar used on most pages.
   const bar = (title, back = 'index.html') => `
     <header class="bar">
-      <a class="round" href="${back}" aria-label="Back">⬅️</a>
+      <a class="round" href="${back}" aria-label="Back">⬅</a>
       <h1>${title}</h1>
-      <div class="wallet" data-wallet aria-live="polite"></div>
+      <button class="round sound-btn" data-sound aria-label="Sound on or off"></button>
+      <a class="wallet" href="shop.html" data-wallet aria-label="Stars to spend"></a>
       <a class="round me" href="me.html" aria-label="My avatar" data-face></a>
     </header>`;
   const fillBar = () => {
     const p = player();
     if (!p) return;
-    document.querySelectorAll('[data-wallet]').forEach((el) => { el.textContent = `⭐ ${p.wallet}`; });
+    document.querySelectorAll('[data-wallet]').forEach((el) => { el.innerHTML = `${icon('star-jar')}<b>${p.wallet}</b>`; });
     document.querySelectorAll('[data-face]').forEach((el) => { el.innerHTML = face(p); });
+    document.querySelectorAll('[data-sound]').forEach((el) => {
+      el.innerHTML = `${icon('speaker')}${Sound.muted ? '<span class="muted-x" aria-hidden="true">✕</span>' : ''}`;
+      el.setAttribute('aria-pressed', String(!Sound.muted));
+    });
   };
   window.addEventListener('learn:update', fillBar);
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sound]');
+    if (btn) { Sound.toggle(); fillBar(); }
+  });
 
   // ---------- Game loop ----------
 
@@ -291,19 +332,25 @@ const Learn = (() => {
     let p = requirePlayer();
     if (!p) return;
     document.title = `${activity.title} · Let's Learn!`;
-    applyBackground(p);
+    document.body.classList.add('game-page');
+    document.body.style.setProperty('--theme', activity.theme || '#ffd6a5');
     document.body.innerHTML = `
       ${bar(`${activity.emoji} ${activity.title}`, activity.back)}
-      <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
       <main class="play">
-        <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
-        <div class="dots" id="dots" aria-hidden="true"></div>
-        <div class="ask">
-          <p class="prompt" id="prompt"></p>
-          <button class="round" id="again" aria-label="Hear it again">🔊</button>
-        </div>
-        <div class="show" id="show"></div>
-        <div class="choices" id="choices"></div>
+        <aside class="buddy" id="buddy" aria-hidden="true"></aside>
+        <section class="board">
+          <div class="progress">
+            <ol class="path" id="path" aria-label="Questions this round"></ol>
+            <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
+          </div>
+          <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
+          <div class="ask">
+            <p class="prompt" id="prompt"></p>
+            <button class="round" id="again" aria-label="Hear it again">🔊</button>
+          </div>
+          <div class="show" id="show"></div>
+          <div class="choices" id="choices"></div>
+        </section>
       </main>`;
 
     const $ = (el) => document.getElementById(el);
@@ -313,17 +360,49 @@ const Learn = (() => {
     let missed = false;
     let results = [];
 
+    const buddy = (mood) => {
+      const el = $('buddy');
+      el.classList.remove('cheer', 'oops', 'dance');
+      void el.offsetWidth;
+      if (mood) el.classList.add(mood);
+    };
+
     const showStatus = () => {
       p = player();
       if (!p) return;
       $('slots').innerHTML = starSlots(p.activityStars[id] || 0);
       $('practice').hidden = !Rules.isDone(p, id) && allowed;
       if (!allowed) $('practice').textContent = '🎯 Practice mode: this game is for a different age.';
-      $('dots').innerHTML = [...Array(QUESTIONS_PER_STAR)].map((_, i) =>
-        `<span class="${i < results.length ? (results[i] ? 'good' : 'ok') : ''}"></span>`).join('');
+      // Stepping stones: one per question, with the pet (or a paw) hopping along.
+      const pet = p.wearing.pet ? `<img src="img/items/${p.wearing.pet}.png" alt="">` : '🐾';
+      $('path').innerHTML = [...Array(QUESTIONS_PER_STAR)].map((_, i) => {
+        const state = i < results.length ? (results[i] ? 'good' : 'ok') : '';
+        const mark = state === 'good' ? '✓' : state === 'ok' ? '•' : '';
+        const here = i === Math.min(results.length, QUESTIONS_PER_STAR - 1) ? `<span class="walker">${pet}</span>` : '';
+        return `<li class="${state}"><span class="stone">${mark}</span>${here}</li>`;
+      }).join('');
       fillBar();
     };
     window.addEventListener('learn:update', showStatus);
+    $('buddy').innerHTML = Avatar.of(p, { cls: 'avatar-svg buddy-size' });
+
+    // A star flies from the star slots to the star jar in the corner.
+    const flyStar = () => {
+      const from = $('slots').getBoundingClientRect();
+      const jar = document.querySelector('[data-wallet]').getBoundingClientRect();
+      const star = document.createElement('img');
+      star.src = 'img/ui/star.png';
+      star.alt = '';
+      star.className = 'flying-star';
+      star.style.left = `${from.left + from.width / 2 - 40}px`;
+      star.style.top = `${from.top}px`;
+      document.body.append(star);
+      requestAnimationFrame(() => {
+        star.style.transform = `translate(${jar.left - from.left - from.width / 2 + 50}px, ${jar.top - from.top}px) scale(.35) rotate(360deg)`;
+        star.style.opacity = '.2';
+      });
+      setTimeout(() => star.remove(), 1300);
+    };
 
     // What the voice reads: the question, plus the answers when they are words.
     const speech = () => {
@@ -332,22 +411,32 @@ const Learn = (() => {
     };
 
     let flashTimer = null;
+    const hideAfter = (ms) => {
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        $('show').innerHTML = '<div class="peek">🙈</div><button class="pill small peek-again" id="peek">👀 Look again</button>';
+        $('peek').addEventListener('click', () => { $('show').innerHTML = current.show; hideAfter(ms); });
+      }, ms);
+    };
+
     const next = () => {
       busy = false;
       missed = false;
       clearTimeout(flashTimer);
+      buddy(null);
       current = activity.makeQuestion(p.level);
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
       // Optional extras a question can ask for:
       //   layout: 'column'  answers stacked (good for comparing lengths)
       //   words: true       answers are words: smaller text, read aloud
-      //   flash: ms         hide the picture after a quick look
+      //   flash: ms         hide the picture after a quick look (with a "look again" button)
       //   lead: html        a picture placed before the answers
       $('choices').className = `choices ${current.layout || ''}`;
-      const buttons = current.choices.map((choice) => {
+      const buttons = current.choices.map((choice, i) => {
         const button = document.createElement('button');
         button.className = `choice ${current.words ? 'words' : ''}`;
+        button.style.animationDelay = `${i * 60}ms`;
         button.innerHTML = choice.html;
         button.setAttribute('aria-label', choice.label);
         button.addEventListener('click', () => answer(button, choice));
@@ -360,9 +449,8 @@ const Learn = (() => {
         buttons.unshift(lead);
       }
       $('choices').replaceChildren(...buttons);
-      if (current.flash) {
-        flashTimer = setTimeout(() => { $('show').innerHTML = '<div class="peek">🙈</div>'; }, current.flash);
-      }
+      if (current.flash) hideAfter(current.flash);
+      showStatus();
       say(speech());
     };
 
@@ -372,8 +460,9 @@ const Learn = (() => {
       p = player();
       if (rightFirstTime < needed(p.level)) {
         showStatus();
+        buddy('oops');
         say("So close! Let's try again.");
-        panel({ icon: '💪', title: 'So close!',
+        panel({ icon: icon('star', ''), title: 'So close!',
           text: `You got ${rightFirstTime} right first time. Get ${needed(p.level)} to fill a star.`,
           buttons: [{ label: 'Try again', onClick: next }] });
         return;
@@ -381,23 +470,31 @@ const Learn = (() => {
       const r = act({ t: 'star', skill: id });
       showStatus();
       if (!r.ok) {
+        buddy('cheer');
+        Sound.play('right');
         say('Great practice!');
         panel({ icon: '🎯', title: 'Great practice!', text: `You got ${rightFirstTime} out of ${QUESTIONS_PER_STAR}.`,
           buttons: [{ label: 'Keep going', onClick: next }, { label: 'Pick another game', plain: true, href: activity.back }] });
         return;
       }
+      flyStar();
       if (r.event === 'trophy') {
-        confetti(['🏆', '⭐', '🎉', '✨']);
+        buddy('dance');
+        Sound.play('trophy');
+        confetti(['🏆', '⭐', '🎉', '✨', '🌈'], 50);
         say('You won a trophy! You can unlock a special reward!');
-        panel({ icon: '🏆', title: 'You won a trophy!', text: 'Pick a special reward to unlock.',
+        panel({ big: true, icon: `<div class="trophy-show">${icon('trophy', '')}<span class="trophy-me">${Avatar.of(player(), { cls: 'avatar-svg' })}</span></div>`,
+          title: 'You won a trophy!', text: 'Pick a special reward to unlock.',
           buttons: [{ label: '🎁 Unlock a reward', href: 'me.html#rewards' },
                     { label: 'Pick another game', plain: true, href: activity.back }] });
         return;
       }
       const filled = player().activityStars[id] || 0;
-      confetti(['⭐', '✨']);
+      buddy('dance');
+      Sound.play('star');
+      confetti(['⭐', '✨', '🌟']);
       say('You earned a star!');
-      panel({ icon: '⭐', title: 'You earned a star!', text: `${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
+      panel({ icon: icon('star', ''), title: 'You earned a star!', text: `${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
         buttons: [{ label: 'Keep going', onClick: next }] });
     };
 
@@ -407,20 +504,25 @@ const Learn = (() => {
         missed = true;
         button.classList.add('wrong');
         button.disabled = true;
+        buddy('oops');
+        Sound.play('wrong');
         say('Try again!');
         return;
       }
       busy = true;
+      clearTimeout(flashTimer);
       button.classList.add('right');
       results.push(!missed);
+      buddy('cheer');
+      Sound.play('right');
       showStatus();
       say(missed ? 'You got it!' : pick(['Great job!', 'Well done!', 'Brilliant!', 'Super!', 'Yes!']));
       setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
     };
 
-    $('again').addEventListener('click', () => { if (current) say(speech()); });
+    $('again').addEventListener('click', () => { if (current) { Sound.play('tap'); say(speech()); } });
     showStatus();
-    // Browsers only allow speech after a tap, so the first question waits for "Play!".
+    // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
       text: Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`,
       buttons: [{ label: '▶ Play!', onClick: next }] });
@@ -429,6 +531,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, say, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, say, confetti, panel, bar, fillBar, start,
   };
 })();

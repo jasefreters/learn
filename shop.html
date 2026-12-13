@@ -9,6 +9,7 @@
 <body>
   <script src="js/config.js"></script>
   <script src="js/rules.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/avatar.js"></script>
   <script src="js/game.js"></script>
   <script>
@@ -54,6 +55,7 @@
             const r = Learn.act({ t: 'buy', item: it.id });
             if (r.ok) {
               trying = null;
+              Sound.play('buy');
               Learn.confetti(['✨', '⭐', '🎉']);
               Learn.say(it.slot === 'pet' ? `Say hello to your new ${it.name}!` : `You're wearing your new ${it.name}!`);
             }

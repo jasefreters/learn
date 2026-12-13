@@ -116,25 +116,28 @@ const Avatar = (() => {
 
     const figure = `
       ${back ? picture(back) : ''}
-      <g fill="${L.hairColour}">${hair.back || ''}</g>
-      <rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}"/>
-      <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}"/>
-      ${top.dress ? '' : bottomSvg(bottom)}
-      ${shoeSvg(shoes)}
-      <path d="${outline}" fill="${top.colour}" stroke="${darker(top.colour, 0.75)}" stroke-width="1.5"/>
-      ${pattern(top, outline)}
+      <g fill="${L.hairColour}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${hair.back || ''}</g>
+      <rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
+      <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
+      <g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${top.dress ? '' : bottomSvg(bottom)}${shoeSvg(shoes)}</g>
+      <line x1="51" y1="101" x2="40" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="100" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
       <line x1="51" y1="101" x2="40" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
       <line x1="89" y1="101" x2="100" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
+      <path d="${outline}" fill="${top.colour}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      ${pattern(top, outline)}
+      <line x1="51" y1="101" x2="46" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="94" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
       <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
       <line x1="89" y1="101" x2="94" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
-      <rect x="64" y="80" width="12" height="12" fill="${shade}"/>
-      <circle cx="44" cy="61" r="5.5" fill="${shade}"/><circle cx="96" cy="61" r="5.5" fill="${shade}"/>
-      <circle cx="70" cy="58" r="26" fill="${skin}"/>
-      <circle cx="61" cy="59" r="4" fill="${L.eyes}"/><circle cx="79" cy="59" r="4" fill="${L.eyes}"/>
-      <circle cx="62.3" cy="57.6" r="1.3" fill="#fff"/><circle cx="80.3" cy="57.6" r="1.3" fill="#fff"/>
-      <circle cx="55" cy="68" r="4.5" fill="#ff8fa3" opacity=".45"/><circle cx="85" cy="68" r="4.5" fill="#ff8fa3" opacity=".45"/>
+      <rect x="64" y="80" width="12" height="12" fill="${shade}" stroke="${INK}" stroke-width="2"/>
+      <circle cx="44" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/><circle cx="96" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/>
+      <circle cx="70" cy="58" r="26" fill="${skin}" stroke="${INK}" stroke-width="2.2"/>
+      <ellipse cx="61" cy="59" rx="4.2" ry="5" fill="${L.eyes}"/><ellipse cx="79" cy="59" rx="4.2" ry="5" fill="${L.eyes}"/>
+      <circle cx="62.5" cy="57" r="1.6" fill="#fff"/><circle cx="80.5" cy="57" r="1.6" fill="#fff"/>
+      <circle cx="55" cy="68" r="4.5" fill="#ff8fa3" opacity=".5"/><circle cx="85" cy="68" r="4.5" fill="#ff8fa3" opacity=".5"/>
       <path d="M62 69 Q70 77 78 69" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
-      <g fill="${L.hairColour}">${hair.front}</g>
+      <g fill="${L.hairColour}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${hair.front}</g>
       ${hair.ties ? '<circle cx="46" cy="60" r="3" fill="#ff5d8f"/><circle cx="94" cy="60" r="3" fill="#ff5d8f"/>' : ''}
       ${glasses ? picture(glasses) : ''}
       ${hat ? picture(hat) : ''}

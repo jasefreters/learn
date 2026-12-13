@@ -231,7 +231,7 @@
     const tiles = [...parts.map((l, i) => ({ key: `w${i}`, value: l, label: l })), ...extra.map((l, i) => ({ key: `x${i}`, value: l, label: l }))]
       .map((t) => ({ ...t, html: `<span class="letter">${t.value}</span>` }));
     return {
-      prompt: `Spell ${word}`, say: `Spell the word ${word}.`,
+      prompt: 'Spell the word you hear.', say: `Spell the word ${word}.`,
       show: `<div class="spell-pic"><span class="emo">${emoji}</span></div>`,
       order: { kind: 'letters', tiles: shuffle(tiles), answer: parts },
     };
@@ -264,7 +264,7 @@
     const tiles = [...parts.map((v, i) => ({ key: `w${i}`, value: v, label: v })), ...extras.map((v, i) => ({ key: `x${i}`, value: v, label: v }))]
       .map((t) => ({ ...t, html: `<span class="letter">${t.value}</span>` }));
     return {
-      prompt: `Spell ${word}`, say: `Spell the word ${word}. Use the sound chunks.`,
+      prompt: 'Spell the word you hear.', say: `Spell the word ${word}. Use the sound chunks.`,
       show: `<div class="spell-pic"><span class="emo">${emoji}</span></div>`,
       order: { kind: 'letters', tiles: shuffle(tiles), answer: parts },
     };

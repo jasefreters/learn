@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Read Aloud · Let's Learn!</title>
   <meta name="theme-color" content="#46c6ea">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,21 +10,21 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261213150124">
+  <link rel="stylesheet" href="css/styles.css?v=20261213152619">
 </head>
 <body class="game-page">
-  <script src="js/config.js?v=20261213150124"></script>
-  <script src="js/rules.js?v=20261213150124"></script>
-  <script src="js/sound.js?v=20261213150124"></script>
-  <script src="js/voice.js?v=20261213150124"></script>
-  <script src="js/avatar.js?v=20261213150124"></script>
-  <script src="js/game.js?v=20261213150124"></script>
-  <script src="js/readings.js?v=20261213150124"></script>
-  <script src="js/draw.js?v=20261213150124"></script>
-  <script src="js/skills.js?v=20261213150124"></script>
-  <script src="js/skills-s1.js?v=20261213150124"></script>
-  <script src="js/stories.js?v=20261213150124"></script>
-  <script src="js/listen.js?v=20261213150124"></script>
+  <script src="js/config.js?v=20261213152619"></script>
+  <script src="js/rules.js?v=20261213152619"></script>
+  <script src="js/sound.js?v=20261213152619"></script>
+  <script src="js/voice.js?v=20261213152619"></script>
+  <script src="js/avatar.js?v=20261213152619"></script>
+  <script src="js/game.js?v=20261213152619"></script>
+  <script src="js/readings.js?v=20261213152619"></script>
+  <script src="js/draw.js?v=20261213152619"></script>
+  <script src="js/skills.js?v=20261213152619"></script>
+  <script src="js/skills-s1.js?v=20261213152619"></script>
+  <script src="js/stories.js?v=20261213152619"></script>
+  <script src="js/listen.js?v=20261213152619"></script>
   <script>
     // read.html?skill=read-3 : the child reads a text out loud and the device listens.
     // A round is 3 readings. Read 2 of them well (and answer the question on level 7)
@@ -253,9 +253,30 @@
       const startBtn = cover.querySelector('.pill');
       const note = cover.querySelector('p');
       startBtn.disabled = true;
-      Listen.prepare((pct) => { note.textContent = `Getting my ears ready… ${pct}%`; })
-        .then(() => { note.textContent = 'Ready! Read the words out loud, then tap "I\'m done".'; startBtn.disabled = false; startBtn.focus(); })
+      // After the download, starting the model can take a while on a tablet: say so, and
+      // offer a fresh try if it takes far too long.
+      let dots = 0;
+      let warm = null;
+      const slowTimer = setTimeout(() => {
+        note.textContent = 'This is taking a long time. Try closing other apps, then reload the page.';
+        const again = document.createElement('button');
+        again.className = 'pill';
+        again.textContent = '🔄 Try again';
+        again.addEventListener('click', () => location.reload());
+        cover.querySelector('.panel-buttons').append(again);
+      }, 120000);
+      Listen.prepare((pct, phase) => {
+        if (phase === 'warming') {
+          if (!warm) warm = setInterval(() => { dots = (dots + 1) % 4; note.textContent = `Almost ready, warming up my ears${'.'.repeat(dots + 1)}`; }, 600);
+        } else note.textContent = `Getting my ears ready… ${pct}%`;
+      })
+        .then(() => {
+          clearTimeout(slowTimer); clearInterval(warm);
+          window.dispatchEvent(new Event('learn:ears-ready'));
+          note.textContent = 'Ready! Read the words out loud, then tap "I\'m done".'; startBtn.disabled = false; startBtn.focus();
+        })
         .catch((err) => {
+          clearTimeout(slowTimer); clearInterval(warm);
           console.error(err);
           note.textContent = "I couldn't get my ears ready. Check the internet and reload the page.";
         });

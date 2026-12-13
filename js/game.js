@@ -218,11 +218,12 @@ const Learn = (() => {
   const icon = (name, alt = '') => `<img class="ui-icon" src="img/ui/${name}.png" alt="${alt}">`;
 
   // Tap something for pre-readers: it makes a sound, says its name, then goes.
+  // Opens a place or game. Only a short pop and bounce first, so it feels instant.
+  // (`words` was spoken here, but leaving the page cut it off, and waiting for it was slow.)
   const sayThenGo = (el, words, href) => {
     Sound.play('pop');
-    say(words);
     el.classList.add('chosen');
-    setTimeout(() => { location.href = href; }, 900);
+    setTimeout(() => { location.href = href; }, 180);
   };
 
   // ---------- Voice ----------
@@ -328,12 +329,83 @@ const Learn = (() => {
     return cover;
   };
 
+  // ---------- No zooming ----------
+  // iPads ignore "user-scalable=no", so pinches are stopped here (double-tap zoom is
+  // stopped by touch-action in the CSS). Small fingers pinch by accident all the time.
+  ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchend', (e) => { if (e.touches.length > 0) e.preventDefault(); }, { passive: false });
+
+  // ---------- Full screen ----------
+  // Browsers leave full screen whenever a new page opens, so it's remembered for this visit
+  // and switched back on at the first tap on the next page. iPhones can't do full screen in
+  // the browser: there the button explains Add to Home Screen, which opens it like an app.
+  const FULL_KEY = 'learn-full';
+  const root = document.documentElement;
+  const canFull = Boolean(root.requestFullscreen || root.webkitRequestFullscreen);
+  const isFull = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const asApp = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  const FULL_SVG = '<svg class="full-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>';
+  const EXIT_SVG = '<svg class="full-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg>';
+  const fullButton = (cls) => (asApp() ? '' : `<button class="${cls} full-btn${canFull ? '' : ' no-api'}" data-full aria-label="Full screen" title="Full screen">${FULL_SVG}</button>`);
+  const enterFull = () => {
+    const go = root.requestFullscreen || root.webkitRequestFullscreen;
+    try {
+      const r = go.call(root);
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) { /* not allowed here */ }
+  };
+  const exitFull = () => {
+    const go = document.exitFullscreen || document.webkitExitFullscreen;
+    if (go) { const r = go.call(document); if (r && r.catch) r.catch(() => {}); }
+  };
+  const showFull = () => {
+    const on = isFull();
+    document.querySelectorAll('[data-full]').forEach((el) => {
+      el.innerHTML = on ? EXIT_SVG : FULL_SVG;
+      el.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+      el.title = el.getAttribute('aria-label');
+    });
+  };
+  let leaving = false;
+  window.addEventListener('pagehide', () => { leaving = true; });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => {
+    if (!leaving) sessionStorage.setItem(FULL_KEY, isFull() ? '1' : '');
+    showFull();
+  }));
+  // Was full screen on the last page? Go back to it at the first tap or key press.
+  if (canFull && sessionStorage.getItem(FULL_KEY) === '1') {
+    const again = (e) => {
+      if (e.target.closest && e.target.closest('[data-full]')) return;
+      ['pointerup', 'keydown'].forEach((t) => document.removeEventListener(t, again, true));
+      if (!isFull()) enterFull();
+    };
+    ['pointerup', 'keydown'].forEach((t) => document.addEventListener(t, again, true));
+  }
+  const fullTapped = () => {
+    Sound.play('tap');
+    if (!canFull) {
+      const iPhone = /iPhone|iPod/.test(navigator.userAgent);
+      panel({
+        icon: '📱',
+        title: 'Make it full screen',
+        text: iPhone
+          ? 'Tap the Share button (the square with an arrow), then "Add to Home Screen". Open Let\'s Learn from the new icon and it fills the whole screen, like an app.'
+          : 'Add this site to your home screen from the browser menu, then open it from the new icon to fill the whole screen.',
+        buttons: [{ label: 'OK' }],
+      });
+      return;
+    }
+    if (isFull()) { sessionStorage.setItem(FULL_KEY, ''); exitFull(); } else enterFull();
+  };
+
   // Header bar used on most pages.
   const bar = (title, back = 'index.html') => `
     <header class="bar">
       <a class="round" href="${back}" aria-label="Back">⬅</a>
       <h1>${title}</h1>
       <button class="round sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
+      ${fullButton('round')}
       <a class="wallet" href="shop.html" data-wallet aria-label="Stars to spend"></a>
       <a class="round me" href="me.html" aria-label="My avatar" data-face></a>
     </header>`;
@@ -348,9 +420,11 @@ const Learn = (() => {
     });
   };
   window.addEventListener('learn:update', fillBar);
+  document.addEventListener('DOMContentLoaded', showFull);
   document.addEventListener('click', (e) => {
     const word = e.target.closest('[data-say]');
     if (word) { Sound.play('tap'); say(word.dataset.say, { asked: true }); return; }
+    if (e.target.closest('[data-full]')) { fullTapped(); return; }
     const btn = e.target.closest('[data-sound]');
     if (btn) { if (Sound.toggle()) hush(); fillBar(); }
   });
@@ -623,6 +697,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, say, hush, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, fullButton, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

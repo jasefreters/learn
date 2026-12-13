@@ -33,6 +33,8 @@ const Avatar = (() => {
     if (it.pattern === 'dots') return inClip([...Array(14)].map((_, i) => `<circle cx="${44 + (i % 5) * 13 + (Math.floor(i / 5) % 2) * 6}" cy="${106 + Math.floor(i / 5) * 18}" r="3" fill="#fff"/>`).join(''));
     if (it.pattern === 'rainbow') return inClip(['#e63946', '#fb8500', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'].map((c, i) => `<rect x="30" y="${92 + i * 9}" width="80" height="9" fill="${c}"/>`).join(''));
     if (it.pattern === 'hero') return '<polygon points="70,104 74,114 85,114 76,120 80,131 70,124 60,131 64,120 55,114 66,114" fill="#ffd60a" stroke="#2d2a4a" stroke-width="1.5"/>';
+    if (it.pattern === 'xmas') return inClip(`<rect x="30" y="128" width="80" height="5" fill="#fff"/>${[38, 50, 90, 102].map((x, i) => `<g stroke="#fff" stroke-width="1.6" stroke-linecap="round"><line x1="${x - 4}" y1="${112 + (i % 2) * 6}" x2="${x + 4}" y2="${112 + (i % 2) * 6}"/><line x1="${x}" y1="${108 + (i % 2) * 6}" x2="${x}" y2="${116 + (i % 2) * 6}"/></g>`).join('')}`)
+      + '<polygon points="70,102 60,124 80,124" fill="#2bb673" stroke="#2d2a4a" stroke-width="1.5"/><circle cx="70" cy="101" r="2.6" fill="#ffd60a"/><circle cx="66" cy="117" r="1.6" fill="#ffd60a"/><circle cx="74" cy="112" r="1.6" fill="#fff"/>';
     if (it.pattern === 'hoodie') return `<path d="M56 96 Q70 112 84 96" fill="none" stroke="${darker(it.colour, 0.7)}" stroke-width="3"/><line x1="64" y1="104" x2="64" y2="116" stroke="#fff" stroke-width="2"/><line x1="76" y1="104" x2="76" y2="116" stroke="#fff" stroke-width="2"/><rect x="56" y="124" width="28" height="12" rx="4" fill="${darker(it.colour, 0.85)}"/>`;
     return '';
   };
@@ -75,6 +77,13 @@ const Avatar = (() => {
     return `<rect x="44" y="100" width="52" height="40" rx="10" fill="${it.colour}" stroke="${darker(it.colour)}" stroke-width="2"/>`;
   };
 
+  // Press-on nails: little coloured ovals on the fingertips of both hands.
+  const nailsSvg = (it) => [[40, 140], [100, 140]].map(([hx, hy]) => [-3.4, 0, 3.4].map((dx, i) => {
+    const c = it.nails[(i + (hx > 70 ? 2 : 0)) % it.nails.length];
+    const shine = it.glitter ? `<circle cx="${hx + dx - 0.4}" cy="${hy + 3.6 - (i === 1) * -0.8}" r=".6" fill="#fff"/>` : '';
+    return `<ellipse cx="${hx + dx}" cy="${hy + 4 + (i === 1 ? 1 : 0)}" rx="2.1" ry="2.7" fill="${c}" stroke="${INK}" stroke-width=".7"/>${shine}`;
+  }).join('')).join('');
+
   // ---------- Canva pictures layered on top ----------
   // Each accessory is a cut-out picture (img/items/<id>.png) placed in a box on the avatar.
   // [x, y, width, height, how it lines up in the box]
@@ -84,6 +93,7 @@ const Avatar = (() => {
     hold: [92, 108, 38, 46, 'xMidYMax meet'],     // in the right hand
     back: [12, 80, 116, 76, 'xMidYMid meet'],     // behind the body
     pet: [-12, 156, 50, 48, 'xMidYMax meet'],     // sitting by the feet
+    play: [-12, 92, 152, 110, 'xMidYMax meet'],   // standing behind the avatar
     petWear: [0, 146, 26, 18, 'xMidYMax meet'],   // on the pet's head
   };
   const ITEM_PLACE = {
@@ -93,6 +103,15 @@ const Avatar = (() => {
     wand: [92, 96, 36, 56, 'xMidYMax meet'],
     cape: [22, 86, 96, 104, 'none'],
     backpack: [82, 94, 40, 46, 'xMidYMid meet'],
+    'xmas-tree': [74, 58, 70, 144, 'xMidYMax meet'],
+    'unicorn-horn': [36, -10, 68, 52, 'xMidYMax meet'],
+    'witch-hat': [28, -6, 84, 50, 'xMidYMax meet'],
+    'santa-hat': [32, 0, 78, 44, 'xMidYMax meet'],
+    antlers: [22, -12, 96, 56, 'xMidYMax meet'],
+    'bunny-ears': [38, -8, 64, 50, 'xMidYMax meet'],
+    'rainbow-flowers': [32, 14, 76, 30, 'xMidYMax meet'],
+    'candy-cane': [94, 96, 30, 58, 'xMidYMax meet'],
+    'rainbow-bouquet': [92, 100, 36, 54, 'xMidYMax meet'],
   };
   const picture = (it) => {
     const [x, y, w, h, fit] = ITEM_PLACE[it.id] || PLACE[it.slot];
@@ -116,6 +135,8 @@ const Avatar = (() => {
     const hold = get('hold');
     const pet = get('pet');
     const petWear = get('petWear');
+    const nails = get('nails');
+    const play = get('play');
     const hair = HAIR[L.hair] || HAIR.short;
     const skin = L.skin;
     const shade = darker(skin, 0.9);
@@ -138,6 +159,7 @@ const Avatar = (() => {
       <line x1="89" y1="101" x2="94" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
       <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
       <line x1="89" y1="101" x2="94" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
+      ${nails && nails.nails ? nailsSvg(nails) : ''}
       <rect x="64" y="80" width="12" height="12" fill="${shade}" stroke="${INK}" stroke-width="2"/>
       <circle cx="44" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/><circle cx="96" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/>
       <circle cx="70" cy="58" r="26" fill="${skin}" stroke="${INK}" stroke-width="2.2"/>
@@ -154,6 +176,7 @@ const Avatar = (() => {
     const scale = HEIGHTS[L.height] || 1;
     const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}` : '';
     return `<svg viewBox="-12 0 152 205" class="${cls}" aria-hidden="true">
+      ${play ? picture(play) : ''}
       <ellipse cx="70" cy="198" rx="34" ry="5" fill="#2d2a4a" opacity=".12"/>
       <g transform="translate(70 200) scale(${scale}) translate(-70 -200)">${figure}</g>${petSvg}</svg>`;
   };

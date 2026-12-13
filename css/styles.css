@@ -685,7 +685,7 @@ body.dress-page { background: radial-gradient(circle at 15% 12%, #ffffff55 0 6%,
 
 /* ---------- Tablets and phones ---------- */
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 button, a, .choice, .word, .spot, .game-card { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .choice, .spot, .game-card, .closet-tab, .item, .look, .pill { -webkit-user-select: none; user-select: none; }
 .bar, .hud { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
@@ -830,3 +830,19 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   .order-slots.cards .order-slot { min-width: 84px; min-height: 92px; }
   .choice.tile.letters { min-width: 70px; min-height: 70px; }
 }
+
+/* ---------- Full screen button ---------- */
+html, body, button, a { touch-action: manipulation; }
+.full-btn { display: inline-flex; align-items: center; justify-content: center; }
+.full-icon { width: 30px; height: 30px; fill: none; stroke: var(--ink, #2d2a4a); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.full-btn .full-icon { width: 34px; height: 34px; }
+:fullscreen body, :-webkit-full-screen body { min-height: 100vh; }
+@media (max-width: 760px) {
+  .full-icon { width: 24px; height: 24px; }
+  /* iPhones can't go full screen in the browser: the map keeps the button (it explains
+     Add to Home Screen), the smaller game headers leave it out to save room. */
+  .bar .full-btn.no-api { display: none; }
+}
+button.icon-btn { border: 0; padding: 0; font: inherit; cursor: pointer; }
+.hud-me b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .hud-me b { display: none; } }

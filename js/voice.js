@@ -191,7 +191,8 @@ const Voice = (() => {
   const onChange = (fn) => { listeners.push(fn); };
 
   // Start loading quietly once the page has settled.
-  if (document.readyState === 'complete') setTimeout(load, 800);
+  if (/read\.html$/.test(location.pathname)) window.addEventListener('learn:ears-ready', () => setTimeout(load, 800), { once: true });
+  else if (document.readyState === 'complete') setTimeout(load, 800);
   else window.addEventListener('load', () => setTimeout(load, 800));
 
   return { VOICES, speak, prefetch, stop, setMode, setVoice, status, onChange, clean };

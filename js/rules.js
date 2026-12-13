@@ -58,6 +58,7 @@ const Rules = (() => {
     { id: 'hoodie', slot: 'top', name: 'Hoodie', price: 12, colour: '#ff70a6', pattern: 'hoodie' },
     { id: 'dress-blue', slot: 'top', name: 'Blue dress', price: 15, colour: '#4ea8de', dress: true },
     { id: 'dress-party', slot: 'top', name: 'Party dress', price: 22, colour: '#ff5d8f', dress: true, pattern: 'dots' },
+    { id: 'xmas-jumper', slot: 'top', name: 'Christmas jumper', price: 12, colour: '#d62839', pattern: 'xmas' },
     { id: 'hero-suit', slot: 'top', name: 'Superhero suit', price: 20, colour: '#e63946', pattern: 'hero' },
     { id: 'rainbow-top', slot: 'top', name: 'Rainbow top', trophy: true, colour: '#ffd60a', pattern: 'rainbow' },
     // Bottoms
@@ -79,6 +80,12 @@ const Rules = (() => {
     { id: 'top-hat', slot: 'hat', name: 'Top hat', price: 15, emoji: '🎩' },
     { id: 'grad-hat', slot: 'hat', name: 'Smart hat', price: 18, emoji: '🎓' },
     { id: 'crown', slot: 'hat', name: 'Crown', price: 30, emoji: '👑' },
+    { id: 'unicorn-horn', slot: 'hat', name: 'Unicorn horn', price: 12, emoji: '🦄' },
+    { id: 'rainbow-flowers', slot: 'hat', name: 'Rainbow flower crown', price: 12, emoji: '🌈' },
+    { id: 'santa-hat', slot: 'hat', name: 'Santa hat', price: 10, emoji: '🎅' },
+    { id: 'antlers', slot: 'hat', name: 'Reindeer antlers', price: 10, emoji: '🦌' },
+    { id: 'bunny-ears', slot: 'hat', name: 'Easter bunny ears', price: 10, emoji: '🐰' },
+    { id: 'witch-hat', slot: 'hat', name: 'Witch hat', price: 12, emoji: '🧙' },
     // Glasses
     { id: 'glasses', slot: 'glasses', name: 'Glasses', price: 8, emoji: '👓' },
     { id: 'sunnies', slot: 'glasses', name: 'Sunglasses', price: 10, emoji: '🕶️' },
@@ -92,6 +99,20 @@ const Rules = (() => {
     { id: 'teddy', slot: 'hold', name: 'Teddy', price: 10, emoji: '🧸' },
     { id: 'wand', slot: 'hold', name: 'Magic wand', price: 12, emoji: '🪄' },
     { id: 'ice-cream', slot: 'hold', name: 'Ice cream', price: 8, emoji: '🍦' },
+    { id: 'unicorn-plush', slot: 'hold', name: 'Unicorn toy', price: 12, emoji: '🦄' },
+    { id: 'rainbow-bouquet', slot: 'hold', name: 'Rainbow flowers', price: 8, emoji: '💐' },
+    { id: 'candy-cane', slot: 'hold', name: 'Candy cane', price: 6, emoji: '🍬' },
+    { id: 'present', slot: 'hold', name: 'Christmas present', price: 8, emoji: '🎁' },
+    { id: 'snowman', slot: 'hold', name: 'Snowman toy', price: 10, emoji: '⛄' },
+    { id: 'easter-basket', slot: 'hold', name: 'Easter egg basket', price: 10, emoji: '🧺' },
+    { id: 'pumpkin-bucket', slot: 'hold', name: 'Pumpkin bucket', price: 8, emoji: '🎃' },
+    // Press-on nails (drawn on the avatar's fingers)
+    { id: 'nails-pink', slot: 'nails', name: 'Pink heart nails', price: 6, nails: ['#ff8fc7'] },
+    { id: 'nails-rainbow', slot: 'nails', name: 'Rainbow nails', price: 8, nails: ['#e63946', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'] },
+    { id: 'nails-glitter', slot: 'nails', name: 'Glitter nails', price: 8, nails: ['#b388ff'], glitter: true },
+    // Big things to play with, standing behind the avatar
+    { id: 'monkey-bars', slot: 'play', name: 'Monkey bars', price: 25, emoji: '🛝' },
+    { id: 'xmas-tree', slot: 'play', name: 'Christmas tree', price: 20, emoji: '🎄' },
     // Pets
     { id: 'pet-dog', slot: 'pet', name: 'Puppy', price: 20, emoji: '🐶' },
     { id: 'pet-cat', slot: 'pet', name: 'Kitten', price: 20, emoji: '🐱' },
@@ -105,6 +126,7 @@ const Rules = (() => {
     { id: 'pet-hat', slot: 'petWear', name: 'Pet party hat', price: 8, emoji: '🥳' },
     { id: 'pet-crown', slot: 'petWear', name: 'Pet crown', price: 12, emoji: '👑' },
     { id: 'pet-flower', slot: 'petWear', name: 'Pet flower', price: 5, emoji: '🌼' },
+    { id: 'pet-santa', slot: 'petWear', name: 'Pet Santa hat', price: 6, emoji: '🎅' },
   ];
   const BACKGROUNDS = {
     sunny: { name: 'Sunny', free: true, css: 'linear-gradient(#fff7e8, #ffe6bf)' },
@@ -116,7 +138,7 @@ const Rules = (() => {
     candy: { name: 'Candy', css: 'repeating-linear-gradient(45deg, #ffe3ef 0 28px, #fff6fa 28px 56px)' },
     sunset: { name: 'Sunset', css: 'linear-gradient(#ffe0b8, #ffb3b8)' },
   };
-  const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'glasses', 'back', 'hold', 'pet', 'petWear'];
+  const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'glasses', 'nails', 'back', 'hold', 'play', 'pet', 'petWear'];
   const item = (id) => ITEMS.find((x) => x.id === id);
 
   // Shop prices depend on the child's stage: buying EVERYTHING in the shop costs exactly the

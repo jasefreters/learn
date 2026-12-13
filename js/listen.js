@@ -1,7 +1,7 @@
 // Listens to a child reading aloud, on this device only.
 //
 // Speech is turned into words by OpenAI's Whisper (tiny, English, with word timings),
-// running in the browser through Transformers.js. The model (~40 MB) is downloaded once
+// running in the browser through Transformers.js, in a background worker (js/listen-worker.js). The model (~40 MB) is downloaded once
 // from Hugging Face and then cached by the browser. Audio never leaves the device.
 //
 // Listen.prepare(onProgress)  downloads/loads the model
@@ -10,33 +10,38 @@
 // Listen.check(target, heard, seconds) -> marks each word read right or not, accuracy, rate
 
 const Listen = (() => {
-  const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
-  const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm';
-  let asr = null;
+  // The model runs in js/listen-worker.js so the page never freezes while it starts up.
+  const VERSION = (document.currentScript && document.currentScript.src.match(/\?v=\d+/) || [''])[0];
+  let worker = null;
   let loading = null;
+  let nextId = 0;
+  const waiting = new Map();
 
+  // onProgress(percent, phase): phase is 'download', then 'warming' once the files are in.
   const prepare = (onProgress = () => {}) => {
-    if (asr) return Promise.resolve(asr);
     if (!loading) {
-      loading = (async () => {
-        const { pipeline, env } = await import(LIB);
-        env.allowLocalModels = false;
-        const files = {};
-        asr = await pipeline('automatic-speech-recognition', MODEL, {
-          dtype: 'q8',
-          device: 'wasm',
-          progress_callback: (e) => {
-            if (e.status === 'progress' && e.total) {
-              files[e.file] = [e.loaded, e.total];
-              const all = Object.values(files);
-              const loaded = all.reduce((s, f) => s + f[0], 0);
-              const total = all.reduce((s, f) => s + f[1], 0);
-              onProgress(Math.round((loaded / total) * 100));
-            }
-          },
-        });
-        return asr;
-      })().catch((err) => { loading = null; throw err; });
+      loading = new Promise((resolve, reject) => {
+        try {
+          worker = new Worker(`js/listen-worker.js${VERSION}`, { type: 'module' });
+        } catch (err) { reject(err); return; }
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'progress') {
+            onProgress(data.percent, 'download');
+            if (data.percent >= 100) onProgress(100, 'warming');
+          } else if (data.type === 'warming') onProgress(100, 'warming');
+          else if (data.type === 'ready') resolve();
+          else if (data.type === 'heard') {
+            const w = waiting.get(data.id);
+            waiting.delete(data.id);
+            if (w) w.resolve({ text: data.text, words: data.words });
+          } else if (data.type === 'error') {
+            const w = waiting.get(data.id);
+            if (w) { waiting.delete(data.id); w.reject(new Error(data.message)); } else reject(new Error(data.message));
+          }
+        };
+        worker.onerror = (e) => reject(new Error(e.message || 'The listening helper stopped.'));
+        worker.postMessage({ type: 'load' });
+      }).catch((err) => { if (worker) worker.terminate(); worker = null; loading = null; throw err; });
     }
     return loading;
   };
@@ -82,10 +87,12 @@ const Listen = (() => {
   // ---------- Speech to words ----------
 
   const transcribe = async (audio) => {
-    const model = await prepare();
-    const out = await model(audio, { return_timestamps: 'word', chunk_length_s: 30 });
-    const words = (out.chunks || []).map((c) => ({ word: c.text.trim(), start: c.timestamp[0], end: c.timestamp[1] })).filter((w) => w.word);
-    return { text: out.text || '', words };
+    await prepare();
+    const id = ++nextId;
+    return new Promise((resolve, reject) => {
+      waiting.set(id, { resolve, reject });
+      worker.postMessage({ type: 'transcribe', id, audio }, [audio.buffer]);
+    });
   };
 
   // ---------- Matching heard words to the text ----------

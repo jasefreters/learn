@@ -148,9 +148,9 @@
 
     // Where each group's landmark stands on the island (percent of the map's width / height).
     const SPOTS = {
-      'how-many': [31, 30], 'put-together': [50, 17], 'patterns-sharing': [65, 36],
-      'long-short': [86, 46], 'flat-shapes': [66, 66], 'solid-shapes': [48, 80],
-      'heavy-time': [35, 60], 'graphs-guessing': [14, 47], 'letters-sounds': [50, 46],
+      'how-many': [28, 27], 'put-together': [50, 26], 'patterns-sharing': [65, 36],
+      'long-short': [86, 46], 'flat-shapes': [66, 66], 'solid-shapes': [56, 84],
+      'heavy-time': [33, 64], 'graphs-guessing': [14, 47], 'letters-sounds': [50, 46],
     };
 
     const renderHome = (p) => {
@@ -176,7 +176,7 @@
           : started ? `<span class="spot-badge"><img src="img/ui/trophy.png" alt="">${done}/${ids.length}</span>`
           : '<span class="spot-badge new">✨ New</span>';
         return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
-            style="left:${x}%;top:${y}%" data-name="${a.title}" title="${a.syllabus}">
+            style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           <img class="spot-img" src="img/places/${a.id}.png" alt="">
           <span class="spot-name">${a.title}</span>${badge}</a>`;
       }).join('') + `

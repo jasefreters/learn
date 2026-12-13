@@ -469,7 +469,7 @@ body.home-map { background: linear-gradient(#8fe3f7, #46c6ea) fixed !important; 
   box-shadow: 0 10px 0 #1a7fa4, 0 18px 30px #0b3c5c55; overflow: hidden;
 }
 .spot {
-  position: absolute; width: 15%; transform: translate(-50%, -60%);
+  position: absolute; width: 13%; transform: translate(-50%, -60%);
   display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--ink);
   transition: transform .2s;
 }
@@ -489,7 +489,7 @@ body.home-map { background: linear-gradient(#8fe3f7, #46c6ea) fixed !important; 
 .spot-badge img { width: clamp(16px, 2.2vw, 28px); height: auto; }
 .spot-badge.gold { background: #ffd23f; }
 .spot-badge.new { background: #c2185b; color: #fff; padding: 3px 10px; }
-.map-me { position: absolute; left: 21%; top: 82%; width: 11%; transform: translate(-50%, -70%); }
+.map-me { position: absolute; left: 13%; top: 86%; width: 11%; transform: translate(-50%, -70%); }
 .map-me .avatar-svg { width: 100%; height: auto; animation: idle 3s ease-in-out infinite; }
 .bubble {
   position: absolute; bottom: 92%; left: 60%; width: max-content; max-width: 220px;
@@ -581,3 +581,12 @@ body.game-page { background: radial-gradient(circle at 30% 20%, #ffffff66 0 6%, 
 @media (prefers-reduced-motion: reduce) {
   .flying-star { display: none; }
 }
+
+/* Stage 1 number pictures: bundles of ten, digit tiles, dots in pairs */
+.bundles { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; font-size: .32em; }
+.bundle { display: grid; grid-template-columns: repeat(5, 1.2em); padding: 4px 6px; border: 3px solid #b07a3a; border-radius: 12px; background: #fff3dd; }
+.loose { display: grid; grid-template-columns: repeat(5, 1.2em); }
+.digit-tiles { display: flex; gap: 12px; justify-content: center; font-size: .6em; }
+.digit-tiles span { padding: 4px 18px; border-radius: 14px; background: #ffd23f; box-shadow: 0 4px 0 #2d2a4a33; font-weight: bold; }
+.show .pic.pairs { width: clamp(70px, 14vw, 110px); }
+.gap-dot { opacity: .5; }

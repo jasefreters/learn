@@ -86,7 +86,7 @@
             <span class="item-art">${art}</span><small>${it.name}</small></button>
           ${owned
             ? (p.wearing[it.slot] === it.id ? '<span class="tag">✔ Wearing</span>' : `<button class="pill small" data-wear="${it.id}">Wear it</button>`)
-            : `<button class="pill small go-pill" data-buy="${it.id}">⭐ ${price}</button>`}
+            : `<button class="pill small go-pill" data-buy="${it.id}" aria-label="Buy ${it.name} for ${price} star${price === 1 ? '' : 's'}">⭐ ${price}</button>`}
         </div>`;
       }).join('');
 

@@ -45,7 +45,7 @@
           const done = Rules.isDone(p, id);
           const state = done ? 'done' : stars ? 'started' : 'new';
           const ribbon = done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>` : stars ? '' : '<span class="ribbon new">✨ New</span>';
-          return `<a class="game-card ${state}" href="play.html?skill=${id}" data-name="${Learn.esc(s.title)}" title="${Learn.esc(s.goal)}">
+          return `<a class="game-card ${state}" href="play.html?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
             ${ribbon}
             <span class="sticker">${s.emoji}</span>
             <span class="game-name">${Learn.esc(s.title)}</span>

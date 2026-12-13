@@ -807,6 +807,9 @@ const Topics = (() => {
     { title: 'Reading', emoji: '📖', colour: '#f3e8ff', areas: [
       { id: 'letters-sounds', title: 'Letters & Reading', emoji: '🔤', syllabus: 'Phonic knowledge · Reading fluency', colour: '#e4c1f9',
         skills: ['letters', 'read-0', 'read-1', 'read-2', 'read-3'], s1: ['read-4', 'read-5', 'read-6', 'read-7'] },
+      { id: 'story-library', title: 'Story Library', emoji: '📚', syllabus: 'Reading comprehension · Print conventions · Spelling · Punctuation', colour: '#ffcfd2',
+        skills: ['picture-match', 'big-little', 'build-word', 'story-time', 'story-order', 'fix-sentence'],
+        s1: ['story-time-s1', 'story-order-s1', 'build-word-s1', 'fix-sentence-s1'] },
     ] },
   ];
 

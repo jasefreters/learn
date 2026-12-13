@@ -10,20 +10,21 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=202612131434">
+  <link rel="stylesheet" href="css/styles.css?v=20261213145521">
 </head>
 <body class="game-page">
-  <script src="js/config.js?v=202612131434"></script>
-  <script src="js/rules.js?v=202612131434"></script>
-  <script src="js/sound.js?v=202612131434"></script>
-  <script src="js/voice.js?v=202612131434"></script>
-  <script src="js/avatar.js?v=202612131434"></script>
-  <script src="js/game.js?v=202612131434"></script>
-  <script src="js/readings.js?v=202612131434"></script>
-  <script src="js/draw.js?v=202612131434"></script>
-  <script src="js/skills.js?v=202612131434"></script>
-  <script src="js/skills-s1.js?v=202612131434"></script>
-  <script src="js/listen.js?v=202612131434"></script>
+  <script src="js/config.js?v=20261213145521"></script>
+  <script src="js/rules.js?v=20261213145521"></script>
+  <script src="js/sound.js?v=20261213145521"></script>
+  <script src="js/voice.js?v=20261213145521"></script>
+  <script src="js/avatar.js?v=20261213145521"></script>
+  <script src="js/game.js?v=20261213145521"></script>
+  <script src="js/readings.js?v=20261213145521"></script>
+  <script src="js/draw.js?v=20261213145521"></script>
+  <script src="js/skills.js?v=20261213145521"></script>
+  <script src="js/skills-s1.js?v=20261213145521"></script>
+  <script src="js/stories.js?v=20261213145521"></script>
+  <script src="js/listen.js?v=20261213145521"></script>
   <script>
     // read.html?skill=read-3 : the child reads a text out loud and the device listens.
     // A round is 3 readings. Read 2 of them well (and answer the question on level 7)
@@ -81,7 +82,7 @@
         const cls = marks ? (marks[i] && marks[i].right ? 'read-right' : 'read-miss') : '';
         return `<button class="word ${cls}" data-word="${Learn.esc(w.replace(/[^A-Za-z']/g, ''))}">${Learn.esc(w)}</button>`;
       }).join(' ');
-      document.querySelectorAll('.word').forEach((b) => b.addEventListener('click', () => { Sound.play('tap'); Learn.say(b.dataset.word); }));
+      document.querySelectorAll('.word').forEach((b) => b.addEventListener('click', () => { Sound.play('tap'); Learn.say(b.dataset.word, { asked: true }); }));
     };
 
     const setControls = (mode, onNext) => {
@@ -94,7 +95,7 @@
       const on = (x, f) => { if ($(x)) $(x).addEventListener('click', f); };
       on('go-read', startReading);
       on('done-read', finishReading);
-      on('hear', () => { Sound.play('tap'); Learn.say(current.text); });
+      on('hear', () => { Sound.play('tap'); Learn.say(current.text, { asked: true }); });
       on('next-read', () => { Sound.play('tap'); onNext(); });
       on('again-read', () => { showText(); $('result').innerHTML = ''; setControls('ready'); });
     };

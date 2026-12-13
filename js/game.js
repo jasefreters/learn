@@ -263,8 +263,10 @@ const Learn = (() => {
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   };
   // The AI voice (js/voice.js) when it's ready on this device, otherwise the device's own voice.
-  const say = (text) => {
-    if (!text) return;
+  // When the sound button is off, nothing is read out, except when the child taps a 🔊 button
+  // on purpose (say(text, { asked: true })).
+  const say = (text, { asked = false } = {}) => {
+    if (!text || (Sound.muted && !asked)) return;
     if (typeof Voice !== 'undefined' && Voice.speak(text, deviceSay)) return;
     deviceSay(text);
   };
@@ -331,7 +333,7 @@ const Learn = (() => {
     <header class="bar">
       <a class="round" href="${back}" aria-label="Back">⬅</a>
       <h1>${title}</h1>
-      <button class="round sound-btn" data-sound aria-label="Sound on or off"></button>
+      <button class="round sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
       <a class="wallet" href="shop.html" data-wallet aria-label="Stars to spend"></a>
       <a class="round me" href="me.html" aria-label="My avatar" data-face></a>
     </header>`;
@@ -347,8 +349,10 @@ const Learn = (() => {
   };
   window.addEventListener('learn:update', fillBar);
   document.addEventListener('click', (e) => {
+    const word = e.target.closest('[data-say]');
+    if (word) { Sound.play('tap'); say(word.dataset.say, { asked: true }); return; }
     const btn = e.target.closest('[data-sound]');
-    if (btn) { Sound.toggle(); fillBar(); }
+    if (btn) { if (Sound.toggle()) hush(); fillBar(); }
   });
 
   // ---------- Game loop ----------
@@ -467,23 +471,26 @@ const Learn = (() => {
       //   words: true       answers are words: smaller text, read aloud
       //   flash: ms         hide the picture after a quick look (with a "look again" button)
       //   lead: html        a picture placed before the answers
-      $('choices').className = `choices ${current.layout || ''}`;
-      const buttons = current.choices.map((choice, i) => {
-        const button = document.createElement('button');
-        button.className = `choice ${current.words ? 'words' : ''}`;
-        button.style.animationDelay = `${i * 60}ms`;
-        button.innerHTML = choice.html;
-        button.setAttribute('aria-label', choice.label);
-        button.addEventListener('click', () => answer(button, choice));
-        return button;
-      });
-      if (current.lead) {
-        const lead = document.createElement('span');
-        lead.className = 'lead';
-        lead.innerHTML = current.lead;
-        buttons.unshift(lead);
+      if (current.order) buildOrder();
+      else {
+        $('choices').className = `choices ${current.layout || ''}`;
+        const buttons = current.choices.map((choice, i) => {
+          const button = document.createElement('button');
+          button.className = `choice ${current.words ? 'words' : ''}`;
+          button.style.animationDelay = `${i * 60}ms`;
+          button.innerHTML = choice.html;
+          button.setAttribute('aria-label', choice.label);
+          button.addEventListener('click', () => answer(button, choice));
+          return button;
+        });
+        if (current.lead) {
+          const lead = document.createElement('span');
+          lead.className = 'lead';
+          lead.innerHTML = current.lead;
+          buttons.unshift(lead);
+        }
+        $('choices').replaceChildren(...buttons);
       }
-      $('choices').replaceChildren(...buttons);
       if (current.flash) hideAfter(current.flash);
       showStatus();
       say(speech());
@@ -533,6 +540,64 @@ const Learn = (() => {
         buttons: [{ label: 'Keep going', onClick: next }] });
     };
 
+    // Tap-in-order questions: { order: { tiles: [{ key, value, html, label }], answer: [values], kind } }.
+    // Each right tap drops the tile into the next slot; a wrong tap wobbles and can be tried later.
+    // kind 'letters' (spell a word), 'cards' (put pictures or events in order, slots numbered).
+    const buildOrder = () => {
+      const o = current.order;
+      const numbered = /cards/.test(o.kind || '');
+      let pos = 0;
+      const slots = document.createElement('div');
+      slots.className = `order-slots ${o.kind || ''}`;
+      slots.setAttribute('aria-label', 'Your answer so far');
+      slots.innerHTML = o.answer.map((_, i) => `<span class="order-slot">${numbered ? `<b class="order-num">${i + 1}</b>` : ''}</span>`).join('');
+      $('show').append(slots);
+      $('choices').className = `choices order-tiles ${o.kind || ''}`;
+      const tiles = o.tiles.map((t, i) => {
+        const button = document.createElement('button');
+        button.className = `choice tile ${o.kind || ''}`;
+        button.style.animationDelay = `${i * 60}ms`;
+        button.innerHTML = t.html;
+        button.setAttribute('aria-label', t.label);
+        button.addEventListener('click', () => {
+          if (busy || button.disabled) return;
+          if (t.value !== o.answer[pos]) {
+            missed = true;
+            button.classList.remove('wobble');
+            void button.offsetWidth;
+            button.classList.add('wobble');
+            buddy('oops');
+            Sound.play('wrong');
+            say('Try again!');
+            return;
+          }
+          const slot = slots.children[pos];
+          slot.innerHTML = `${numbered ? `<b class="order-num">${pos + 1}</b>` : ''}${t.html}`;
+          slot.classList.add('filled');
+          button.disabled = true;
+          button.classList.add('used');
+          pos++;
+          if (pos === o.answer.length) { slots.classList.add('done'); gotIt(null); }
+          else Sound.play('pop');
+        });
+        return button;
+      });
+      $('choices').replaceChildren(...tiles);
+    };
+
+    const gotIt = (button) => {
+      busy = true;
+      hush(); // the right answer is in: stop reading the question
+      clearTimeout(flashTimer);
+      if (button) button.classList.add('right');
+      results.push(!missed);
+      buddy('cheer');
+      Sound.play('right');
+      showStatus();
+      say(missed ? 'You got it!' : pick(['Great job!', 'Well done!', 'Brilliant!', 'Super!', 'Yes!']));
+      setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
+    };
+
     const answer = (button, choice) => {
       if (busy || button.disabled) return;
       if (choice.key !== current.answer) {
@@ -544,19 +609,10 @@ const Learn = (() => {
         say('Try again!');
         return;
       }
-      busy = true;
-      hush(); // the right answer is in: stop reading the question
-      clearTimeout(flashTimer);
-      button.classList.add('right');
-      results.push(!missed);
-      buddy('cheer');
-      Sound.play('right');
-      showStatus();
-      say(missed ? 'You got it!' : pick(['Great job!', 'Well done!', 'Brilliant!', 'Super!', 'Yes!']));
-      setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
+      gotIt(button);
     };
 
-    $('again').addEventListener('click', () => { if (current) { Sound.play('tap'); say(speech()); } });
+    $('again').addEventListener('click', () => { if (current) { Sound.play('tap'); say(speech(), { asked: true }); } });
     showStatus();
     // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,

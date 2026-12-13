@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=202612131434">
+  <link rel="stylesheet" href="css/styles.css?v=20261213145521">
 </head>
 <body>
   <header class="hero" id="hero">
@@ -63,7 +63,7 @@
       <span class="hud-space"></span>
       <a class="icon-btn" href="me.html" aria-label="My avatar and wardrobe"><img src="img/ui/wardrobe.png" alt=""><span class="gift" id="reward-badge" hidden></span></a>
       <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""></a>
-      <button class="icon-btn sound-btn" data-sound aria-label="Sound on or off"></button>
+      <button class="icon-btn sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
       <button class="icon-btn small" id="switch" aria-label="Change player">👥</button>
     </header>
     <main class="map" id="map" aria-label="Learning island"></main>
@@ -72,16 +72,17 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=202612131434"></script>
-  <script src="js/rules.js?v=202612131434"></script>
-  <script src="js/sound.js?v=202612131434"></script>
-  <script src="js/voice.js?v=202612131434"></script>
-  <script src="js/avatar.js?v=202612131434"></script>
-  <script src="js/game.js?v=202612131434"></script>
-  <script src="js/draw.js?v=202612131434"></script>
-  <script src="js/readings.js?v=202612131434"></script>
-  <script src="js/skills.js?v=202612131434"></script>
-  <script src="js/skills-s1.js?v=202612131434"></script>
+  <script src="js/config.js?v=20261213145521"></script>
+  <script src="js/rules.js?v=20261213145521"></script>
+  <script src="js/sound.js?v=20261213145521"></script>
+  <script src="js/voice.js?v=20261213145521"></script>
+  <script src="js/avatar.js?v=20261213145521"></script>
+  <script src="js/game.js?v=20261213145521"></script>
+  <script src="js/draw.js?v=20261213145521"></script>
+  <script src="js/readings.js?v=20261213145521"></script>
+  <script src="js/skills.js?v=20261213145521"></script>
+  <script src="js/skills-s1.js?v=20261213145521"></script>
+  <script src="js/stories.js?v=20261213145521"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -159,6 +160,7 @@
       'how-many': [21, 31], 'put-together': [40, 22], 'patterns-sharing': [60, 22],
       'long-short': [82, 35], 'graphs-guessing': [13, 60], 'letters-sounds': [49, 55],
       'heavy-time': [31, 76], 'solid-shapes': [57, 81], 'flat-shapes': [78, 68],
+      'story-library': [68, 49],
     };
 
     const renderHome = (p) => {

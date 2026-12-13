@@ -16,6 +16,7 @@ const Rules = (() => {
     'shape-spotting', 'bigger-space', 'solids', 'build-it', 'fill-it', 'heavy-light',
     'takes-longer', 'days', 'oclock', 'picture-graphs', 'lucky-dip', 'letters',
     'read-0', 'read-1', 'read-2', 'read-3',
+    'picture-match', 'big-little', 'build-word', 'story-time', 'story-order', 'fix-sentence',
   ];
   const S1_SKILLS = [
     'big-numbers', 'tens-ones', 'number-line', 'skip-counting', 'number-bonds', 'add-subtract',
@@ -25,6 +26,7 @@ const Rules = (() => {
     'solid-names', 'solid-features', 'cube-builder', 'fill-pour', 'pack-box',
     'balance', 'time-units', 'months', 'half-past', 'quarter-past', 'data-s1', 'chance-s1',
     'read-4', 'read-5', 'read-6', 'read-7',
+    'story-time-s1', 'story-order-s1', 'build-word-s1', 'fix-sentence-s1',
   ];
   const READINGS_KEPT = 300; // reading-rate records kept per child
   const AGES = [4, 5, 6, 7];

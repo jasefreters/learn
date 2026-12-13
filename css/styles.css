@@ -776,3 +776,57 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .voice-modes input { width: 22px; height: 22px; vertical-align: middle; accent-color: #2b7a3f; }
 .voice-pick select { margin-left: 8px; font: inherit; padding: 6px 10px; border-radius: 12px; }
 .voice-status { min-height: 1.4em; margin: 10px 0; }
+
+/* ---------- Story Library ---------- */
+
+/* Stories */
+.story-card { font-size: 1rem; max-width: 640px; margin: 0 auto; background: #fffdf6; border: 3px dashed #f4c95d; border-radius: 24px; padding: 14px 18px; text-align: left; }
+.story-title { font-weight: 800; font-size: 1.25rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.story-title .emo { font-size: 2rem; }
+.story-text { font-size: clamp(1.15rem, 2.6vw, 1.45rem); line-height: 1.7; margin: 0 0 8px; }
+.story-card.big .story-text { font-size: clamp(1.05rem, 2.2vw, 1.25rem); line-height: 1.6; }
+.hear-story { margin-top: 4px; }
+/* Tap a word to hear it */
+.say-line { font-size: clamp(1.3rem, 3.4vw, 2rem); line-height: 1.6; margin: 0; text-align: center; }
+.story-card .say-line { text-align: left; font-size: clamp(1.15rem, 2.6vw, 1.45rem); }
+.say-word { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; border-radius: 8px; cursor: pointer; }
+.say-word:hover, .say-word:focus-visible { background: #fff1a8; }
+.match-sentence { font-weight: 800; background: #fffdf6; border-radius: 20px; padding: 8px 16px; display: inline-block; }
+
+/* Pictures for Picture Match */
+.emo-row { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 170px; font-size: 2.2rem; line-height: 1.1; }
+.big-emo { font-size: 3.6rem; }
+.choice .size-big { font-size: 4.2rem; }
+.choice .size-small { font-size: 1.6rem; }
+
+/* Letters */
+.letter { font-family: 'Andika', 'Comic Sans MS', 'Segoe UI', sans-serif; font-weight: 700; }
+.letter-show .big-letter { font-size: clamp(4rem, 14vw, 7rem); }
+.choice .big-letter { font-size: 3.4rem; }
+.sentence { font-size: clamp(1.4rem, 3.2vw, 1.9rem); font-weight: 700; letter-spacing: .02em; }
+
+/* Tap-in-order games: answer slots above, tiles below */
+.spell-pic .emo { font-size: clamp(4rem, 12vw, 6rem); }
+.order-slots { display: flex; justify-content: center; gap: 10px; margin: 10px auto 0; flex-wrap: wrap; font-size: 1rem; }
+.order-slot { min-width: 66px; min-height: 76px; border: 3px dashed #b9b4d6; border-radius: 18px; background: #fff; display: inline-flex; align-items: center; justify-content: center; position: relative; padding: 4px 8px; }
+.order-slot.filled { border-style: solid; border-color: #2b9348; background: #eafbe7; animation: pop .3s; }
+.order-slot .letter { font-size: 2.6rem; }
+.order-slots.cards .order-slot { min-width: 108px; min-height: 108px; flex-direction: column; }
+.order-slots.cards .emo { font-size: 2.6rem; }
+.order-slots.cards .cap { font-size: .85rem; }
+.order-num { position: absolute; top: 4px; left: 8px; font-size: .9rem; color: #6b6790; }
+.order-slots.words { flex-direction: column; align-items: center; }
+.order-slots.words .order-slot { width: min(560px, 88vw); min-height: 46px; justify-content: flex-start; padding-left: 34px; font-size: clamp(1rem, 2.2vw, 1.2rem); text-align: left; }
+.order-slots.done .order-slot { border-color: #ffd23f; background: #fff8d6; }
+.choice.tile.letters { min-width: 86px; min-height: 86px; }
+.choice.tile .letter { font-size: 2.8rem; }
+.choices.order-tiles.words { flex-direction: column; align-items: center; }
+.choice.tile.words { min-width: min(560px, 88vw); min-height: 56px; font-size: clamp(1rem, 2.2vw, 1.2rem); text-align: left; justify-content: flex-start; }
+.choice.tile.used { animation: none; opacity: .25; transform: scale(.92); border-color: transparent; }
+.choice.wobble { animation: wobble .45s; border-color: #ff6b6b; }
+
+@media (max-width: 600px) {
+  .order-slot { min-width: 54px; min-height: 64px; }
+  .order-slots.cards .order-slot { min-width: 84px; min-height: 92px; }
+  .choice.tile.letters { min-width: 70px; min-height: 70px; }
+}

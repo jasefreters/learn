@@ -67,6 +67,33 @@ const Avatar = (() => {
     return `<rect x="44" y="100" width="52" height="40" rx="10" fill="${it.colour}" stroke="${darker(it.colour)}" stroke-width="2"/>`;
   };
 
+  // ---------- Canva pictures layered on top ----------
+  // Each accessory is a cut-out picture (img/items/<id>.png) placed in a box on the avatar.
+  // [x, y, width, height, how it lines up in the box]
+  const PLACE = {
+    hat: [32, 0, 76, 44, 'xMidYMax meet'],        // sits on top of the head
+    glasses: [45, 49, 50, 21, 'xMidYMid meet'],   // over the eyes
+    hold: [92, 108, 38, 46, 'xMidYMax meet'],     // in the right hand
+    back: [12, 80, 116, 76, 'xMidYMid meet'],     // behind the body
+    pet: [-12, 156, 50, 48, 'xMidYMax meet'],     // sitting by the feet
+    petWear: [0, 146, 26, 18, 'xMidYMax meet'],   // on the pet's head
+  };
+  const ITEM_PLACE = {
+    bow: [66, 20, 38, 26, 'xMidYMax meet'],
+    'flower-crown': [36, 18, 68, 26, 'xMidYMax meet'],
+    balloon: [94, 40, 40, 112, 'xMidYMax meet'],
+    wand: [92, 96, 36, 56, 'xMidYMax meet'],
+    cape: [22, 86, 96, 104, 'none'],
+    backpack: [82, 94, 40, 46, 'xMidYMid meet'],
+  };
+  const picture = (it) => {
+    const [x, y, w, h, fit] = ITEM_PLACE[it.id] || PLACE[it.slot];
+    return `<image href="img/items/${it.id}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${fit}"/>`;
+  };
+  // A small shop / wardrobe picture of one item.
+  const itemImg = (id) => `<img class="item-img" src="img/items/${id}.png" alt="" loading="lazy">`;
+  const hasPicture = (it) => !it.free;
+
   // ---------- Whole avatar ----------
 
   const svg = (look, wearing, { cls = 'avatar-svg', withPet = true } = {}) => {
@@ -88,7 +115,7 @@ const Avatar = (() => {
     const sleeve = top.dress ? top.colour : top.colour;
 
     const figure = `
-      ${back ? backSvg(back) : ''}
+      ${back ? picture(back) : ''}
       <g fill="${L.hairColour}">${hair.back || ''}</g>
       <rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}"/>
       <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}"/>
@@ -109,14 +136,12 @@ const Avatar = (() => {
       <path d="M62 69 Q70 77 78 69" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
       <g fill="${L.hairColour}">${hair.front}</g>
       ${hair.ties ? '<circle cx="46" cy="60" r="3" fill="#ff5d8f"/><circle cx="94" cy="60" r="3" fill="#ff5d8f"/>' : ''}
-      ${glasses ? `<text x="70" y="67" font-size="27" text-anchor="middle">${glasses.emoji}</text>` : ''}
-      ${hat ? `<text x="70" y="${hat.id === 'bow' || hat.id === 'flower-crown' ? 38 : 36}" font-size="${hat.id === 'bow' ? 22 : 32}" text-anchor="middle">${hat.emoji}</text>` : ''}
-      ${hold ? `<text x="106" y="150" font-size="22" text-anchor="middle">${hold.emoji}</text>` : ''}`;
+      ${glasses ? picture(glasses) : ''}
+      ${hat ? picture(hat) : ''}
+      ${hold ? picture(hold) : ''}`;
 
     const scale = HEIGHTS[L.height] || 1;
-    const petSvg = withPet && pet ? `
-      <text x="16" y="200" font-size="30" text-anchor="middle">${pet.emoji}</text>
-      ${petWear ? `<text x="16" y="174" font-size="15" text-anchor="middle">${petWear.emoji}</text>` : ''}` : '';
+    const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}` : '';
     return `<svg viewBox="-12 0 152 205" class="${cls}" aria-hidden="true">
       <ellipse cx="70" cy="198" rx="34" ry="5" fill="#2d2a4a" opacity=".12"/>
       <g transform="translate(70 200) scale(${scale}) translate(-70 -200)">${figure}</g>${petSvg}</svg>`;
@@ -125,5 +150,5 @@ const Avatar = (() => {
   // The current player's avatar.
   const of = (p, opts) => svg(p.look, p.wearing, opts);
 
-  return { svg, of };
+  return { svg, of, itemImg, hasPicture };
 })();

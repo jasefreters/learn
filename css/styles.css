@@ -232,6 +232,9 @@ a.card:hover, a.card:focus-visible { transform: translateY(-4px) rotate(-1deg); 
 .item.locked .swatch { filter: grayscale(1); opacity: .45; }
 .item .lock { position: absolute; top: 6px; right: 8px; font-size: 1.4rem; }
 .swatch { width: 70px; height: 54px; border-radius: 14px; border: 3px solid var(--line); }
+.item-img { display: block; width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 3px 2px #2d2a4a22); }
+.shop-items .item-img { width: 104px; height: 104px; }
+.panel-item .item-img { width: 120px; height: 120px; margin: 0 auto; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .tab { padding: 8px 14px; border-radius: 999px; background: var(--card); font-size: 1.05rem; font-weight: bold; box-shadow: 0 3px 0 var(--line); }

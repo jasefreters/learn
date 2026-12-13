@@ -114,6 +114,30 @@ const Rules = (() => {
   const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'glasses', 'back', 'hold', 'pet', 'petWear'];
   const item = (id) => ITEMS.find((x) => x.id === id);
 
+  // Shop prices depend on the child's stage: buying EVERYTHING in the shop costs exactly the
+  // stars they can earn in their stage (3 per game). The `price` numbers on ITEMS above are
+  // only relative weights (a crown costs about 6 times a T-shirt); real prices come from here.
+  const PRICE_CACHE = {};
+  const pricesFor = (stage) => {
+    if (PRICE_CACHE[stage]) return PRICE_CACHE[stage];
+    const forSale = ITEMS.filter((it) => it.price);
+    const target = (stage === 'ES1' ? ES1_SKILLS : S1_SKILLS).length * STARS_PER_ACTIVITY;
+    const weights = forSale.reduce((sum, it) => sum + it.price, 0);
+    const rows = forSale.map((it, i) => {
+      const raw = (it.price * target) / weights;
+      return { id: it.id, i, raw, p: Math.max(1, Math.floor(raw)) };
+    });
+    // Share out the rounding so the total is exactly the target.
+    let left = target - rows.reduce((sum, r) => sum + r.p, 0);
+    const up = [...rows].sort((a, b) => (b.raw - Math.floor(b.raw)) - (a.raw - Math.floor(a.raw)) || a.i - b.i);
+    for (let k = 0; left > 0; k = (k + 1) % up.length) { up[k].p += 1; left -= 1; }
+    const down = [...rows].sort((a, b) => (a.raw - a.p) - (b.raw - b.p) || b.i - a.i);
+    for (let k = 0; left < 0; k = (k + 1) % down.length) { if (down[k].p > 1) { down[k].p -= 1; left += 1; } }
+    PRICE_CACHE[stage] = Object.fromEntries(rows.map((r) => [r.id, r.p]));
+    return PRICE_CACHE[stage];
+  };
+  const priceFor = (id, age) => pricesFor(stageForAge(age))[id];
+
   // ---------- Player state ----------
 
   const newState = () => ({
@@ -157,8 +181,9 @@ const Rules = (() => {
         const it = item(op.item);
         if (!it || !it.price) return { ok: false, reason: 'not-for-sale' };
         if (state.owned.includes(it.id)) return { ok: false, reason: 'already-owned' };
-        if (state.wallet < it.price) return { ok: false, reason: 'not-enough-stars' };
-        state.wallet -= it.price;
+        const price = priceFor(it.id, age);
+        if (state.wallet < price) return { ok: false, reason: 'not-enough-stars' };
+        state.wallet -= price;
         state.owned.push(it.id);
         state.wearing[it.slot] = it.id; // put it on straight away
         return { ok: true };
@@ -204,7 +229,7 @@ const Rules = (() => {
 
   return {
     STARS_PER_ACTIVITY, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
-    stageForAge, levelForAge, skillsForAge, item, newState, has, hasBackground, isDone, apply,
+    stageForAge, levelForAge, skillsForAge, item, pricesFor, priceFor, newState, has, hasBackground, isDone, apply,
   };
 })();
 

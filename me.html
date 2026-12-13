@@ -63,7 +63,7 @@
           <p class="reward-banner">🏆 You have ${p.rewardsToPick} reward${p.rewardsToPick > 1 ? 's' : ''} to unlock! Pick one:</p>
           <div class="items">
             ${rewardItems.map((it) => `<button class="item" data-unlock="${it.id}" data-name="${it.name}">
-              <span class="item-art">${it.emoji ? it.emoji : Avatar.svg(p.look, { ...p.wearing, [it.slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false })}</span><small>${it.name}</small></button>`).join('')}
+              <span class="item-art">${Avatar.itemImg(it.id)}</span><small>${it.name}</small></button>`).join('')}
             ${rewardBgs.map(([id, bg]) => `<button class="item" data-unlock="${id}" data-name="the ${bg.name} background">
               <span class="swatch" style="background:${bg.css}"></span><small>${bg.name}</small></button>`).join('')}
           </div></div>`
@@ -88,7 +88,7 @@
         if (!mine.length) return '';
         const none = MUST_WEAR.includes(slot) ? '' : `<button class="item" data-wear="${slot}" data-item="" aria-pressed="${!p.wearing[slot]}"><span class="item-art">🚫</span><small>None</small></button>`;
         return `<h3>${SLOT_LABELS[slot]}</h3><div class="items">${none}${mine.map((it) => {
-          const art = it.emoji ? it.emoji : Avatar.svg(p.look, { ...p.wearing, [slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
+          const art = Avatar.hasPicture(it) ? Avatar.itemImg(it.id) : Avatar.svg(p.look, { ...p.wearing, [slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
           return `<button class="item" data-wear="${slot}" data-item="${it.id}" aria-pressed="${p.wearing[slot] === it.id}">
             <span class="item-art">${art}</span><small>${it.name}</small></button>`;
         }).join('')}</div>`;

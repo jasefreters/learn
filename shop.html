@@ -35,23 +35,26 @@
     let tab = 'top';
     let trying = null; // item being tried on in the preview
 
+    // Prices depend on the player's stage (see Rules.pricesFor).
+    const stars = (n) => `${n} star${n === 1 ? '' : 's'}`;
     const buy = (it) => {
       const p = Learn.player();
-      const short = it.price - p.wallet;
+      const price = Rules.priceFor(it.id, p.age);
+      const short = price - p.wallet;
       if (short > 0) {
-        Learn.say(`You need ${short} more star${short > 1 ? 's' : ''}.`);
-        Learn.panel({ icon: '⭐', title: `${short} more star${short > 1 ? 's' : ''}!`,
-          text: `The ${it.name} costs ${it.price} stars. Play games to win more.`, buttons: [{ label: 'OK' }] });
+        Learn.say(`You need ${stars(short)} more.`);
+        Learn.panel({ icon: '⭐', title: `${stars(short)} more!`,
+          text: `The ${it.name} costs ${stars(price)}. Play games to win more.`, buttons: [{ label: 'OK' }] });
         return;
       }
-      Learn.say(`Buy the ${it.name} for ${it.price} stars?`);
-      Learn.panel({ icon: it.emoji || '🛍️', title: `Buy the ${it.name}?`, text: `It costs ${it.price} stars.`,
+      Learn.say(`Buy the ${it.name} for ${stars(price)}?`);
+      Learn.panel({ icon: `<span class="panel-item">${Avatar.itemImg(it.id)}</span>`, title: `Buy the ${it.name}?`, text: `It costs ${stars(price)}.`,
         buttons: [
-          { label: `Yes! ⭐ ${it.price}`, onClick: () => {
+          { label: `Yes! ⭐ ${price}`, onClick: () => {
             const r = Learn.act({ t: 'buy', item: it.id });
             if (r.ok) {
               trying = null;
-              Learn.confetti([it.emoji || '✨', '✨', '⭐']);
+              Learn.confetti(['✨', '⭐', '🎉']);
               Learn.say(it.slot === 'pet' ? `Say hello to your new ${it.name}!` : `You're wearing your new ${it.name}!`);
             }
           } },
@@ -74,15 +77,14 @@
       const needPet = tab === 'petWear' && !p.wearing.pet ? '<p class="hint wide">Get a pet first, then dress it up!</p>' : '';
       $('items').innerHTML = needPet + items.map((it) => {
         const owned = p.owned.includes(it.id);
-        const art = it.slot === 'pet' || it.slot === 'petWear'
-          ? `<span class="pet-art">${it.slot === 'pet' ? it.emoji : `${p.wearing.pet ? Rules.item(p.wearing.pet).emoji : '🐾'}<span class="pet-on">${it.emoji}</span>`}</span>`
-          : Avatar.svg(p.look, { ...p.wearing, [it.slot]: it.id }, { cls: 'avatar-svg tiny', withPet: false });
-        return `<div class="shop-card ${owned ? 'owned' : ''} ${!owned && it.price > p.wallet ? 'pricey' : ''}">
+        const price = Rules.priceFor(it.id, p.age);
+        const art = Avatar.itemImg(it.id);
+        return `<div class="shop-card ${owned ? 'owned' : ''} ${!owned && price > p.wallet ? 'pricey' : ''}">
           <button class="item" data-try="${it.id}" aria-pressed="${trying && trying.id === it.id}" aria-label="Try on ${it.name}">
             <span class="item-art">${art}</span><small>${it.name}</small></button>
           ${owned
             ? (p.wearing[it.slot] === it.id ? '<span class="tag">✔ Wearing</span>' : `<button class="pill small" data-wear="${it.id}">Wear it</button>`)
-            : `<button class="pill small go-pill" data-buy="${it.id}">⭐ ${it.price}</button>`}
+            : `<button class="pill small go-pill" data-buy="${it.id}">⭐ ${price}</button>`}
         </div>`;
       }).join('');
 

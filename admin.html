@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261214103329">
+  <link rel="stylesheet" href="css/styles.css?v=20261220082029">
 </head>
 <body class="admin">
   <header class="bar">
@@ -47,16 +47,16 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261214103329"></script>
-  <script src="js/rules.js?v=20261214103329"></script>
-  <script src="js/sound.js?v=20261214103329"></script>
-  <script src="js/voice.js?v=20261214103329"></script>
-  <script src="js/game.js?v=20261214103329"></script>
-  <script src="js/draw.js?v=20261214103329"></script>
-  <script src="js/readings.js?v=20261214103329"></script>
-  <script src="js/skills.js?v=20261214103329"></script>
-  <script src="js/skills-s1.js?v=20261214103329"></script>
-  <script src="js/stories.js?v=20261214103329"></script>
+  <script src="js/config.js?v=20261220082029"></script>
+  <script src="js/rules.js?v=20261220082029"></script>
+  <script src="js/sound.js?v=20261220082029"></script>
+  <script src="js/voice.js?v=20261220082029"></script>
+  <script src="js/game.js?v=20261220082029"></script>
+  <script src="js/draw.js?v=20261220082029"></script>
+  <script src="js/readings.js?v=20261220082029"></script>
+  <script src="js/skills.js?v=20261220082029"></script>
+  <script src="js/skills-s1.js?v=20261220082029"></script>
+  <script src="js/stories.js?v=20261220082029"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -85,6 +85,12 @@
       }
     });
     $('logout').addEventListener('click', signedOut);
+
+    // Questions are asked in the page itself. Browser pop-ups (confirm) get cancelled on
+    // iPads and phones when they open straight from a drop-down, which undid age changes.
+    const ask = (title, text, yes, danger = false) => new Promise((done) => Learn.panel({ icon: danger ? '⚠️' : '❓', title, text,
+      buttons: [{ label: yes, danger, onClick: () => done(true) }, { label: 'Cancel', plain: true, onClick: () => done(false) }] }));
+    const tell = (title, text = '') => Learn.panel({ icon: 'ℹ️', title, text, buttons: [{ label: 'OK' }] });
 
     const title = (id) => (Topics.SKILLS[id] ? Topics.SKILLS[id].title : id);
 
@@ -139,7 +145,8 @@
           <div class="admin-actions">
             <button class="pill small" data-reset="${s.id}" data-skill="">Reset all games</button>
             <button class="pill small" data-passcode="${s.id}">New passcode</button>
-            <label>Age <select data-age="${s.id}">${Rules.AGES.map((a) => `<option ${a === s.age ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+            <label>Age <select data-age="${s.id}" data-was="${s.age}">${Rules.AGES.map((a) => `<option ${a === s.age ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+            <button class="pill small danger" data-delete="${s.id}">Delete</button>
           </div>
         </article>`;
       }).join('') : '<p class="hint">No students yet.</p>';
@@ -147,7 +154,7 @@
       document.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
         const name = b.closest('.student').querySelector('b').textContent;
         const what = b.dataset.skill ? `"${title(b.dataset.skill)}"` : 'ALL games';
-        if (!confirm(`Reset ${what} for ${name}? They can then redo it and earn its stars again.`)) return;
+        if (!(await ask(`Reset ${what}?`, `${name} can then redo it and earn its stars again.`, 'Reset'))) return;
         await call('POST', '/api/admin/reset', { userId: Number(b.dataset.reset), skill: b.dataset.skill || null });
         load();
       }));
@@ -156,13 +163,28 @@
         if (!passcode) return;
         try {
           await call('POST', '/api/admin/passcode', { userId: Number(b.dataset.passcode), passcode });
-          alert('Passcode changed.');
-        } catch (error) { alert(error.message); }
+          tell('Passcode changed.');
+        } catch (error) { tell("The passcode didn't change", error.message); }
         load();
       }));
       document.querySelectorAll('[data-age]').forEach((sel) => sel.addEventListener('change', async () => {
-        if (!confirm(`Change age to ${sel.value}? Ages 4–5 play Early Stage 1 games and 6–7 play Stage 1 games.`)) { load(); return; }
-        await call('POST', '/api/admin/age', { userId: Number(sel.dataset.age), age: Number(sel.value) });
+        const name = sel.closest('.student').querySelector('b').textContent;
+        const from = Rules.stageForAge(Number(sel.dataset.was));
+        const to = Rules.stageForAge(Number(sel.value));
+        const games = from === to ? 'Their games stay the same.'
+          : `They'll move to ${to === 'ES1' ? 'Early Stage 1' : 'Stage 1'} games.`;
+        if (!(await ask(`Change ${name}'s age to ${sel.value}?`, `${games} They keep everything they bought in the shop, their stars and trophies.`, 'Change age'))) { sel.value = sel.dataset.was; return; }
+        try {
+          await call('POST', '/api/admin/age', { userId: Number(sel.dataset.age), age: Number(sel.value) });
+        } catch (error) { sel.value = sel.dataset.was; tell("The age didn't change", error.message || "Can't reach the server."); return; }
+        load();
+      }));
+      document.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
+        const name = b.closest('.student').querySelector('b').textContent;
+        if (!(await ask(`Delete ${name}?`, `This removes ${name}'s account, stars, trophies and shop things for good. It can't be undone.`, 'Delete for good', true))) return;
+        try {
+          await call('POST', '/api/admin/delete', { userId: Number(b.dataset.delete) });
+        } catch (error) { tell("Couldn't delete", error.message || "Can't reach the server."); return; }
         load();
       }));
     };

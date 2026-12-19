@@ -251,6 +251,16 @@ const adminAge = async (req, env) => {
   return json(req, { ok: true });
 };
 
+// Delete a student for good: their account, saved progress and sign-ins.
+const adminDelete = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { userId } = await body(req);
+  const id = Number(userId);
+  const gone = await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND role = ?').bind(id, 'player').run();
+  return gone.meta.changes ? json(req, { ok: true }) : fail(req, 404, 'Student not found');
+};
+
 // ---------- Router ----------
 
 const ROUTES = {
@@ -264,6 +274,7 @@ const ROUTES = {
   'POST /api/admin/reset': adminReset,
   'POST /api/admin/passcode': adminPasscode,
   'POST /api/admin/age': adminAge,
+  'POST /api/admin/delete': adminDelete,
 };
 
 export default {

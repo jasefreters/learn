@@ -304,7 +304,7 @@ const Learn = (() => {
     };
     const els = buttons.map((b) => {
       const el = document.createElement(b.href ? 'a' : 'button');
-      el.className = b.plain ? 'pill' : 'pill go-pill';
+      el.className = `${b.plain ? 'pill' : 'pill go-pill'}${b.danger ? ' danger' : ''}`;
       el.textContent = b.label;
       if (b.href) el.href = b.href;
       el.addEventListener('click', () => { Sound.play('tap'); close(b); });

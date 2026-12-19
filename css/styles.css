@@ -860,3 +860,7 @@ body.full-shell { margin: 0; padding: 0; overflow: hidden; background: #000; }
 .icon-btn.tricky-btn { background: #ffe1ec; font-size: 2rem; }
 .icon-btn.tricky-btn[hidden] { display: none; }
 .gift.tricky { padding: 2px 9px; background: #e65100; animation: none; }
+
+/* Admin: delete a student */
+.pill.danger { background: #fde7e9; color: #b3261e; box-shadow: 0 3px 0 #b3261e44; }
+.pill.go-pill.danger { background: #c62828; color: #fff; box-shadow: 0 4px 0 #7f1d1d; }

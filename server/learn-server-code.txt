@@ -1,0 +1,678 @@
+// Let's Learn! server. Paste over everything in the Cloudflare Worker called learn-api.
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// ../js/rules.js
+var require_rules = __commonJS({
+  "../js/rules.js"(exports, module) {
+    var Rules2 = (() => {
+      const STARS_PER_ACTIVITY = 3;
+      const TROPHIES_FOR_FREE_ITEM = 3;
+      const ES1_SKILLS = [
+        "count-match",
+        "quick-look",
+        "counting-on",
+        "number-pictures",
+        "hiding",
+        "more-or-less",
+        "patterns",
+        "fair-share",
+        "equal-groups",
+        "longer",
+        "halfway",
+        "where",
+        "name-shape",
+        "shape-spotting",
+        "bigger-space",
+        "solids",
+        "build-it",
+        "fill-it",
+        "heavy-light",
+        "takes-longer",
+        "days",
+        "oclock",
+        "picture-graphs",
+        "lucky-dip",
+        "letters",
+        "read-0",
+        "read-1",
+        "read-2",
+        "read-3",
+        "picture-match",
+        "big-little",
+        "build-word",
+        "story-time",
+        "story-order",
+        "fix-sentence",
+        "rhyme",
+        "noun-verb",
+        "describe"
+      ];
+      const S1_SKILLS = [
+        "big-numbers",
+        "tens-ones",
+        "number-line",
+        "skip-counting",
+        "number-bonds",
+        "add-subtract",
+        "tens-jumps",
+        "equality",
+        "multiply-groups",
+        "share-divide",
+        "double-half",
+        "measure-units",
+        "order-lengths",
+        "ruler",
+        "halves-quarters",
+        "eighths",
+        "find-the-way",
+        "shape-sorter",
+        "shape-puzzles",
+        "turns",
+        "slide-flip",
+        "tile-it",
+        "rows-columns",
+        "solid-names",
+        "solid-features",
+        "cube-builder",
+        "fill-pour",
+        "pack-box",
+        "balance",
+        "time-units",
+        "months",
+        "half-past",
+        "quarter-past",
+        "data-s1",
+        "chance-s1",
+        "read-4",
+        "read-5",
+        "read-6",
+        "read-7",
+        "story-time-s1",
+        "story-order-s1",
+        "build-word-s1",
+        "fix-sentence-s1",
+        "detective-s1",
+        "same-s1",
+        "rhyme-s1",
+        "builder-s1",
+        "badge-s1",
+        "beats-s1",
+        "better-s1"
+      ];
+      const READINGS_KEPT = 300;
+      const AGES = [4, 5, 6, 7];
+      const stageForAge = /* @__PURE__ */ __name((age) => age <= 5 ? "ES1" : "S1", "stageForAge");
+      const levelForAge = /* @__PURE__ */ __name((age) => age <= 4 ? "little" : "big", "levelForAge");
+      const skillsForAge = /* @__PURE__ */ __name((age) => stageForAge(age) === "ES1" ? ES1_SKILLS : S1_SKILLS, "skillsForAge");
+      const LOOKS = {
+        skin: ["#ffe0c4", "#f5c9a0", "#e0ac69", "#c68642", "#8d5524", "#5c3a21"],
+        height: ["short", "medium", "tall"],
+        hair: ["short", "long", "bunches", "curly", "bun", "bob"],
+        hairColour: ["#2b1b0e", "#6b3e1e", "#a0522d", "#e8c170", "#d94f2b", "#9aa0a6"],
+        eyes: ["#3b2a1a", "#2e6fb7", "#3c8d4f", "#7a5a2a"]
+      };
+      const DEFAULT_LOOK = { skin: LOOKS.skin[1], height: "medium", hair: "long", hairColour: LOOKS.hairColour[1], eyes: LOOKS.eyes[0] };
+      const ITEMS = [
+        // Tops (a dress also covers the bottom half)
+        { id: "tee-white", slot: "top", name: "White T-shirt", free: true, colour: "#ffffff" },
+        { id: "tee-red", slot: "top", name: "Red T-shirt", price: 5, colour: "#e63946" },
+        { id: "tee-yellow", slot: "top", name: "Yellow T-shirt", price: 5, colour: "#ffd60a" },
+        { id: "tee-green", slot: "top", name: "Green T-shirt", price: 5, colour: "#2bb673" },
+        { id: "tee-purple", slot: "top", name: "Purple T-shirt", price: 5, colour: "#8338ec" },
+        { id: "stripes", slot: "top", name: "Stripy top", price: 10, colour: "#3a86ff", pattern: "stripes" },
+        { id: "hoodie", slot: "top", name: "Hoodie", price: 12, colour: "#ff70a6", pattern: "hoodie" },
+        { id: "dress-blue", slot: "top", name: "Blue dress", price: 15, colour: "#4ea8de", dress: true },
+        { id: "dress-party", slot: "top", name: "Party dress", price: 22, colour: "#ff5d8f", dress: true, pattern: "dots" },
+        { id: "xmas-jumper", slot: "top", name: "Christmas jumper", price: 12, colour: "#d62839", pattern: "xmas" },
+        { id: "hero-suit", slot: "top", name: "Superhero suit", price: 20, colour: "#e63946", pattern: "hero" },
+        { id: "rainbow-top", slot: "top", name: "Rainbow top", trophy: true, colour: "#ffd60a", pattern: "rainbow" },
+        // Bottoms
+        { id: "pants-blue", slot: "bottom", name: "Blue pants", free: true, colour: "#3d5a80", style: "pants" },
+        { id: "shorts", slot: "bottom", name: "Shorts", price: 5, colour: "#2a9d8f", style: "shorts" },
+        { id: "skirt", slot: "bottom", name: "Skirt", price: 8, colour: "#8338ec", style: "skirt" },
+        { id: "jeans", slot: "bottom", name: "Jeans", price: 8, colour: "#457b9d", style: "pants" },
+        { id: "tutu", slot: "bottom", name: "Tutu", price: 12, colour: "#ffafcc", style: "tutu" },
+        { id: "leggings", slot: "bottom", name: "Spotty leggings", price: 10, colour: "#ff70a6", style: "pants", pattern: "dots" },
+        // Shoes
+        { id: "shoes-basic", slot: "shoes", name: "Sneakers", free: true, colour: "#6c757d" },
+        { id: "shoes-red", slot: "shoes", name: "Red shoes", price: 5, colour: "#e63946" },
+        { id: "gumboots", slot: "shoes", name: "Gumboots", price: 8, colour: "#ffd60a", tall: true },
+        { id: "sparkle-shoes", slot: "shoes", name: "Sparkly shoes", price: 10, colour: "#c77dff", sparkle: true },
+        // Hats and hair things
+        { id: "bow", slot: "hat", name: "Bow", price: 5, emoji: "\u{1F380}" },
+        { id: "cap", slot: "hat", name: "Cap", price: 8, emoji: "\u{1F9E2}" },
+        { id: "flower-crown", slot: "hat", name: "Flowers", price: 10, emoji: "\u{1F338}" },
+        { id: "top-hat", slot: "hat", name: "Top hat", price: 15, emoji: "\u{1F3A9}" },
+        { id: "grad-hat", slot: "hat", name: "Smart hat", price: 18, emoji: "\u{1F393}" },
+        { id: "crown", slot: "hat", name: "Crown", price: 30, emoji: "\u{1F451}" },
+        { id: "unicorn-horn", slot: "hat", name: "Unicorn horn", price: 12, emoji: "\u{1F984}" },
+        { id: "rainbow-flowers", slot: "hat", name: "Rainbow flower crown", price: 12, emoji: "\u{1F308}" },
+        { id: "santa-hat", slot: "hat", name: "Santa hat", price: 10, emoji: "\u{1F385}" },
+        { id: "antlers", slot: "hat", name: "Reindeer antlers", price: 10, emoji: "\u{1F98C}" },
+        { id: "bunny-ears", slot: "hat", name: "Easter bunny ears", price: 10, emoji: "\u{1F430}" },
+        { id: "witch-hat", slot: "hat", name: "Witch hat", price: 12, emoji: "\u{1F9D9}" },
+        // Glasses
+        { id: "glasses", slot: "glasses", name: "Glasses", price: 8, emoji: "\u{1F453}" },
+        { id: "sunnies", slot: "glasses", name: "Sunglasses", price: 10, emoji: "\u{1F576}\uFE0F" },
+        // On the back
+        { id: "backpack", slot: "back", name: "Backpack", price: 10, colour: "#f4a261", style: "backpack" },
+        { id: "cape", slot: "back", name: "Cape", price: 15, colour: "#e63946", style: "cape" },
+        { id: "wings", slot: "back", name: "Fairy wings", price: 20, colour: "#bde0fe", style: "wings" },
+        { id: "rainbow-wings", slot: "back", name: "Rainbow wings", trophy: true, colour: "#ffafcc", style: "wings" },
+        // Held in the hand
+        { id: "balloon", slot: "hold", name: "Balloon", price: 8, emoji: "\u{1F388}" },
+        { id: "teddy", slot: "hold", name: "Teddy", price: 10, emoji: "\u{1F9F8}" },
+        { id: "wand", slot: "hold", name: "Magic wand", price: 12, emoji: "\u{1FA84}" },
+        { id: "ice-cream", slot: "hold", name: "Ice cream", price: 8, emoji: "\u{1F366}" },
+        { id: "unicorn-plush", slot: "hold", name: "Unicorn toy", price: 12, emoji: "\u{1F984}" },
+        { id: "rainbow-bouquet", slot: "hold", name: "Rainbow flowers", price: 8, emoji: "\u{1F490}" },
+        { id: "candy-cane", slot: "hold", name: "Candy cane", price: 6, emoji: "\u{1F36C}" },
+        { id: "present", slot: "hold", name: "Christmas present", price: 8, emoji: "\u{1F381}" },
+        { id: "snowman", slot: "hold", name: "Snowman toy", price: 10, emoji: "\u26C4" },
+        { id: "easter-basket", slot: "hold", name: "Easter egg basket", price: 10, emoji: "\u{1F9FA}" },
+        { id: "pumpkin-bucket", slot: "hold", name: "Pumpkin bucket", price: 8, emoji: "\u{1F383}" },
+        // Press-on nails (drawn on the avatar's fingers)
+        { id: "nails-pink", slot: "nails", name: "Pink heart nails", price: 6, nails: ["#ff8fc7"] },
+        { id: "nails-rainbow", slot: "nails", name: "Rainbow nails", price: 8, nails: ["#e63946", "#ffd60a", "#2bb673", "#3a86ff", "#8338ec"] },
+        { id: "nails-glitter", slot: "nails", name: "Glitter nails", price: 8, nails: ["#b388ff"], glitter: true },
+        // Big things to play with, standing behind the avatar
+        { id: "monkey-bars", slot: "play", name: "Monkey bars", price: 25, emoji: "\u{1F6DD}" },
+        { id: "xmas-tree", slot: "play", name: "Christmas tree", price: 20, emoji: "\u{1F384}" },
+        // Pets
+        { id: "pet-dog", slot: "pet", name: "Puppy", price: 20, emoji: "\u{1F436}" },
+        { id: "pet-cat", slot: "pet", name: "Kitten", price: 20, emoji: "\u{1F431}" },
+        { id: "pet-bunny", slot: "pet", name: "Bunny", price: 20, emoji: "\u{1F430}" },
+        { id: "pet-hamster", slot: "pet", name: "Hamster", price: 15, emoji: "\u{1F439}" },
+        { id: "pet-turtle", slot: "pet", name: "Turtle", price: 15, emoji: "\u{1F422}" },
+        { id: "pet-unicorn", slot: "pet", name: "Unicorn", trophy: true, emoji: "\u{1F984}" },
+        { id: "pet-dragon", slot: "pet", name: "Dragon", trophy: true, emoji: "\u{1F409}" },
+        // Things for the pet to wear
+        { id: "pet-bow", slot: "petWear", name: "Pet bow", price: 5, emoji: "\u{1F380}" },
+        { id: "pet-hat", slot: "petWear", name: "Pet party hat", price: 8, emoji: "\u{1F973}" },
+        { id: "pet-crown", slot: "petWear", name: "Pet crown", price: 12, emoji: "\u{1F451}" },
+        { id: "pet-flower", slot: "petWear", name: "Pet flower", price: 5, emoji: "\u{1F33C}" },
+        { id: "pet-santa", slot: "petWear", name: "Pet Santa hat", price: 6, emoji: "\u{1F385}" }
+      ];
+      const BACKGROUNDS = {
+        sunny: { name: "Sunny", free: true, css: "linear-gradient(#fff7e8, #ffe6bf)" },
+        mint: { name: "Mint", free: true, css: "linear-gradient(#f0fff5, #c9f2d8)" },
+        rainbow: { name: "Rainbow", css: "linear-gradient(135deg, #ffd6e0, #ffe8b3, #d9f7c7, #c9e7ff, #e3d4ff)" },
+        ocean: { name: "Ocean", css: "linear-gradient(#e0f5ff, #9ad8f5)" },
+        starry: { name: "Starry", css: "radial-gradient(#fff 1.5px, transparent 2.5px) 0 0 / 44px 44px, linear-gradient(#d9ceff, #b3a6f5)" },
+        garden: { name: "Garden", css: "linear-gradient(#e9f9ff 0 62%, #bfe9a8 62%)" },
+        candy: { name: "Candy", css: "repeating-linear-gradient(45deg, #ffe3ef 0 28px, #fff6fa 28px 56px)" },
+        sunset: { name: "Sunset", css: "linear-gradient(#ffe0b8, #ffb3b8)" }
+      };
+      const SLOTS = ["top", "bottom", "shoes", "hat", "glasses", "nails", "back", "hold", "play", "pet", "petWear"];
+      const item = /* @__PURE__ */ __name((id) => ITEMS.find((x) => x.id === id), "item");
+      const PRICE_CACHE = {};
+      const pricesFor = /* @__PURE__ */ __name((stage) => {
+        if (PRICE_CACHE[stage]) return PRICE_CACHE[stage];
+        const forSale = ITEMS.filter((it) => it.price);
+        const target = (stage === "ES1" ? ES1_SKILLS : S1_SKILLS).length * STARS_PER_ACTIVITY;
+        const weights = forSale.reduce((sum, it) => sum + it.price, 0);
+        const rows = forSale.map((it, i) => {
+          const raw = it.price * target / weights;
+          return { id: it.id, i, raw, p: Math.max(1, Math.floor(raw)) };
+        });
+        let left = target - rows.reduce((sum, r) => sum + r.p, 0);
+        const up = [...rows].sort((a, b) => b.raw - Math.floor(b.raw) - (a.raw - Math.floor(a.raw)) || a.i - b.i);
+        for (let k = 0; left > 0; k = (k + 1) % up.length) {
+          up[k].p += 1;
+          left -= 1;
+        }
+        const down = [...rows].sort((a, b) => a.raw - a.p - (b.raw - b.p) || b.i - a.i);
+        for (let k = 0; left < 0; k = (k + 1) % down.length) {
+          if (down[k].p > 1) {
+            down[k].p -= 1;
+            left += 1;
+          }
+        }
+        PRICE_CACHE[stage] = Object.fromEntries(rows.map((r) => [r.id, r.p]));
+        return PRICE_CACHE[stage];
+      }, "pricesFor");
+      const priceFor = /* @__PURE__ */ __name((id, age) => pricesFor(stageForAge(age))[id], "priceFor");
+      const newState = /* @__PURE__ */ __name(() => ({
+        wallet: 0,
+        totalStars: 0,
+        trophies: 0,
+        rewardsToPick: 0,
+        freeItems: 0,
+        // free shop items to pick: one for every TROPHIES_FOR_FREE_ITEM trophies
+        activityStars: {},
+        owned: [],
+        unlocked: [],
+        look: { ...DEFAULT_LOOK },
+        wearing: { top: "tee-white", bottom: "pants-blue", shoes: "shoes-basic" },
+        background: "sunny",
+        readings: [],
+        ops: []
+      }), "newState");
+      const has = /* @__PURE__ */ __name((state, id) => {
+        const it = item(id);
+        return Boolean(it && (it.free || state.owned.includes(id) || state.unlocked.includes(id)));
+      }, "has");
+      const hasBackground = /* @__PURE__ */ __name((state, id) => Boolean(BACKGROUNDS[id] && (BACKGROUNDS[id].free || state.unlocked.includes(id))), "hasBackground");
+      const isDone = /* @__PURE__ */ __name((state, skill) => (state.activityStars[skill] || 0) >= STARS_PER_ACTIVITY, "isDone");
+      const apply = /* @__PURE__ */ __name((state, op, age) => {
+        switch (op.t) {
+          case "star": {
+            if (!skillsForAge(age).includes(op.skill)) return { ok: false, reason: "not-your-stage" };
+            if (isDone(state, op.skill)) return { ok: false, reason: "already-done" };
+            const filled = (state.activityStars[op.skill] || 0) + 1;
+            state.activityStars[op.skill] = filled;
+            state.wallet += 1;
+            state.totalStars += 1;
+            if (filled >= STARS_PER_ACTIVITY) {
+              state.trophies += 1;
+              state.rewardsToPick += 1;
+              if (state.trophies % TROPHIES_FOR_FREE_ITEM === 0) {
+                state.freeItems = (state.freeItems || 0) + 1;
+                return { ok: true, event: "trophy", freeItem: true };
+              }
+              return { ok: true, event: "trophy" };
+            }
+            return { ok: true, event: "star" };
+          }
+          case "buy": {
+            const it = item(op.item);
+            if (!it || !it.price) return { ok: false, reason: "not-for-sale" };
+            if (state.owned.includes(it.id)) return { ok: false, reason: "already-owned" };
+            if (op.free) {
+              if (!(state.freeItems > 0)) return { ok: false, reason: "no-free-item" };
+              state.freeItems -= 1;
+            } else {
+              const price = priceFor(it.id, age);
+              if (state.wallet < price) return { ok: false, reason: "not-enough-stars" };
+              state.wallet -= price;
+            }
+            state.owned.push(it.id);
+            state.wearing[it.slot] = it.id;
+            return { ok: true };
+          }
+          case "unlock": {
+            const isItem = item(op.item) && item(op.item).trophy;
+            const isBg = BACKGROUNDS[op.item] && !BACKGROUNDS[op.item].free;
+            if (!isItem && !isBg) return { ok: false, reason: "not-a-reward" };
+            if (state.unlocked.includes(op.item)) return { ok: false, reason: "already-unlocked" };
+            if (state.rewardsToPick < 1) return { ok: false, reason: "no-trophy" };
+            state.rewardsToPick -= 1;
+            state.unlocked.push(op.item);
+            if (isItem) state.wearing[item(op.item).slot] = op.item;
+            else state.background = op.item;
+            return { ok: true };
+          }
+          case "look": {
+            if (!LOOKS[op.key] || !LOOKS[op.key].includes(op.value)) return { ok: false, reason: "bad-look" };
+            state.look[op.key] = op.value;
+            return { ok: true };
+          }
+          case "wear": {
+            if (!SLOTS.includes(op.slot)) return { ok: false, reason: "bad-slot" };
+            if (op.item === null) {
+              if (["top", "bottom", "shoes"].includes(op.slot)) return { ok: false, reason: "need-clothes" };
+              delete state.wearing[op.slot];
+              return { ok: true };
+            }
+            const it = item(op.item);
+            if (!it || it.slot !== op.slot || !has(state, op.item)) return { ok: false, reason: "not-owned" };
+            state.wearing[op.slot] = op.item;
+            return { ok: true };
+          }
+          case "reading": {
+            const level = Number(op.level);
+            const total = Number(op.total);
+            const correct = Number(op.correct);
+            const seconds = Number(op.seconds);
+            if (!(level >= 0 && level <= 7 && total >= 1 && total <= 200 && correct >= 0 && correct <= total && seconds > 0 && seconds <= 600)) {
+              return { ok: false, reason: "bad-reading" };
+            }
+            state.readings = [...state.readings || [], {
+              at: Number(op.at) || 0,
+              level,
+              text: Number(op.text) || 0,
+              total,
+              correct,
+              seconds: Math.round(seconds * 10) / 10,
+              wcpm: Math.round(correct / (seconds / 60))
+            }].slice(-READINGS_KEPT);
+            return { ok: true };
+          }
+          case "background": {
+            if (!hasBackground(state, op.bg)) return { ok: false, reason: "locked" };
+            state.background = op.bg;
+            return { ok: true };
+          }
+          default:
+            return { ok: false, reason: "unknown-op" };
+        }
+      }, "apply");
+      return {
+        STARS_PER_ACTIVITY,
+        TROPHIES_FOR_FREE_ITEM,
+        ES1_SKILLS,
+        S1_SKILLS,
+        AGES,
+        LOOKS,
+        DEFAULT_LOOK,
+        ITEMS,
+        BACKGROUNDS,
+        SLOTS,
+        stageForAge,
+        levelForAge,
+        skillsForAge,
+        item,
+        pricesFor,
+        priceFor,
+        newState,
+        has,
+        hasBackground,
+        isDone,
+        apply
+      };
+    })();
+    if (typeof module !== "undefined" && module.exports) module.exports = Rules2;
+  }
+});
+
+// src/worker.js
+var import_rules = __toESM(require_rules(), 1);
+var ALLOWED_ORIGINS = ["https://jasefreters.github.io", "http://localhost:8123"];
+var PBKDF2_ROUNDS = 1e4;
+var MAX_FAILS = 5;
+var LOCK_MS = 10 * 60 * 1e3;
+var MAX_ADMIN_FAILS_ANYWHERE = 50;
+var MAX_SIGNUPS = 30;
+var ADMIN_SESSION_MS = 12 * 60 * 60 * 1e3;
+var OPS_REMEMBERED = 400;
+var cors = /* @__PURE__ */ __name((req) => {
+  const origin = req.headers.get("Origin");
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    Vary: "Origin"
+  };
+}, "cors");
+var json = /* @__PURE__ */ __name((req, body2, status = 200) => new Response(JSON.stringify(body2), { status, headers: { "Content-Type": "application/json", ...cors(req) } }), "json");
+var fail = /* @__PURE__ */ __name((req, status, error) => json(req, { error }, status), "fail");
+var hex = /* @__PURE__ */ __name((buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""), "hex");
+var randomHex = /* @__PURE__ */ __name((bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes))), "randomHex");
+var hashPasscode = /* @__PURE__ */ __name(async (passcode, saltHex) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(passcode), "PBKDF2", false, ["deriveBits"]);
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ROUNDS }, key, 256));
+}, "hashPasscode");
+var sameText = /* @__PURE__ */ __name((a, b) => {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}, "sameText");
+var sha = /* @__PURE__ */ __name(async (text) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), "sha");
+var addressOf = /* @__PURE__ */ __name(async (req) => (await sha(req.headers.get("CF-Connecting-IP") || "unknown")).slice(0, 32), "addressOf");
+var allowTry = /* @__PURE__ */ __name(async (env, key, max) => {
+  const now = Date.now();
+  const r = await env.DB.prepare(`INSERT INTO throttle (key, failed, locked_until) VALUES (?1, 1, 0)
+    ON CONFLICT(key) DO UPDATE SET
+      locked_until = CASE WHEN failed < ?2 AND failed + 1 >= ?2 THEN ?3 ELSE 0 END,
+      failed = CASE WHEN failed >= ?2 THEN 1 ELSE failed + 1 END
+    WHERE locked_until <= ?4`).bind(key, max, now + LOCK_MS, now).run();
+  return r.meta.changes === 1;
+}, "allowTry");
+var cleanName = /* @__PURE__ */ __name((name) => String(name || "").trim().replace(/\s+/g, " "), "cleanName");
+var validName = /* @__PURE__ */ __name((name) => /^[A-Za-z0-9 '-]{1,20}$/.test(name), "validName");
+var validPasscode = /* @__PURE__ */ __name((p) => /^[0-9]{4,8}$/.test(String(p || "")), "validPasscode");
+var validAge = /* @__PURE__ */ __name((age) => import_rules.default.AGES.includes(Number(age)), "validAge");
+var publicUser = /* @__PURE__ */ __name((row) => ({ id: row.id, name: row.name, age: row.age, stage: import_rules.default.stageForAge(row.age) }), "publicUser");
+var stateOf = /* @__PURE__ */ __name((row) => {
+  const state = { ...import_rules.default.newState(), ...JSON.parse(row.state) };
+  return state;
+}, "stateOf");
+var clientState = /* @__PURE__ */ __name((state) => {
+  const { ops, ...rest } = state;
+  return rest;
+}, "clientState");
+var pause = /* @__PURE__ */ __name((attempt) => new Promise((r) => setTimeout(r, Math.random() * 15 * attempt)), "pause");
+var body = /* @__PURE__ */ __name(async (req) => {
+  try {
+    return await req.json();
+  } catch {
+    return {};
+  }
+}, "body");
+var stored = /* @__PURE__ */ __name(async (token) => "h:" + await sha(token), "stored");
+var newSession = /* @__PURE__ */ __name(async (env, userId, role = "player") => {
+  const token = randomHex(32);
+  await env.DB.prepare("INSERT INTO sessions (token, user_id, role, created) VALUES (?, ?, ?, ?)").bind(await stored(token), userId, role, Date.now()).run();
+  return token;
+}, "newSession");
+var signup = /* @__PURE__ */ __name(async (req, env) => {
+  const { name: rawName, age, passcode } = await body(req);
+  const name = cleanName(rawName);
+  if (!validName(name)) return fail(req, 400, "Names can use letters and numbers (up to 20).");
+  if (!validAge(age)) return fail(req, 400, "Pick an age from 4 to 7.");
+  if (!validPasscode(passcode)) return fail(req, 400, "The passcode needs 4 to 8 numbers.");
+  const nameKey = name.toLowerCase();
+  const exists = await env.DB.prepare("SELECT id FROM users WHERE name_key = ?").bind(nameKey).first();
+  if (!exists && !await allowTry(env, "signup:" + await addressOf(req), MAX_SIGNUPS)) return fail(req, 429, "Too many new players just now. Wait 10 minutes and try again.");
+  if (exists) return fail(req, 409, "That name is taken. Try adding a number or your last initial.");
+  const salt = randomHex(16);
+  const hash = await hashPasscode(String(passcode), salt);
+  const state = import_rules.default.newState();
+  const result = await env.DB.prepare(
+    "INSERT INTO users (name, name_key, salt, hash, age, state, version, failed, locked_until, created) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?)"
+  ).bind(name, nameKey, salt, hash, Number(age), JSON.stringify(state), Date.now()).run();
+  const id = result.meta.last_row_id;
+  const token = await newSession(env, id);
+  return json(req, { token, user: { id, name, age: Number(age), stage: import_rules.default.stageForAge(Number(age)) }, state: clientState(state) });
+}, "signup");
+var login = /* @__PURE__ */ __name(async (req, env) => {
+  const { name: rawName, passcode } = await body(req);
+  const row = await env.DB.prepare("SELECT * FROM users WHERE name_key = ?").bind(cleanName(rawName).toLowerCase()).first();
+  if (!row) return fail(req, 401, "We couldn't find that name and passcode.");
+  const now = Date.now();
+  const counted = await env.DB.prepare(`UPDATE users SET
+      locked_until = CASE WHEN failed < ?1 AND failed + 1 >= ?1 THEN ?2 ELSE 0 END,
+      failed = CASE WHEN failed >= ?1 THEN 1 ELSE failed + 1 END
+    WHERE id = ?3 AND locked_until <= ?4`).bind(MAX_FAILS, now + LOCK_MS, row.id, now).run();
+  if (counted.meta.changes !== 1) return fail(req, 429, "Too many tries. Wait 10 minutes, or ask a grown-up.");
+  const hash = await hashPasscode(String(passcode || ""), row.salt);
+  if (!sameText(hash, row.hash)) return fail(req, 401, "We couldn't find that name and passcode.");
+  await env.DB.prepare("UPDATE users SET failed = 0, locked_until = 0 WHERE id = ?").bind(row.id).run();
+  const token = await newSession(env, row.id);
+  return json(req, { token, user: publicUser(row), state: clientState(stateOf(row)) });
+}, "login");
+var sessionUser = /* @__PURE__ */ __name(async (req, env) => {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const safe = await stored(token);
+  const s = await env.DB.prepare("SELECT * FROM sessions WHERE token IN (?, ?)").bind(safe, token).first();
+  if (!s) return null;
+  if (s.token === token) await env.DB.prepare("UPDATE OR IGNORE sessions SET token = ? WHERE token = ?").bind(safe, token).run();
+  if (s.role === "admin") {
+    if (Date.now() - s.created > ADMIN_SESSION_MS) return null;
+    return { admin: true };
+  }
+  const row = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(s.user_id).first();
+  return row ? { row, token } : null;
+}, "sessionUser");
+var getState = /* @__PURE__ */ __name(async (req, env) => {
+  const who = await sessionUser(req, env);
+  if (!who || !who.row) return fail(req, 401, "Please sign in again.");
+  return json(req, { user: publicUser(who.row), state: clientState(stateOf(who.row)) });
+}, "getState");
+var postOps = /* @__PURE__ */ __name(async (req, env) => {
+  const who = await sessionUser(req, env);
+  if (!who || !who.row) return fail(req, 401, "Please sign in again.");
+  const { ops } = await body(req);
+  if (!Array.isArray(ops) || ops.length > 100) return fail(req, 400, "Bad ops");
+  let row = who.row;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (attempt) await pause(attempt);
+    const state = stateOf(row);
+    const seen = new Set(state.ops);
+    const results = [];
+    for (const op of ops) {
+      if (!op || typeof op.id !== "string" || op.id.length > 64) continue;
+      if (seen.has(op.id)) {
+        results.push({ id: op.id, ok: true, repeat: true });
+        continue;
+      }
+      const r = import_rules.default.apply(state, op, row.age);
+      results.push({ id: op.id, ...r });
+      state.ops.push(op.id);
+      seen.add(op.id);
+    }
+    state.ops = state.ops.slice(-OPS_REMEMBERED);
+    const saved = await env.DB.prepare("UPDATE users SET state = ?, version = version + 1 WHERE id = ? AND version = ?").bind(JSON.stringify(state), row.id, row.version).run();
+    if (saved.meta.changes === 1) {
+      return json(req, { user: publicUser(row), state: clientState(state), results });
+    }
+    row = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(row.id).first();
+  }
+  return fail(req, 503, "Busy, try again");
+}, "postOps");
+var logout = /* @__PURE__ */ __name(async (req, env) => {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (/^[0-9a-f]{64}$/.test(token)) await env.DB.prepare("DELETE FROM sessions WHERE token IN (?, ?)").bind(await stored(token), token).run();
+  return json(req, { ok: true });
+}, "logout");
+var adminLogin = /* @__PURE__ */ __name(async (req, env) => {
+  const { password } = await body(req);
+  const key = "admin:" + await addressOf(req);
+  if (!await allowTry(env, key, MAX_FAILS) || !await allowTry(env, "admin", MAX_ADMIN_FAILS_ANYWHERE)) return fail(req, 429, "Too many wrong tries. Wait 10 minutes.");
+  if (!env.ADMIN_PASSWORD || !sameText(String(password || ""), env.ADMIN_PASSWORD)) return fail(req, 401, "Wrong password.");
+  await env.DB.prepare("DELETE FROM throttle WHERE key IN (?, 'admin')").bind(key).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE role = 'admin' AND created < ?").bind(Date.now() - ADMIN_SESSION_MS).run();
+  return json(req, { token: await newSession(env, 0, "admin") });
+}, "adminLogin");
+var requireAdmin = /* @__PURE__ */ __name(async (req, env) => {
+  const who = await sessionUser(req, env);
+  return Boolean(who && who.admin);
+}, "requireAdmin");
+var students = /* @__PURE__ */ __name(async (req, env) => {
+  if (!await requireAdmin(req, env)) return fail(req, 401, "Admin sign-in needed.");
+  const { results } = await env.DB.prepare("SELECT id, name, age, state, locked_until FROM users ORDER BY name_key").all();
+  return json(req, {
+    students: results.map((r) => {
+      const s = stateOf(r);
+      return {
+        id: r.id,
+        name: r.name,
+        age: r.age,
+        stage: import_rules.default.stageForAge(r.age),
+        wallet: s.wallet,
+        totalStars: s.totalStars,
+        trophies: s.trophies,
+        activityStars: s.activityStars,
+        readings: (s.readings || []).slice(-60),
+        locked: r.locked_until > Date.now()
+      };
+    })
+  });
+}, "students");
+var editStudent = /* @__PURE__ */ __name(async (env, id, change) => {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (attempt) await pause(attempt);
+    const row = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
+    if (!row) return false;
+    const state = stateOf(row);
+    change(state);
+    const saved = await env.DB.prepare("UPDATE users SET state = ?, version = version + 1 WHERE id = ? AND version = ?").bind(JSON.stringify(state), id, row.version).run();
+    if (saved.meta.changes === 1) return true;
+  }
+  return false;
+}, "editStudent");
+var adminReset = /* @__PURE__ */ __name(async (req, env) => {
+  if (!await requireAdmin(req, env)) return fail(req, 401, "Admin sign-in needed.");
+  const { userId, skill } = await body(req);
+  const ok = await editStudent(env, Number(userId), (state) => {
+    if (skill) delete state.activityStars[skill];
+    else state.activityStars = {};
+  });
+  return ok ? json(req, { ok: true }) : fail(req, 404, "Student not found");
+}, "adminReset");
+var adminPasscode = /* @__PURE__ */ __name(async (req, env) => {
+  if (!await requireAdmin(req, env)) return fail(req, 401, "Admin sign-in needed.");
+  const { userId, passcode } = await body(req);
+  if (!validPasscode(passcode)) return fail(req, 400, "The passcode needs 4 to 8 numbers.");
+  const salt = randomHex(16);
+  const hash = await hashPasscode(String(passcode), salt);
+  await env.DB.prepare("UPDATE users SET salt = ?, hash = ?, failed = 0, locked_until = 0 WHERE id = ?").bind(salt, hash, Number(userId)).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND role = ?").bind(Number(userId), "player").run();
+  return json(req, { ok: true });
+}, "adminPasscode");
+var adminAge = /* @__PURE__ */ __name(async (req, env) => {
+  if (!await requireAdmin(req, env)) return fail(req, 401, "Admin sign-in needed.");
+  const { userId, age } = await body(req);
+  if (!validAge(age)) return fail(req, 400, "Pick an age from 4 to 7.");
+  await env.DB.prepare("UPDATE users SET age = ? WHERE id = ?").bind(Number(age), Number(userId)).run();
+  return json(req, { ok: true });
+}, "adminAge");
+var adminDelete = /* @__PURE__ */ __name(async (req, env) => {
+  if (!await requireAdmin(req, env)) return fail(req, 401, "Admin sign-in needed.");
+  const { userId } = await body(req);
+  const id = Number(userId);
+  const gone = await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND role = ?").bind(id, "player").run();
+  return gone.meta.changes ? json(req, { ok: true }) : fail(req, 404, "Student not found");
+}, "adminDelete");
+var ROUTES = {
+  "POST /api/signup": signup,
+  "POST /api/login": login,
+  "POST /api/logout": logout,
+  "GET /api/state": getState,
+  "POST /api/ops": postOps,
+  "POST /api/admin/login": adminLogin,
+  "GET /api/admin/students": students,
+  "POST /api/admin/reset": adminReset,
+  "POST /api/admin/passcode": adminPasscode,
+  "POST /api/admin/age": adminAge,
+  "POST /api/admin/delete": adminDelete
+};
+var worker_default = {
+  async fetch(req, env) {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
+    const route = ROUTES[`${req.method} ${new URL(req.url).pathname}`];
+    if (!route) return fail(req, 404, "Not found");
+    try {
+      return await route(req, env);
+    } catch (err) {
+      console.error(err);
+      return fail(req, 500, "Something went wrong");
+    }
+  }
+};
+export {
+  worker_default as default
+};

@@ -88,3 +88,78 @@ test('every game page opens without errors', async () => {
   assert.strictEqual(tabs.length, 4);
   assert.deepStrictEqual(errors, []);
 });
+
+// The 💡 help button may take one wrong answer away, but never the right one, and always leaves at least two.
+test('help never takes away the right answer', async () => {
+  const ids = await page.evaluate(() => Object.entries(Topics.SKILLS).filter(([, s]) => s.make).map(([id]) => id));
+  const jobs = ids.flatMap((id) => [4, 6].map((age) => [id, age]));
+  const bad = [];
+  let checked = 0;
+  await Promise.all([0, 1, 2, 3].map(async (k) => {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    await p.route(/^https?:/, (r) => r.abort());
+    await p.goto(ROOT + '/index.html');
+    for (const [id, age] of jobs.filter((_, i) => i % 4 === k)) {
+      await p.evaluate((a) => localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })), age);
+      await p.goto(`${ROOT}/play.html?skill=${id}`);
+      await p.click('.panel .pill');
+      const r = await p.evaluate(async () => {
+        const help = document.getElementById('help');
+        help.click(); help.click(); help.click();
+        const gone = document.querySelector('#choices button.choice.taken-away');
+        if (!gone) return { gone: false };
+        const left = [...document.querySelectorAll('#choices button.choice')].filter((b) => !b.disabled).length;
+        // Put it back and tap it: it must be a wrong answer.
+        gone.disabled = false;
+        gone.classList.remove('taken-away');
+        gone.click();
+        await new Promise((res) => setTimeout(res, 20));
+        return { gone: true, left, wrong: gone.classList.contains('wrong') || gone.classList.contains('wobble'), right: gone.classList.contains('right') || gone.classList.contains('used') };
+      });
+      if (r.gone) {
+        checked += 1;
+        if (!r.wrong || r.right) bad.push(`${id} (age ${age}): took away the right answer`);
+        if (r.left < 2) bad.push(`${id} (age ${age}): only ${r.left} left`);
+      }
+    }
+    await p.close();
+  }));
+  assert.deepStrictEqual(bad, []);
+  assert.ok(checked > 50, `only ${checked} games took an answer away`);
+});
+
+// The 💡 tips are ways to think, never the answer: a tip must not name the right answer.
+test('help tips never name the right answer', async () => {
+  assert.match(require('fs').readFileSync(path.join(__dirname, '..', 'play.html'), 'utf8'), /js\/hints\.js/, 'play.html loads js/hints.js');
+  await page.addScriptTag({ path: path.join(__dirname, '..', 'js', 'hints.js') });
+  const leaks = await page.evaluate(async () => {
+    const tipOf = (id, q) => {
+      const h = HINTS[id];
+      if (!h) return HINT_DEFAULT;
+      if (typeof h === 'string') return h;
+      const words = `${q.prompt} ${q.say || ''}`;
+      const m = h.find((t) => Array.isArray(t) && new RegExp(t[0], 'i').test(words));
+      return m ? m[1] : h.find((t) => typeof t === 'string');
+    };
+    const out = new Set();
+    for (const [id, s] of Object.entries(Topics.SKILLS)) {
+      if (!s.make) continue;
+      for (const level of s.levels || (/-s1$/.test(id) ? ['s1'] : ['little', 'big'])) for (let i = 0; i < 200; i++) {
+        const q = await s.make(level);
+        const tip = tipOf(id, q);
+        const word = (t) => new RegExp(`\\b${String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        // Word answers, and the letters or words of tap-in-order answers.
+        const answers = q.choices ? q.choices.filter((c) => c.key === q.answer).map((c) => c.label)
+          : q.order ? q.order.tiles.filter((t) => q.order.answer.includes(t.value)).map((t) => t.label) : [];
+        const others = q.choices ? q.choices.filter((c) => c.key !== q.answer).map((c) => c.label) : [];
+        answers.filter((a) => /^[a-z' -]{2,}$/i.test(a || '') && word(a).test(tip))
+          // Fine when the tip names every choice the same way (it can't point to one).
+          .filter(() => !others.length || !others.every((o) => word(o).test(tip)))
+          .forEach((a) => out.add(`${id}: "${a}" is in the tip for: ${q.prompt}`));
+      }
+    }
+    return [...out];
+  });
+  assert.deepStrictEqual(leaks, []);
+});

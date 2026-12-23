@@ -895,53 +895,57 @@ body.leaving {
   .arriving main { animation: page-in .35s ease-out both; }
 }
 
-/* ---------- Cloud wipe ---------- */
-/* Between the map and an island, two banks of cloud roll in from the sides, meet in the middle,
-   and part again on the next page. Leaving adds a .cloud-wipe; arriving uses html.clouds, set by
-   the little script at the top of every page so the clouds are there from the very first frame. */
 :root {
   --enter: .1s;
   --cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cg fill='%23d6eef9'%3E%3Ccircle cx='60' cy='76' r='40'/%3E%3Ccircle cx='102' cy='56' r='46'/%3E%3Ccircle cx='146' cy='78' r='34'/%3E%3Crect x='26' y='78' width='152' height='38' rx='19'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='60' cy='70' r='40'/%3E%3Ccircle cx='102' cy='50' r='46'/%3E%3Ccircle cx='146' cy='72' r='34'/%3E%3Crect x='26' y='72' width='152' height='38' rx='19'/%3E%3C/g%3E%3C/svg%3E");
-  --bank: var(--cloud) right -6vw top 0% / auto max(30vmin, 24vh) no-repeat,
-    var(--cloud) right 2vw top 25% / auto max(34vmin, 27vh) no-repeat,
-    var(--cloud) right -4vw top 50% / auto max(30vmin, 24vh) no-repeat,
-    var(--cloud) right 3vw top 75% / auto max(34vmin, 27vh) no-repeat,
-    var(--cloud) right -5vw top 100% / auto max(30vmin, 24vh) no-repeat,
-    var(--cloud) right 26vw top 12% / auto max(36vmin, 28vh) no-repeat,
-    var(--cloud) right 30vw top 40% / auto max(32vmin, 25vh) no-repeat,
-    var(--cloud) right 24vw top 66% / auto max(36vmin, 28vh) no-repeat,
-    var(--cloud) right 32vw top 92% / auto max(32vmin, 25vh) no-repeat;
 }
-html.clouds { --enter: .4s; }
-.cloud-wipe { position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #dff4fd; animation: haze .45s ease-out both; }
-html.clouds::before {
-  content: ''; position: fixed; inset: 0; z-index: 9998; background: #dff4fd; pointer-events: none;
-  animation: haze .5s .35s ease-in reverse both;
-}
-.cloud-wipe i, html.clouds body::before, html.clouds body::after {
-  position: fixed; top: 0; bottom: 0; width: 66vw; background: var(--bank); pointer-events: none; z-index: 9999;
-}
-.cloud-wipe i:first-child, html.clouds body::before { left: -10vw; }
-.cloud-wipe i:last-child, html.clouds body::after { right: -10vw; transform: scaleX(-1); }
-.cloud-wipe i:first-child { animation: bank-in-l .5s cubic-bezier(.3, .9, .4, 1) both; }
-.cloud-wipe i:last-child { animation: bank-in-r .5s cubic-bezier(.3, .9, .4, 1) both; }
-html.clouds body::before { content: ''; animation: bank-out-l .8s .12s cubic-bezier(.5, 0, .3, 1) both; }
-html.clouds body::after { content: ''; animation: bank-out-r .8s .12s cubic-bezier(.5, 0, .3, 1) both; }
-@keyframes haze { from { opacity: 0; } }
-@keyframes bank-in-l { from { transform: translateX(-100%); } }
-@keyframes bank-in-r { from { transform: scaleX(-1) translateX(-100%); } }
-@keyframes bank-out-l { to { transform: translateX(-100%); } }
-@keyframes bank-out-r { to { transform: scaleX(-1) translateX(-100%); } }
 
 /* ---------- The avatar walks to the place that was tapped ---------- */
-.map-me { z-index: 3; transition: left .8s ease-in-out, top .8s ease-in-out; }
-.map-me.face-left { scale: -1 1; }
-.map-me.walking .avatar-svg { animation: walk .2s ease-in-out infinite alternate; }
-@keyframes walk { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-14%) rotate(5deg); } }
+/* index.html moves her along the sandy paths. While .walking her legs and arms swing (each one is
+   its own part when the avatar is drawn with walk: true) and she bobs with each step. */
+.map-me { z-index: 3; transform-origin: 50% 100%; scale: var(--depth, 1); }
+.map-me.face-left .avatar-svg { scale: -1 1; }
+.avatar-svg .leg, .avatar-svg .arm { transform-box: fill-box; }
+.avatar-svg .leg { transform-origin: 50% 0%; }
+.avatar-svg .arm-l { transform-origin: 100% 0%; }
+.avatar-svg .arm-r { transform-origin: 0% 0%; }
+.map-me.walking .avatar-svg { animation: step-bob .22s ease-in-out infinite alternate; }
+.map-me.walking .leg-l, .map-me.walking .arm-r { animation: swing .44s ease-in-out infinite alternate; }
+.map-me.walking .leg-r, .map-me.walking .arm-l { animation: swing .44s ease-in-out infinite alternate-reverse; }
+@keyframes swing { from { rotate: -22deg; } to { rotate: 22deg; } }
+@keyframes step-bob { from { transform: translateY(0); } to { transform: translateY(-7%); } }
+/* Arriving on the map: she waves. */
+.map-me.waving .arm-r { animation: wave .35s ease-in-out 4 alternate; }
+@keyframes wave { from { rotate: 0deg; } to { rotate: -150deg; } }
+/* At the door: the building squashes and opens, and she steps inside. */
 .spot.open .spot-img { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes door { 40% { transform: scale(.9, 1.1); } 100% { transform: scale(1.25); filter: drop-shadow(0 0 18px #fff6a8); } }
-.map { transition: transform .55s cubic-bezier(.45, 0, .7, .6); }
-.map.zoom { transform: scale(2.4); }
+@keyframes door { 40% { transform: scale(.9, 1.1); } 100% { transform: scale(1.15); filter: drop-shadow(0 0 18px #fff6a8); } }
+.map-me.inside { transition: scale .4s ease-in, opacity .4s ease-in, translate .4s ease-in; scale: .3; opacity: 0; translate: 0 -40%; }
+.map-me.coming-out { animation: come-out .5s .45s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes come-out { from { scale: .3; opacity: 0; translate: 0 -40%; } }
+
+/* ---------- Flying into a building ---------- */
+/* The map zooms into the door of the place tapped while a circle of that place's colour opens
+   from the door to fill the screen. The island page then opens out of that circle. Going back
+   plays it the other way: the island page shrinks into the door and the map zooms back out.
+   The script at the top of every page sets html.trip-in or html.trip-out on arrival. */
+.map { transition: transform .7s cubic-bezier(.6, 0, .85, .4); }
+.map.zoom { transform: scale(5); }
+.map.zoomed { transition: none; transform: scale(5); }
+.map.unzoom { transition: transform .8s cubic-bezier(.15, .6, .3, 1); }
+.portal { position: fixed; inset: 0; z-index: 9999; background: var(--portal, #fff); pointer-events: none;
+  clip-path: circle(0 at var(--door-x, 50%) var(--door-y, 50%)); animation: portal-open .5s .25s cubic-bezier(.6, 0, .8, .5) forwards; }
+@keyframes portal-open { to { clip-path: circle(150vmax at var(--door-x, 50%) var(--door-y, 50%)); } }
+html.trip-in, html.trip-out { background: var(--trip-colour, #fff); }
+html.trip-in body, html.trip-out body {
+  clip-path: circle(0 at var(--door-x, 18%) var(--door-y, 22%));
+  animation: portal-reveal .65s .05s cubic-bezier(.3, .7, .4, 1) forwards;
+}
+@keyframes portal-reveal { to { clip-path: circle(150vmax at var(--door-x, 18%) var(--door-y, 22%)); } }
+html.trip-done body { clip-path: none; animation: none; }
+body.shrinking { transform-origin: var(--door-x, 18%) var(--door-y, 22%); animation: shrink-in .5s cubic-bezier(.6, 0, .8, .4) forwards; }
+@keyframes shrink-in { to { transform: scale(.05); opacity: 0; border-radius: 50%; } }
+html.trip-in { --enter: .35s; }
 
 /* ---------- The living map ---------- */
 /* Clouds drift past, a boat sails by, birds fly over, waves sparkle and the buildings bob. Nothing
@@ -1012,8 +1016,23 @@ html.clouds body::after { content: ''; animation: bank-out-r .8s .12s cubic-bezi
 
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
-  .map-life, .cloud-wipe { display: none; }
-  html.clouds::before, html.clouds body::before, html.clouds body::after { content: none; }
-  .home-map .spot-img, .game-card.burst, .arriving .place-img, .map-me { animation: none !important; transition: none; }
+  .map-life, .portal { display: none; }
+  html.trip-in body, html.trip-out body { clip-path: none; animation: none; }
+  .home-map .spot-img, .game-card.burst, .arriving .place-img, .map-me, .map-me .avatar-svg, .map { animation: none !important; transition: none !important; }
   .game-card.burst::after { content: none; }
 }
+
+/* ---------- Help (💡) ---------- */
+.help-btn { background: #fff4b8; box-shadow: 0 4px 0 #e0b800; }
+.help-btn:disabled { opacity: .4; }
+.hint {
+  max-width: 640px; margin: 10px auto 0; padding: 12px 20px; border-radius: 22px;
+  background: #fffbe0; box-shadow: 0 4px 0 #e0b80055; font-size: clamp(1.05rem, 2.6vw, 1.35rem); font-weight: bold;
+}
+.hint.pop-in { animation: pop .35s ease-out; }
+.choice.taken-away { animation: float-away .7s ease-in forwards; pointer-events: none; }
+@keyframes float-away {
+  30% { transform: translateY(6px) scale(1.05); }
+  100% { transform: translateY(-60px) scale(.6) rotate(-12deg); opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .choice.taken-away { animation: none; opacity: .15; } }

@@ -123,7 +123,9 @@ const Avatar = (() => {
 
   // ---------- Whole avatar ----------
 
-  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true } = {}) => {
+  // walk: true draws each arm and leg as its own part, so they can swing (see "Walking" in the CSS).
+  let walkId = 0;
+  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false } = {}) => {
     const L = { ...Rules.DEFAULT_LOOK, ...look };
     const get = (slot) => (wearing && wearing[slot] ? Rules.item(wearing[slot]) : null);
     const top = get('top') || Rules.item('tee-white');
@@ -143,23 +145,37 @@ const Avatar = (() => {
     const outline = top.dress ? DRESS : TORSO;
     const sleeve = top.dress ? top.colour : top.colour;
 
+    // Legs: bare legs, then trousers or shorts, then shoes. Walking splits them down the middle into a
+    // left and a right leg that swing from the hip. A skirt or dress stays still over the top.
+    const skirted = top.dress || ['skirt', 'tutu'].includes(bottom.style);
+    const legParts = `<rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
+      <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
+      <g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${skirted && walk ? '' : top.dress ? '' : bottomSvg(bottom)}${shoeSvg(shoes)}</g>`;
+    let legs = legParts;
+    if (walk) {
+      walkId += 1;
+      const w = `walk${walkId}`;
+      legs = `<defs><clipPath id="${w}l"><rect x="-20" y="120" width="90" height="100"/></clipPath><clipPath id="${w}r"><rect x="70" y="120" width="90" height="100"/></clipPath></defs>
+      <g class="leg leg-l"><g clip-path="url(#${w}l)">${legParts}</g></g>
+      <g class="leg leg-r"><g clip-path="url(#${w}r)">${legParts}</g></g>
+      ${skirted && !top.dress ? `<g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${bottomSvg(bottom)}</g>` : ''}`;
+    }
+
     const figure = `
       ${back ? picture(back) : ''}
       <g fill="${L.hairColour}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${hair.back || ''}</g>
-      <rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
-      <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
-      <g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${top.dress ? '' : bottomSvg(bottom)}${shoeSvg(shoes)}</g>
-      <line x1="51" y1="101" x2="40" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
-      <line x1="89" y1="101" x2="100" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
-      <line x1="51" y1="101" x2="40" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
-      <line x1="89" y1="101" x2="100" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/>
+      ${legs}
+      <g class="arm arm-l"><line x1="51" y1="101" x2="40" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
+      <line x1="51" y1="101" x2="40" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/></g>
+      <g class="arm arm-r"><line x1="89" y1="101" x2="100" y2="140" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="100" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/></g>
       <path d="${outline}" fill="${top.colour}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
       ${pattern(top, outline)}
-      <line x1="51" y1="101" x2="46" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
-      <line x1="89" y1="101" x2="94" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
-      <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
-      <line x1="89" y1="101" x2="94" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/>
-      ${nails && nails.nails ? nailsSvg(nails) : ''}
+      <g class="arm arm-l"><line x1="51" y1="101" x2="46" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
+      <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/></g>
+      <g class="arm arm-r"><line x1="89" y1="101" x2="94" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
+      <line x1="89" y1="101" x2="94" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/></g>
+      ${nails && nails.nails && !walk ? nailsSvg(nails) : ''}
       <rect x="64" y="80" width="12" height="12" fill="${shade}" stroke="${INK}" stroke-width="2"/>
       <circle cx="44" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/><circle cx="96" cy="61" r="5.5" fill="${shade}" stroke="${INK}" stroke-width="2"/>
       <circle cx="70" cy="58" r="26" fill="${skin}" stroke="${INK}" stroke-width="2.2"/>

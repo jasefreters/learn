@@ -66,6 +66,15 @@ npx wrangler secret put ADMIN_PASSWORD
    that returns one question (see the comment at the top of `js/game.js`).
 2. Add it to the skills list and to a group's `skills` (ES1) or `s1` list.
 3. Add its id to `ES1_SKILLS` or `S1_SKILLS` in `js/rules.js`, then redeploy the server.
+4. Add a help tip for it in `js/hints.js`: a way to think about the question, never the answer.
+   The tests check that no tip names a right answer.
+
+## Help (💡)
+
+Every game has a 💡 button. The first tap reads out a tip from `js/hints.js`. The second tap takes one
+wrong answer away, but only while 3 or more are left, so there are always at least 2 to choose from.
+An answer found after that counts as helped: it doesn't count as right first time, and it goes into
+"Practise my tricky ones".
 
 ## Read aloud (reading rate)
 

@@ -11,10 +11,11 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261223135115">
-  <!-- Arriving by cloud (from the map or an island): start covered, so the clouds can part.
-       And when the browser skips a page-to-page blend, that's fine: don't count it as an error. -->
-  <script>(()=>{let c=false;try{c=Date.now()-Number(sessionStorage.getItem('learn-clouds'))<6000;sessionStorage.removeItem('learn-clouds')}catch(e){}if(c)document.documentElement.classList.add('clouds');['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(c&&t==='pagereveal')v.skipTransition()}))})()</script>
+  <link rel="stylesheet" href="css/styles.css?v=20261223151845">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body>
   <header class="hero" id="hero">
@@ -77,18 +78,18 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261223135115"></script>
-  <script src="js/rules.js?v=20261223135115"></script>
-  <script src="js/sound.js?v=20261223135115"></script>
-  <script src="js/voice.js?v=20261223135115"></script>
-  <script src="js/avatar.js?v=20261223135115"></script>
-  <script src="js/game.js?v=20261223135115"></script>
-  <script src="js/draw.js?v=20261223135115"></script>
-  <script src="js/readings.js?v=20261223135115"></script>
-  <script src="js/skills.js?v=20261223135115"></script>
-  <script src="js/skills-s1.js?v=20261223135115"></script>
-  <script src="js/stories.js?v=20261223135115"></script>
-  <script src="js/words.js?v=20261223135115"></script>
+  <script src="js/config.js?v=20261223151845"></script>
+  <script src="js/rules.js?v=20261223151845"></script>
+  <script src="js/sound.js?v=20261223151845"></script>
+  <script src="js/voice.js?v=20261223151845"></script>
+  <script src="js/avatar.js?v=20261223151845"></script>
+  <script src="js/game.js?v=20261223151845"></script>
+  <script src="js/draw.js?v=20261223151845"></script>
+  <script src="js/readings.js?v=20261223151845"></script>
+  <script src="js/skills.js?v=20261223151845"></script>
+  <script src="js/skills-s1.js?v=20261223151845"></script>
+  <script src="js/stories.js?v=20261223151845"></script>
+  <script src="js/words.js?v=20261223151845"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -204,8 +205,8 @@
       }).join('');
       // Stand the avatar outside the last place visited.
       const at = SPOTS[localStorage.getItem(LAST_PLACE)];
-      const meAt = at ? `left:${standAt(at)[0]}%;top:${standAt(at)[1]}%` : '';
-      const html = spots + `<div class="map-me" aria-hidden="true" style="${meAt}">${Avatar.of(p, { cls: 'avatar-svg' })}</div>`;
+      const [mx, my] = at ? standAt(at) : HOME;
+      const html = spots + `<div class="map-me" aria-hidden="true" style="left:${mx}%;top:${my}%;--depth:${depth(my)}">${Avatar.of(p, { cls: 'avatar-svg', walk: true })}</div>`;
       // Only rebuild when something changed, so the clouds and boat don't jump back to the start.
       if (html === lastMap || document.documentElement.classList.contains('travelling')) return;
       lastMap = html;
@@ -219,6 +220,7 @@
         e.preventDefault();
         travel(spot);
       }));
+      arrive();
     };
 
     // ---------- The living map ----------
@@ -232,10 +234,68 @@
     let lastMap = '';
 
     // ---------- Walking to a place ----------
-    // Tap a place: the avatar walks over to it, the place bounces open, the map zooms in, and the
-    // clouds roll in. On phones (no avatar on the map) the clouds come straight away.
+    // Tap a place: the avatar walks there along the sandy paths, the door opens, she steps inside,
+    // and the map zooms into the door as a circle of that place's colour opens (see "Flying into a
+    // building" in the CSS). Coming back, the map starts zoomed in and pulls back out of the door.
+    // Phones show no avatar on the map, so there it goes straight into the door.
     const LAST_PLACE = 'learn-map-at';
-    const standAt = ([x, y]) => [Math.min(x + 6, 94), Math.min(y + 9, 93)];
+    const HOME = [9, 88]; // on the beach, bottom left
+    const standAt = ([x, y]) => [Math.min(x + 5, 94), Math.min(y + 9, 93)];
+    const depth = (y) => (0.8 + y * 0.0035).toFixed(3); // a little smaller further up the island
+    // The sandy paths, as points on the map (percent) and which points join up.
+    const PATH = { a: [23, 36], b: [37, 25], c: [52, 27], d: [60, 39], e: [73, 42], f: [79, 55], g: [70, 64], h: [53, 66], i: [38, 60], j: [25, 50], k: [46, 48] };
+    const LINKS = ['ab', 'bc', 'cd', 'de', 'ef', 'fg', 'gh', 'hi', 'ij', 'ja', 'ik', 'kd'];
+    const far = (p, q) => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 0.56); // the map is wider than it is tall
+    const nearest = (pt) => Object.keys(PATH).reduce((best, k) => (far(PATH[k], pt) < far(PATH[best], pt) ? k : best));
+    // The shortest way along the paths from one point to another.
+    const route = (from, to) => {
+      const start = nearest(from);
+      const end = nearest(to);
+      if (far(from, to) <= far(from, PATH[start]) + far(PATH[end], to)) return [from, to];
+      const dist = { [start]: 0 };
+      const prev = {};
+      const todo = new Set(Object.keys(PATH));
+      while (todo.size) {
+        const k = [...todo].reduce((m, x) => ((dist[x] ?? Infinity) < (dist[m] ?? Infinity) ? x : m));
+        todo.delete(k);
+        LINKS.filter((l) => l.includes(k)).forEach((l) => {
+          const n = l[0] === k ? l[1] : l[0];
+          const d = dist[k] + far(PATH[k], PATH[n]);
+          if (d < (dist[n] ?? Infinity)) { dist[n] = d; prev[n] = k; }
+        });
+      }
+      const ks = [end];
+      while (ks[0] !== start) ks.unshift(prev[ks[0]]);
+      return [from, ...ks.map((k) => PATH[k]), to];
+    };
+    // Walk along the points, then call done.
+    const walk = (me, points, done) => {
+      const legs = points.slice(1).map((pt, i) => far(points[i], pt));
+      const total = legs.reduce((a, b) => a + b, 0);
+      const secs = Math.min(1.9, Math.max(0.5, total / 34));
+      me.classList.add('walking');
+      let stepAt = 0;
+      const t0 = performance.now();
+      const frame = (now) => {
+        const t = Math.min(1, (now - t0) / (secs * 1000));
+        let d = t * total;
+        let i = 0;
+        while (i < legs.length - 1 && d > legs[i]) { d -= legs[i]; i += 1; }
+        const [x0, y0] = points[i];
+        const [x1, y1] = points[i + 1];
+        const f = legs[i] ? Math.min(1, d / legs[i]) : 1;
+        const x = x0 + (x1 - x0) * f;
+        const y = y0 + (y1 - y0) * f;
+        me.style.left = `${x}%`;
+        me.style.top = `${y}%`;
+        me.style.setProperty('--depth', depth(y));
+        if (Math.abs(x1 - x0) > 0.5) me.classList.toggle('face-left', x1 < x0);
+        if (now - stepAt > 220) { stepAt = now; Sound.play('step'); }
+        if (t < 1) requestAnimationFrame(frame);
+        else { me.classList.remove('walking'); done(); }
+      };
+      requestAnimationFrame(frame);
+    };
     const travel = (spot) => {
       const root = document.documentElement;
       if (root.classList.contains('travelling')) return;
@@ -245,34 +305,67 @@
       const href = spot.getAttribute('href');
       const id = new URL(href, location.href).searchParams.get('id');
       try { localStorage.setItem(LAST_PLACE, id); } catch (e) { /* private mode */ }
+      const place = Topics.area(id);
       const me = document.querySelector('.map-me');
       const map = $('map');
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !me || getComputedStyle(me).display === 'none') {
-        Learn.cloudsGo(href, 150);
+      const [x, y] = SPOTS[id] || [50, 50];
+      // Into the door: it opens, she steps in, and the map zooms into it.
+      const goIn = (wait) => {
+        spot.classList.add('open');
+        if (me && me.classList.contains('walking') === false) me.classList.add('inside');
+        Sound.play('whoosh');
+        const door = spot.querySelector('.spot-img').getBoundingClientRect();
+        setTimeout(() => {
+          map.style.transformOrigin = `${x}% ${y}%`;
+          map.classList.add('zoom');
+        }, 200);
+        Learn.tripGo(href, { kind: 'in', colour: (place && place.colour) || '#fff', x: door.left + door.width / 2, y: door.top + door.height * 0.6, wait });
+      };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
+      if (!me || getComputedStyle(me).display === 'none') { goIn(150); return; }
+      const from = [(me.offsetLeft / map.clientWidth) * 100, (me.offsetTop / map.clientHeight) * 100];
+      walk(me, route(from, standAt([x, y])), () => {
+        me.classList.remove('face-left');
+        goIn(250);
+      });
+    };
+    // Arriving on the map. Back from a place: start zoomed into its door and pull back out, with her
+    // stepping out of the door. Otherwise she gives a little wave.
+    let arrived = false;
+    const arrive = () => {
+      if (arrived) return;
+      arrived = true;
+      const root = document.documentElement;
+      const me = document.querySelector('.map-me');
+      const id = localStorage.getItem(LAST_PLACE);
+      const spot = document.querySelector(`.spot[href="area.html?id=${id}"]`);
+      if (root.classList.contains('trip-out') && spot) {
+        const map = $('map');
+        const [x, y] = SPOTS[id];
+        map.style.transformOrigin = `${x}% ${y}%`;
+        map.classList.add('zoomed');
+        const r = spot.querySelector('.spot-img').getBoundingClientRect();
+        // Measured while zoomed: the door is the middle of the screen's view of it.
+        Learn.doorAt(r.left + r.width / 2, r.top + r.height * 0.6);
+        void map.offsetWidth;
+        requestAnimationFrame(() => {
+          map.classList.remove('zoomed');
+          map.classList.add('unzoom');
+          setTimeout(() => map.classList.remove('unzoom'), 900);
+        });
+        if (me) {
+          me.classList.add('coming-out');
+          setTimeout(() => me.classList.remove('coming-out'), 1100);
+        }
         return;
       }
-      const [x, y] = SPOTS[id] || [50, 50];
-      const [tx, ty] = standAt([x, y]);
-      const fromX = (me.offsetLeft / map.clientWidth) * 100;
-      const far = Math.hypot(tx - fromX, ty - (me.offsetTop / map.clientHeight) * 100) > 3;
-      const walk = far ? 800 : 0;
-      me.classList.toggle('face-left', tx < fromX - 1);
-      if (far) {
-        me.classList.add('walking');
-        me.style.left = `${tx}%`;
-        me.style.top = `${ty}%`;
-        [0, 200, 400, 600].forEach((t) => setTimeout(() => Sound.play('step'), t));
+      if (me) {
+        me.classList.add('waving');
+        setTimeout(() => me.classList.remove('waving'), 1600);
       }
-      setTimeout(() => {
-        me.classList.remove('walking');
-        spot.classList.add('open');
-        map.style.transformOrigin = `${x}% ${y}%`;
-        map.classList.add('zoom');
-      }, walk);
-      Learn.cloudsGo(href, walk + 280);
     };
     // Back on the map with the browser's back button: put everything as it was.
-    window.addEventListener('pageshow', (e) => { if (e.persisted) { lastMap = ''; $('map').classList.remove('zoom'); render(); } });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { lastMap = ''; $('map').classList.remove('zoom', 'zoomed', 'unzoom'); render(); } });
 
     const render = () => {
       const p = Learn.player();

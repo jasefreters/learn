@@ -10,24 +10,25 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261223135115">
-  <!-- Arriving by cloud (from the map or an island): start covered, so the clouds can part.
-       And when the browser skips a page-to-page blend, that's fine: don't count it as an error. -->
-  <script>(()=>{let c=false;try{c=Date.now()-Number(sessionStorage.getItem('learn-clouds'))<6000;sessionStorage.removeItem('learn-clouds')}catch(e){}if(c)document.documentElement.classList.add('clouds');['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(c&&t==='pagereveal')v.skipTransition()}))})()</script>
+  <link rel="stylesheet" href="css/styles.css?v=20261223151845">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="area-page">
-  <script src="js/config.js?v=20261223135115"></script>
-  <script src="js/rules.js?v=20261223135115"></script>
-  <script src="js/sound.js?v=20261223135115"></script>
-  <script src="js/voice.js?v=20261223135115"></script>
-  <script src="js/avatar.js?v=20261223135115"></script>
-  <script src="js/game.js?v=20261223135115"></script>
-  <script src="js/draw.js?v=20261223135115"></script>
-  <script src="js/readings.js?v=20261223135115"></script>
-  <script src="js/skills.js?v=20261223135115"></script>
-  <script src="js/skills-s1.js?v=20261223135115"></script>
-  <script src="js/stories.js?v=20261223135115"></script>
-  <script src="js/words.js?v=20261223135115"></script>
+  <script src="js/config.js?v=20261223151845"></script>
+  <script src="js/rules.js?v=20261223151845"></script>
+  <script src="js/sound.js?v=20261223151845"></script>
+  <script src="js/voice.js?v=20261223151845"></script>
+  <script src="js/avatar.js?v=20261223151845"></script>
+  <script src="js/game.js?v=20261223151845"></script>
+  <script src="js/draw.js?v=20261223151845"></script>
+  <script src="js/readings.js?v=20261223151845"></script>
+  <script src="js/skills.js?v=20261223151845"></script>
+  <script src="js/skills-s1.js?v=20261223151845"></script>
+  <script src="js/stories.js?v=20261223151845"></script>
+  <script src="js/words.js?v=20261223151845"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
@@ -47,9 +48,15 @@
           </div>
           <div class="cards games" id="games"></div>
         </main>`);
-      // Arriving through the clouds, the game cards burst in one by one (see "Games burst in" in the CSS).
+      // Arriving through the door, the page opens out of the big picture, and the game cards burst in
+      // one by one (see "Flying into a building" and "Games burst in" in the CSS).
+      const doorOf = () => {
+        const r = document.querySelector('.place-img').getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.width / 2];
+      };
+      Learn.doorAt(...doorOf());
       let lastGames = '';
-      let burst = document.documentElement.classList.contains('clouds');
+      let burst = document.documentElement.classList.contains('trip-in');
       const render = () => {
         const p = Learn.player();
         if (!p) return;
@@ -89,9 +96,14 @@
       };
       window.addEventListener('learn:update', render);
       render();
-      // The back arrow flies home through the clouds too.
+      // The back arrow: the page shrinks back into the door, and the map zooms back out of it.
       const back = document.querySelector('.bar a[aria-label="Back"]');
-      if (back) back.addEventListener('click', (e) => { e.preventDefault(); Sound.play('tap'); Learn.cloudsGo(back.getAttribute('href')); });
+      if (back) back.addEventListener('click', (e) => {
+        e.preventDefault();
+        Sound.play('whoosh');
+        const [x, y] = doorOf();
+        Learn.tripGo(back.getAttribute('href'), { kind: 'out', colour: '#46c6ea', x, y, shrink: true });
+      });
     }
   </script>
 </body>

@@ -260,20 +260,35 @@ const Learn = (() => {
     document.body.classList.add('leaving');
     setTimeout(() => { location.href = href; }, 300);
   };
-  // Travelling between the map and an island: clouds roll in from both sides, then the next page
-  // opens with them parting (see "Cloud wipe" in the CSS, and the script at the top of each page).
+  // Travelling between the map and a place goes through its door (see "Flying into a building" in
+  // the CSS). tripGo leaves this page: kind 'in' (into a place) or 'out' (back to the map), with the
+  // colour of the page being opened and the door's spot on screen. A circle of that colour opens from
+  // the door, then the next page opens out of it.
   const stillPlease = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cloudsGo = (href, wait = 0) => {
+  const tripGo = (href, { kind = 'in', colour = '#fff', x = innerWidth / 2, y = innerHeight / 2, wait = 0, shrink = false } = {}) => {
+    try { sessionStorage.setItem('learn-trip', JSON.stringify({ t: Date.now() + wait, kind, colour })); } catch (e) { /* private mode */ }
     if (stillPlease()) { location.href = href; return; }
     setTimeout(() => {
-      const wipe = document.createElement('div');
-      wipe.className = 'cloud-wipe';
-      wipe.innerHTML = '<i></i><i></i>';
-      document.body.append(wipe);
-      Sound.play('whoosh');
-      try { sessionStorage.setItem('learn-clouds', String(Date.now())); } catch (e) { /* private mode */ }
-      setTimeout(() => { location.href = href; }, 520);
+      const root = document.documentElement;
+      root.style.setProperty('--door-x', `${x}px`);
+      root.style.setProperty('--door-y', `${y}px`);
+      if (shrink) {
+        root.style.background = colour;
+        document.body.classList.add('shrinking');
+        setTimeout(() => { location.href = href; }, 480);
+        return;
+      }
+      const portal = document.createElement('div');
+      portal.className = 'portal';
+      portal.style.setProperty('--portal', colour);
+      document.body.append(portal);
+      setTimeout(() => { location.href = href; }, 760);
     }, wait);
+  };
+  // Where a door is: put it on this page's arrival circle (html.trip-in / trip-out).
+  const doorAt = (x, y) => {
+    document.documentElement.style.setProperty('--door-x', `${x}px`);
+    document.documentElement.style.setProperty('--door-y', `${y}px`);
   };
   // Sounds on arrival only play if this page is already allowed to make sound. (Otherwise they'd
   // wait and all play at once on the first tap.)
@@ -281,13 +296,16 @@ const Learn = (() => {
   // For the first moments on a page, things arrive one after another (see "Moving between pages" in the CSS).
   const root0 = document.documentElement;
   root0.classList.add('arriving');
-  setTimeout(() => root0.classList.remove('arriving', 'clouds'), 2600);
+  setTimeout(() => root0.classList.remove('arriving'), 2600);
+  setTimeout(() => { root0.classList.remove('trip-in', 'trip-out'); root0.style.removeProperty('background'); }, 900);
   // Coming back with the browser's back button: undo the fade and clouds so the page isn't left blank.
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     document.body.classList.remove('leaving');
     root0.classList.remove('travelling');
-    document.querySelectorAll('.cloud-wipe').forEach((el) => el.remove());
+    root0.style.removeProperty('background');
+    document.body.classList.remove('shrinking');
+    document.querySelectorAll('.portal').forEach((el) => el.remove());
   });
 
   // ---------- Voice ----------
@@ -565,7 +583,9 @@ const Learn = (() => {
           <div class="ask">
             <p class="prompt" id="prompt"></p>
             <button class="round" id="again" aria-label="Hear it again">🔊</button>
+            <button class="round help-btn" id="help" aria-label="Help me" title="Help me">💡</button>
           </div>
+          <p class="hint" id="hint" role="status" hidden></p>
           <div class="show" id="show"></div>
           <div class="choices" id="choices"></div>
         </section>
@@ -576,6 +596,9 @@ const Learn = (() => {
     let current = null;
     let busy = false;
     let missed = false;
+    let helped = false; // a wrong answer was taken away for them
+    let helpStep = 0;
+    let takeAwayTile = null; // set by tap-in-order questions
     let results = [];
 
     const buddy = (mood) => {
@@ -647,6 +670,11 @@ const Learn = (() => {
     const next = () => {
       busy = false;
       missed = false;
+      helped = false;
+      helpStep = 0;
+      takeAwayTile = null;
+      $('hint').hidden = true;
+      $('help').disabled = false;
       clearTimeout(flashTimer);
       buddy(null);
       current = upcoming;
@@ -669,6 +697,7 @@ const Learn = (() => {
           button.innerHTML = choice.html;
           button.setAttribute('aria-label', choice.label);
           button.addEventListener('click', () => answer(button, choice));
+          button.choice = choice;
           return button;
         });
         if (current.lead) {
@@ -785,6 +814,16 @@ const Learn = (() => {
         return button;
       });
       $('choices').replaceChildren(...tiles);
+      // Help: take away one tile that isn't needed (only when there are spare tiles).
+      takeAwayTile = () => {
+        const need = {};
+        o.answer.slice(pos).forEach((v) => { need[v] = (need[v] || 0) + 1; });
+        const free = {};
+        tiles.forEach((b, i) => { if (!b.disabled) free[o.tiles[i].value] = (free[o.tiles[i].value] || 0) + 1; });
+        const spare = tiles.filter((b, i) => !b.disabled && free[o.tiles[i].value] > (need[o.tiles[i].value] || 0));
+        if (!spare.length) return null;
+        return pick(spare);
+      };
     };
 
     const gotIt = (button) => {
@@ -792,8 +831,9 @@ const Learn = (() => {
       hush(); // the right answer is in: stop reading the question
       clearTimeout(flashTimer);
       if (button) button.classList.add('right');
-      results.push(!missed);
-      const note = trickyNote(current._skill || id, current, missed);
+      results.push(!missed && !helped);
+      $('help').disabled = true;
+      const note = trickyNote(current._skill || id, current, missed || helped);
       if (activity.onNote) activity.onNote(note);
       buddy('cheer');
       Sound.play('right');
@@ -817,6 +857,56 @@ const Learn = (() => {
     };
 
     $('again').addEventListener('click', () => { if (current) { Sound.play('tap'); say(speech(), { asked: true }); } });
+
+    // ---------- Help (💡) ----------
+    // Scaffolding that never gives the answer away.
+    //   1st tap: a tip on how to think about it (from js/hints.js), read aloud and shown in a bubble.
+    //   2nd tap: one wrong answer floats away, but only while at least 3 answers are left, so there
+    //            are always 2 or more to choose from. That answer then counts as helped (not right
+    //            first time) and goes into their tricky ones to practise later.
+    //   After that: the tip again.
+    const tipFor = () => {
+      const fallback = typeof HINT_DEFAULT !== 'undefined' ? HINT_DEFAULT : 'Listen to the question again. Look at each answer slowly, then choose.';
+      const h = typeof HINTS !== 'undefined' && HINTS[current._skill || id];
+      if (!h) return fallback;
+      if (typeof h === 'string') return h;
+      const words = `${current.prompt} ${current.say || ''}`;
+      const match = h.find((t) => Array.isArray(t) && new RegExp(t[0], 'i').test(words));
+      return match ? match[1] : h.find((t) => typeof t === 'string') || fallback;
+    };
+    const showTip = (words) => {
+      const el = $('hint');
+      el.textContent = `💡 ${words}`;
+      el.hidden = false;
+      el.classList.remove('pop-in');
+      void el.offsetWidth;
+      el.classList.add('pop-in');
+    };
+    const wrongToTakeAway = () => {
+      if (current.order) return takeAwayTile ? takeAwayTile() : null;
+      const left = [...$('choices').querySelectorAll('button.choice')].filter((b) => !b.disabled);
+      if (left.length < 3) return null;
+      const wrong = left.filter((b) => b.choice && b.choice.key !== current.answer);
+      return wrong.length ? pick(wrong) : null;
+    };
+    $('help').addEventListener('click', () => {
+      if (!current || busy) return;
+      Sound.play('tap');
+      helpStep += 1;
+      const tip = tipFor();
+      const gone = helpStep >= 2 && !helped ? wrongToTakeAway() : null;
+      if (gone) {
+        helped = true;
+        gone.disabled = true;
+        gone.classList.add('taken-away');
+        buddy('cheer');
+        showTip(current.order ? "Let's take one away that you don't need. Now you try!" : "Let's take one away. Now you choose!");
+        say(current.order ? "Let's take one away that you don't need. Now you try!" : "Let's take one away. Now you choose!");
+        return;
+      }
+      showTip(tip);
+      say(tip, { asked: true });
+    });
     showStatus();
     // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
@@ -875,6 +965,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, cloudsGo, soundReady, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, tripGo, doorAt, soundReady, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

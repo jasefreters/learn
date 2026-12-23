@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261214103329">
+  <link rel="stylesheet" href="css/styles.css?v=20261223130828">
 </head>
 <body>
   <header class="hero" id="hero">
@@ -74,17 +74,17 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261214103329"></script>
-  <script src="js/rules.js?v=20261214103329"></script>
-  <script src="js/sound.js?v=20261214103329"></script>
-  <script src="js/voice.js?v=20261214103329"></script>
-  <script src="js/avatar.js?v=20261214103329"></script>
-  <script src="js/game.js?v=20261214103329"></script>
-  <script src="js/draw.js?v=20261214103329"></script>
-  <script src="js/readings.js?v=20261214103329"></script>
-  <script src="js/skills.js?v=20261214103329"></script>
-  <script src="js/skills-s1.js?v=20261214103329"></script>
-  <script src="js/stories.js?v=20261214103329"></script>
+  <script src="js/config.js?v=20261223130828"></script>
+  <script src="js/rules.js?v=20261223130828"></script>
+  <script src="js/sound.js?v=20261223130828"></script>
+  <script src="js/voice.js?v=20261223130828"></script>
+  <script src="js/avatar.js?v=20261223130828"></script>
+  <script src="js/game.js?v=20261223130828"></script>
+  <script src="js/draw.js?v=20261223130828"></script>
+  <script src="js/readings.js?v=20261223130828"></script>
+  <script src="js/skills.js?v=20261223130828"></script>
+  <script src="js/skills-s1.js?v=20261223130828"></script>
+  <script src="js/stories.js?v=20261223130828"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -199,6 +199,8 @@
           <span class="spot-name">${a.title}</span>${badge}</a>`;
       }).join('') + `
         <div class="map-me" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg' })}</div>`;
+      // Back from an island: its big picture shrinks back into this island.
+      Learn.morphBack('place', (id) => document.querySelector(`.spot[href="area.html?id=${id}"] .spot-img`));
       document.querySelectorAll('.spot').forEach((spot) => spot.addEventListener('click', (e) => {
         e.preventDefault();
         Learn.sayThenGo(spot, spot.dataset.name, spot.getAttribute('href'));

@@ -860,3 +860,53 @@ body.full-shell { margin: 0; padding: 0; overflow: hidden; background: #000; }
 .icon-btn.tricky-btn { background: #ffe1ec; font-size: 2rem; }
 .icon-btn.tricky-btn[hidden] { display: none; }
 .gift.tricky { padding: 2px 9px; background: #e65100; animation: none; }
+
+/* ---------- Moving between pages ---------- */
+/* Newer browsers (iPadOS 18.2+, Chrome) blend each page into the next. The island tapped on the
+   map grows into the big picture on its page ('place'), and a game card opens up into the game
+   board ('game'). Going back plays it in reverse. */
+@view-transition { navigation: auto; }
+.place-img { view-transition-name: place; }
+.game-page .board { view-transition-name: game; }
+::view-transition-group(place), ::view-transition-group(game) {
+  animation-duration: .55s;
+  animation-timing-function: cubic-bezier(.3, 1.25, .5, 1);
+}
+::view-transition-group(game) { animation-duration: .45s; }
+::view-transition-old(game), ::view-transition-new(game) { height: 100%; object-fit: fill; }
+::view-transition-old(root) { animation: .3s ease-in both page-out; }
+::view-transition-new(root) { animation: .4s ease-out both page-in; }
+@keyframes page-out { to { opacity: 0; transform: scale(1.04); } }
+@keyframes page-in { from { opacity: 0; transform: scale(.97); } }
+
+/* Every page: things arrive one after another instead of all at once. */
+.arriving .place-hero > div { animation: rise .4s .15s both; }
+.arriving .games .game-card { animation: card-in .45s both cubic-bezier(.3, 1.4, .5, 1); }
+.games .game-card:nth-child(1) { animation-delay: .18s; }
+.games .game-card:nth-child(2) { animation-delay: .24s; }
+.games .game-card:nth-child(3) { animation-delay: .30s; }
+.games .game-card:nth-child(4) { animation-delay: .36s; }
+.games .game-card:nth-child(5) { animation-delay: .42s; }
+.games .game-card:nth-child(n+6) { animation-delay: .48s; }
+.games .game-card.chosen { animation: hop .45s 2; }
+@keyframes card-in { from { opacity: 0; transform: translateY(24px) scale(.85); } }
+.arriving .home-map .spot { animation: spot-in .5s both cubic-bezier(.3, 1.4, .5, 1); }
+.home-map .spot:nth-child(2n) { animation-delay: .06s; }
+.home-map .spot:nth-child(3n) { animation-delay: .12s; }
+@keyframes spot-in { from { opacity: 0; translate: 0 18px; scale: .8; } }
+.arriving .game-page .buddy { animation: pop .5s .2s both; }
+
+/* Older browsers: a quick zoom towards what was tapped as the page fades. */
+body.leaving {
+  transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
+  animation: zoom-away .3s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes zoom-away { to { transform: scale(1.5); opacity: 0; } }
+@supports not (view-transition-name: none) {
+  .arriving main { animation: page-in .35s ease-out both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

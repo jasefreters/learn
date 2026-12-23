@@ -217,14 +217,54 @@ const Learn = (() => {
   const face = (p) => `<span class="face">${Avatar.of(p, { cls: 'avatar-svg mini', withPet: false })}</span>`;
   const icon = (name, alt = '') => `<img class="ui-icon" src="img/ui/${name}.png" alt="${alt}">`;
 
-  // Tap something for pre-readers: it makes a sound, says its name, then goes.
-  // Opens a place or game. Only a short pop and bounce first, so it feels instant.
+  // Moving between pages. Newer browsers (iPadOS 18.2+, Chrome) blend one page into the next:
+  // the island you tap grows into the big picture on its island page, and a game card opens
+  // up into the game. The pair share a "morph" name: 'place' (island) or 'game' (game card).
+  // Older browsers get a quick zoom-and-fade instead of a hard jump.
+  const canMorph = typeof window.CSSViewTransitionRule !== 'undefined';
+  const MORPH_KEY = 'learn-morph';
+  const morphs = () => { try { return JSON.parse(sessionStorage.getItem(MORPH_KEY)) || {}; } catch (e) { return {}; } };
+  // Give el the morph name, taking it off anything else on this page that has it.
+  const morph = (el, name) => {
+    if (!el) return;
+    document.querySelectorAll(`[data-morph="${name}"]`).forEach((o) => { o.style.viewTransitionName = ''; o.removeAttribute('data-morph'); });
+    el.style.viewTransitionName = name;
+    el.dataset.morph = name;
+  };
+  // On the map or an island page: name the island or card the child just came back from,
+  // so the big picture shrinks back into it.
+  const morphBack = (name, find) => {
+    const id = morphs()[name];
+    if (id) morph(find(id), name);
+  };
+  // Tap something for pre-readers: it makes a sound, then goes. Opens a place or game.
+  // Only a short pop and bounce first, so it feels instant.
   // (`words` was spoken here, but leaving the page cut it off, and waiting for it was slow.)
-  const sayThenGo = (el, words, href) => {
+  const sayThenGo = (el, words, href, name) => {
     Sound.play('pop');
     el.classList.add('chosen');
-    setTimeout(() => { location.href = href; }, 180);
+    const kind = name || (el.classList.contains('spot') ? 'place' : el.classList.contains('game-card') ? 'game' : '');
+    if (kind) {
+      morph(kind === 'place' ? el.querySelector('.spot-img') : el, kind);
+      const id = new URL(href, location.href).searchParams.get(kind === 'place' ? 'id' : 'skill');
+      try { sessionStorage.setItem(MORPH_KEY, JSON.stringify({ ...morphs(), [kind]: id })); } catch (e) { /* private mode */ }
+    }
+    if (canMorph || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTimeout(() => { location.href = href; }, 160);
+      return;
+    }
+    // Older browsers: zoom towards what was tapped while the page fades.
+    const box = el.getBoundingClientRect();
+    document.documentElement.style.setProperty('--zoom-x', `${box.left + box.width / 2}px`);
+    document.documentElement.style.setProperty('--zoom-y', `${box.top + box.height / 2 + window.scrollY}px`);
+    document.body.classList.add('leaving');
+    setTimeout(() => { location.href = href; }, 300);
   };
+  // For the first moment on a page, things arrive one after another (see "Moving between pages" in the CSS).
+  document.documentElement.classList.add('arriving');
+  setTimeout(() => document.documentElement.classList.remove('arriving'), 1200);
+  // Coming back with the browser's back button: undo the fade so the page isn't left blank.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
 
   // ---------- Voice ----------
 
@@ -808,6 +848,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

@@ -329,12 +329,15 @@ const Learn = (() => {
     return cover;
   };
 
-  // ---------- No zooming ----------
-  // iPads ignore "user-scalable=no", so pinches are stopped here (double-tap zoom is
-  // stopped by touch-action in the CSS). Small fingers pinch by accident all the time.
-  ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
-  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-  document.addEventListener('touchend', (e) => { if (e.touches.length > 0) e.preventDefault(); }, { passive: false });
+  // ---------- No zooming in games ----------
+  // Small fingers pinch by accident, so games and reading don't zoom. Every other page does, for anyone who
+  // needs bigger text. iPads ignore "user-scalable=no", so pinches are stopped here (double-tap zoom is
+  // stopped by touch-action in the CSS).
+  if (/\/(play|read)\.html$/.test(location.pathname)) {
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchend', (e) => { if (e.touches.length > 0) e.preventDefault(); }, { passive: false });
+  }
 
   // ---------- Full screen ----------
   // Browsers leave full screen whenever a new page opens. So when full screen starts, this page

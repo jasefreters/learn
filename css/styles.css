@@ -476,10 +476,11 @@ body.home-map { background: linear-gradient(#8fe3f7, #46c6ea) fixed !important; 
   display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--ink);
   transition: transform .2s;
 }
-.spot-img { width: 100%; filter: drop-shadow(0 6px 3px #1d4d2a55); transition: transform .2s; }
-.spot:hover .spot-img, .spot:focus-visible .spot-img { transform: translateY(-6px) scale(1.06); }
-.spot.chosen .spot-img { animation: hop .5s 2; }
-.spot.fresh .spot-img { animation: glow 2.2s ease-in-out infinite; }
+.spot-img { width: 100%; filter: drop-shadow(0 6px 3px #1d4d2a55); }
+.spot .place-art { transition: transform .2s; }
+.spot:hover .place-art, .spot:focus-visible .place-art { transform: translateY(-6px) scale(1.06); }
+.spot.chosen .place-art { animation: hop .5s 2; }
+.spot.fresh .place-art { animation: glow 2.2s ease-in-out infinite; }
 .spot-name {
   margin-top: -8px; padding: 4px 12px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #2d2a4a33;
   font-weight: bold; font-size: clamp(.7rem, 1.35vw, 1.05rem); text-align: center; white-space: nowrap;
@@ -695,7 +696,7 @@ button, a, .choice, .word, .spot, .game-card { touch-action: manipulation; -webk
 body { padding-bottom: env(safe-area-inset-bottom); }
 /* Hover wobbles only where there's a mouse; on touch they "stick" after a tap. */
 @media (hover: none) {
-  a.card:hover, .game-card:hover, .icon-btn:hover, .spot:hover .spot-img { transform: none; }
+  a.card:hover, .game-card:hover, .icon-btn:hover, .spot:hover .place-art { transform: none; }
   .choice:hover { border-color: transparent; }
 }
 
@@ -757,7 +758,8 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 720px) {
   .map { container-type: normal; aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 14px; border-radius: 28px; }
   .spot { position: relative; left: auto !important; top: auto !important; width: auto; transform: none; padding: 10px 6px 12px; border-radius: 24px; background: #ffffffd9; box-shadow: 0 4px 0 #1a7fa433; }
-  .spot-img { width: auto; max-width: 80%; height: 96px; max-height: none; object-fit: contain; }
+  .spot-img { width: auto; max-width: 100%; height: 96px; max-height: none; object-fit: contain; }
+  .spot .place-art { max-width: 80%; }
   .spot-name { margin-top: 4px; font-size: .95rem; white-space: normal; }
   .spot-badge { top: 6px; right: 6px; }
   .spot-badge.new { width: 30px; height: 30px; font-size: 1rem; }
@@ -918,7 +920,7 @@ body.leaving {
 .map-me.waving .arm-r { animation: wave .35s ease-in-out 4 alternate; }
 @keyframes wave { from { rotate: 0deg; } to { rotate: -150deg; } }
 /* At the door: the building squashes and opens, and she steps inside. */
-.spot.open .spot-img { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.spot.open .place-art { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes door { 40% { transform: scale(.9, 1.1); } 100% { transform: scale(1.15); filter: drop-shadow(0 0 18px #fff6a8); } }
 .map-me.inside { transition: scale .4s ease-in, opacity .4s ease-in, translate .4s ease-in; scale: .3; opacity: 0; translate: 0 -40%; }
 .map-me.coming-out { animation: come-out .5s .45s cubic-bezier(.3, 1.4, .5, 1) both; }
@@ -975,12 +977,12 @@ html.trip-in { --enter: .35s; }
 @keyframes fly { from { left: -10%; translate: 0 0; } 30% { translate: 0 -40%; } 45% { left: 110%; translate: 0 10%; } to { left: 110%; } }
 .glint { width: 2.6%; aspect-ratio: 2 / 1; border-top: 3px solid #fff; border-radius: 50% 50% 0 0; opacity: 0; animation: lap 3.4s ease-in-out infinite; }
 @keyframes lap { 30% { opacity: .9; translate: 30% 0; } 60% { opacity: 0; translate: 70% 0; } }
-.home-map .spot-img { animation: bob 3.2s ease-in-out infinite; }
-.home-map .spot:nth-of-type(2n) .spot-img { animation-delay: -1.1s; }
-.home-map .spot:nth-of-type(3n) .spot-img { animation-delay: -2.2s; }
-.home-map .spot.fresh .spot-img { animation: glow 2.2s ease-in-out infinite; }
-.home-map .spot.chosen .spot-img { animation: hop .5s 2; }
-.home-map .spot.chosen.open .spot-img { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.home-map .place-art { animation: bob 3.2s ease-in-out infinite; }
+.home-map .spot:nth-of-type(2n) .place-art { animation-delay: -1.1s; }
+.home-map .spot:nth-of-type(3n) .place-art { animation-delay: -2.2s; }
+.home-map .spot.fresh .place-art { animation: glow 2.2s ease-in-out infinite; }
+.home-map .spot.chosen .place-art { animation: hop .5s 2; }
+.home-map .spot.chosen.open .place-art { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes bob { 50% { translate: 0 -5px; } }
 .arriving .home-map .spot { animation: spot-in .5s both cubic-bezier(.3, 1.4, .5, 1); }
 .home-map .spot:nth-of-type(2n) { animation-delay: .06s; }
@@ -990,7 +992,7 @@ html.trip-in { --enter: .35s; }
 
 /* ---------- Games burst in ---------- */
 /* Arriving on an island: the picture wiggles hello and each game card drops in with a sparkle. */
-.arriving .place-img { animation: hello 1s var(--enter) both; }
+.arriving .place-hero .place-art { animation: hello 1s var(--enter) both; }
 @keyframes hello {
   0% { transform: scale(.4) rotate(-10deg); opacity: 0; }
   35% { transform: scale(1.15) rotate(6deg); opacity: 1; }
@@ -1014,11 +1016,112 @@ html.trip-in { --enter: .35s; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(45deg); }
 }
 
+/* ---------- Buildings come alive ---------- */
+/* js/places.js lays small moving parts over each building. The picture and its parts share one
+   grid cell, so the parts line up with the picture at any size. Tapping a building gets them excited. */
+.place-art { position: relative; display: inline-grid; width: max-content; max-width: 100%; }
+.place-art > * { grid-area: 1 / 1; }
+.life { position: relative; pointer-events: none; }
+.life > * { position: absolute; display: block; pointer-events: none; }
+.life .bit { inset: 0; width: 100%; height: 100%; }
+/* A round piece of the picture turning on the spot: the spinner wheel, the sweets. */
+.life .spin { transform-origin: var(--cx) var(--cy); animation: turn 14s linear infinite; }
+.life .spin.other { animation-direction: reverse; animation-duration: 10s; }
+.place-patterns-sharing .spin { animation-duration: 7s; }
+.spot.chosen .spin, .place-hero .spin.wheel-go { animation-duration: .7s; }
+@keyframes turn { to { rotate: 360deg; } }
+/* The graph's bars grow and shrink, one after another. */
+.life .grow { transform-origin: 50% var(--base); animation: bar-grow 3.6s ease-in-out infinite; animation-delay: calc(var(--n) * .35s); }
+@keyframes bar-grow { 0%, 45%, 100% { scale: 1 1; } 20% { scale: 1 1.28; } }
+/* Eyes blink now and then (each set at its own time). */
+.life .lid { transform-origin: 50% 0; scale: 1 0; animation: blink 4.6s infinite; animation-delay: calc(var(--n) * 1.3s + .8s); }
+@keyframes blink { 0%, 92%, 100% { scale: 1 0; } 95% { scale: 1 1; } }
+.spot.chosen .lid { animation: wink .25s 2; }
+@keyframes wink { 50% { scale: 1 1; } }
+/* Chimney smoke. */
+.life .smoke {
+  width: 15%; aspect-ratio: 1; margin: -7.5% 0 0 -7.5%; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 1px #2d2a4a22; opacity: 0; animation: puff 3.6s ease-out infinite;
+}
+.life .smoke.s2 { animation-delay: 1.2s; }
+.life .smoke.s3 { animation-delay: 2.4s; }
+@keyframes puff { 0% { opacity: 0; translate: 0 0; scale: .4; } 15% { opacity: .95; } 100% { opacity: 0; translate: 40% -380%; scale: 1.6; } }
+/* Abacus beads slide across, one row after another, as if counting. */
+.life .bead {
+  left: 64%; width: 7%; aspect-ratio: 1; margin: -3.5% 0 0 -3.5%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffffcc 0 18%, transparent 22%), var(--c); box-shadow: 0 0 0 1.5px #2d2a4a;
+  animation: slide-bead 7.2s ease-in-out infinite; animation-delay: calc(var(--n) * 1.2s);
+}
+@keyframes slide-bead { 0%, 8% { left: 64%; opacity: 0; } 10% { opacity: 1; } 16%, 40% { left: 83%; } 48%, 100% { left: 64%; opacity: 1; } 49% { opacity: 0; } }
+/* Letters float up out of the open book. */
+.life .letter {
+  top: 74%; font: bold clamp(.75rem, 2cqw, 1.9rem) / 1 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif;
+  color: #e85d75; -webkit-text-stroke: .5px #fff; opacity: 0; animation: float-up 4.8s ease-out infinite; animation-delay: calc(var(--n) * 1.6s);
+}
+.life .letter:nth-child(3n) { color: #3a86ff; }
+.life .letter:nth-child(3n + 1) { color: #2a9d5c; }
+@keyframes float-up { 0% { opacity: 0; translate: 0 0; rotate: -10deg; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -320%; rotate: 12deg; } }
+.place-hero .life .letter { font-size: 1.4rem; }
+/* The lighthouse: its lamp glows and a beam sweeps round. */
+.life .lamp {
+  left: 50%; top: 33%; width: 26%; aspect-ratio: 1; margin: -13% 0 0 -13%; border-radius: 50%;
+  background: radial-gradient(circle, #fff8c4 0 30%, #ffe56a88 45%, transparent 70%); animation: lamp 2.4s ease-in-out infinite;
+}
+@keyframes lamp { 50% { scale: 1.8; opacity: .7; } }
+.life .beam {
+  left: 50%; top: 33%; width: 520%; height: 26%; margin-top: -13%; transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fffbd0ee, #fff6a800 90%); clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
+  animation: sweep 4.8s linear infinite; mix-blend-mode: screen;
+}
+.life .beam.back { animation-delay: -2.4s; }
+@keyframes sweep { 0% { scale: 1 1; opacity: 0; } 10% { opacity: .9; } 40% { opacity: .9; } 50% { scale: -1 1; opacity: 0; } 100% { scale: -1 1; opacity: 0; } }
+.spot.chosen .beam { animation-duration: 1.2s; }
+/* Flags wave on top of the castle's towers. */
+.life .flag {
+  width: 1.2%; height: 16%; margin: -16% 0 0 -.6%; background: #6d4c41; border-radius: 2px;
+}
+.life .flag::after {
+  content: ''; position: absolute; left: 100%; top: 0; width: 900%; height: 45%; background: var(--c);
+  clip-path: polygon(0 0, 100% 50%, 0 100%); transform-origin: 0 50%; animation: wave-flag 1.1s ease-in-out infinite alternate;
+  animation-delay: calc(var(--n) * -.3s);
+}
+@keyframes wave-flag { from { scale: 1 1; skew: 0 8deg; } to { scale: .75 1; skew: 0 -10deg; } }
+/* The library's star twinkles and its windows glow. */
+.life .glow-star {
+  left: 50%; top: 6%; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%;
+  background: radial-gradient(circle, #fff6a8cc, transparent 65%); animation: lamp 3s ease-in-out infinite;
+}
+.life .twinkle {
+  color: #ffd23f; font-size: clamp(.5rem, 1.3cqw, 1.2rem); text-shadow: 0 0 4px #fff; opacity: 0;
+  animation: twinkle 2.6s ease-in-out infinite; animation-delay: calc(var(--n) * .8s);
+}
+.place-hero .life .twinkle { font-size: 1.1rem; }
+@keyframes twinkle { 0%, 100% { opacity: 0; scale: .3; rotate: 0deg; } 50% { opacity: 1; scale: 1.2; rotate: 90deg; } }
+.life .window-glow {
+  width: 22%; aspect-ratio: 1; margin: -11% 0 0 -11%; border-radius: 50%;
+  background: radial-gradient(circle, #fff3b0aa, transparent 65%); animation: lamp 4s ease-in-out infinite;
+}
+.life .window-glow.w2 { animation-delay: -2s; }
+/* Butterflies and a bee visit the flower garden. */
+.life .flutter { font-size: clamp(.6rem, 1.5cqw, 1.5rem); line-height: 1; }
+.place-hero .life .flutter { font-size: 1.4rem; }
+.life .f1 { animation: flit-a 9s ease-in-out infinite; }
+.life .f2 { animation: flit-b 11s ease-in-out infinite; }
+.life .bee { animation: flit-c 7s ease-in-out infinite; }
+@keyframes flit-a { 0%, 100% { left: 10%; top: 20%; } 25% { left: 45%; top: -10%; } 50% { left: 80%; top: 25%; } 75% { left: 40%; top: 50%; } }
+@keyframes flit-b { 0%, 100% { left: 75%; top: 60%; } 30% { left: 30%; top: 55%; } 60% { left: 15%; top: 5%; } 80% { left: 60%; top: -5%; } }
+@keyframes flit-c { 0%, 100% { left: 50%; top: 40%; } 20% { left: 30%; top: 15%; } 40% { left: 60%; top: 10%; } 60% { left: 70%; top: 45%; } 80% { left: 35%; top: 45%; } }
+/* The clock tower ticks from side to side, and the block tower gives a happy wobble now and then. */
+.home-map .spot .place-heavy-time > img, .home-map .spot .place-heavy-time > .life { animation: tick-tock 2s steps(2, jump-none) infinite; transform-origin: 50% 100%; }
+@keyframes tick-tock { 0% { rotate: -2deg; } 100% { rotate: 2deg; } }
+.home-map .spot .place-put-together > img, .home-map .spot .place-put-together > .life { animation: jiggle 5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes jiggle { 0%, 80%, 100% { scale: 1 1; } 85% { scale: 1.06 .92; } 90% { scale: .96 1.05; } 95% { scale: 1.02 .98; } }
+
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
-  .map-life, .portal { display: none; }
+  .map-life, .portal, .life { display: none; }
   html.trip-in body, html.trip-out body { clip-path: none; animation: none; }
-  .home-map .spot-img, .game-card.burst, .arriving .place-img, .map-me, .map-me .avatar-svg, .map { animation: none !important; transition: none !important; }
+  .home-map .place-art, .game-card.burst, .arriving .place-hero .place-art, .map-me, .map-me .avatar-svg, .map { animation: none !important; transition: none !important; }
   .game-card.burst::after { content: none; }
 }
 

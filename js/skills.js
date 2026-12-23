@@ -806,10 +806,11 @@ const Topics = (() => {
     ] },
     { title: 'Reading', emoji: '📖', colour: '#f3e8ff', areas: [
       { id: 'letters-sounds', title: 'Letters & Reading', emoji: '🔤', syllabus: 'Phonic knowledge · Reading fluency', colour: '#e4c1f9',
-        skills: ['letters', 'read-0', 'read-1', 'read-2', 'read-3'], s1: ['read-4', 'read-5', 'read-6', 'read-7'] },
+        skills: ['letters', 'rhyme', 'read-0', 'read-1', 'read-2', 'read-3'],
+        s1: ['read-4', 'read-5', 'read-6', 'read-7', 'rhyme-s1', 'beats-s1', 'badge-s1', 'builder-s1'] },
       { id: 'story-library', title: 'Story Library', emoji: '📚', syllabus: 'Reading comprehension · Print conventions · Spelling · Punctuation', colour: '#ffcfd2',
-        skills: ['picture-match', 'big-little', 'build-word', 'story-time', 'story-order', 'fix-sentence'],
-        s1: ['story-time-s1', 'story-order-s1', 'build-word-s1', 'fix-sentence-s1'] },
+        skills: ['picture-match', 'big-little', 'build-word', 'story-time', 'story-order', 'fix-sentence', 'noun-verb', 'describe'],
+        s1: ['story-time-s1', 'story-order-s1', 'build-word-s1', 'fix-sentence-s1', 'detective-s1', 'same-s1', 'better-s1'] },
     ] },
   ];
 

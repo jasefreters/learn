@@ -341,6 +341,9 @@ a.card:hover, a.card:focus-visible { transform: translateY(-4px) rotate(-1deg); 
 .choices.column { flex-direction: column; }
 .choices.column .choice { min-width: min(560px, 88vw); }
 .choices.tight { gap: 6px; }
+/* A sentence whose words can be tapped */
+.choices.in-line { gap: 10px; }
+.choices.in-line .choice { min-width: 76px; min-height: 76px; padding: 8px 16px; border-radius: 20px; }
 .lead { font-size: 3.4rem; }
 .choice {
   display: grid;
@@ -791,6 +794,7 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .story-card .say-line { text-align: left; font-size: clamp(1.15rem, 2.6vw, 1.45rem); }
 .say-word { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; border-radius: 8px; cursor: pointer; }
 .say-word:hover, .say-word:focus-visible { background: #fff1a8; }
+.match-sentence .gap { display: inline-block; min-width: 1.6em; margin: 0 2px; border-bottom: 4px solid currentColor; text-align: center; }
 .match-sentence { font-weight: 800; background: #fffdf6; border-radius: 20px; padding: 8px 16px; display: inline-block; }
 
 /* Pictures for Picture Match */
@@ -860,6 +864,10 @@ body.full-shell { margin: 0; padding: 0; overflow: hidden; background: #000; }
 .icon-btn.tricky-btn { background: #ffe1ec; font-size: 2rem; }
 .icon-btn.tricky-btn[hidden] { display: none; }
 .gift.tricky { padding: 2px 9px; background: #e65100; animation: none; }
+
+/* Admin: delete a student */
+.pill.danger { background: #fde7e9; color: #b3261e; box-shadow: 0 3px 0 #b3261e44; }
+.pill.go-pill.danger { background: #c62828; color: #fff; box-shadow: 0 4px 0 #7f1d1d; }
 
 /* ---------- Moving between pages ---------- */
 /* Newer browsers (iPadOS 18.2+, Chrome) blend each page into the next. The island tapped on the

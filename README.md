@@ -31,6 +31,7 @@ Live at https://jasefreters.github.io/learn/
 | `js/rules.js` | Stars, trophies, shop items and prices. **Shared with the server.** |
 | `js/skills.js` | Early Stage 1 games and the groups |
 | `js/skills-s1.js` | Stage 1 games |
+| `js/stories.js`, `js/words.js` | English games: stories and sentences, then rhymes, word types and spelling |
 | `js/draw.js`, `js/avatar.js` | Pictures for questions, and the avatar |
 | `js/game.js` | Sign-in, syncing and the game loop |
 | `js/config.js` | Address of the sync server |
@@ -44,11 +45,12 @@ at https://learn-api.freters.workers.dev. Every change (earn a star, buy a hat) 
 playing at the same time never overwrite each other. If a device is offline, its changes wait and
 are sent when it reconnects.
 
-After changing `js/rules.js` or anything in `server/`, redeploy (needs Node):
+After changing `js/rules.js` or anything in `server/`, redeploy (needs Node). This runs the server's tests first and
+stops if one fails:
 
 ```
 cd server
-npx wrangler deploy
+npm run deploy
 ```
 
 To change the admin password:
@@ -73,6 +75,11 @@ Listening uses OpenAI's Whisper tiny (English, word timings) running **in the br
 Transformers.js (`js/listen.js`); the ~40 MB model downloads once and audio never leaves the device.
 Each reading saves words right, time and words-correct-per-minute; the grown-ups page charts it.
 A round is 3 readings; read 2 well (70% of words for age 4, 80% otherwise) to fill a star.
+
+## Tests
+
+`node --test tests/*.test.js` checks that every game makes questions that can be answered (Node 22 and Playwright with
+Chromium). `cd server && npm test` checks the sync server.
 
 ## After changing js/ or css/
 

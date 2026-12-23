@@ -10,23 +10,24 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261223132351">
-  <!-- Sometimes the browser skips the page-to-page blend. That's fine: don't count it as an error. -->
-  <script>['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(v)[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}))}))</script>
+  <link rel="stylesheet" href="css/styles.css?v=20261223135115">
+  <!-- Arriving by cloud (from the map or an island): start covered, so the clouds can part.
+       And when the browser skips a page-to-page blend, that's fine: don't count it as an error. -->
+  <script>(()=>{let c=false;try{c=Date.now()-Number(sessionStorage.getItem('learn-clouds'))<6000;sessionStorage.removeItem('learn-clouds')}catch(e){}if(c)document.documentElement.classList.add('clouds');['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(c&&t==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="area-page">
-  <script src="js/config.js?v=20261223132351"></script>
-  <script src="js/rules.js?v=20261223132351"></script>
-  <script src="js/sound.js?v=20261223132351"></script>
-  <script src="js/voice.js?v=20261223132351"></script>
-  <script src="js/avatar.js?v=20261223132351"></script>
-  <script src="js/game.js?v=20261223132351"></script>
-  <script src="js/draw.js?v=20261223132351"></script>
-  <script src="js/readings.js?v=20261223132351"></script>
-  <script src="js/skills.js?v=20261223132351"></script>
-  <script src="js/skills-s1.js?v=20261223132351"></script>
-  <script src="js/stories.js?v=20261223132351"></script>
-  <script src="js/words.js?v=20261223132351"></script>
+  <script src="js/config.js?v=20261223135115"></script>
+  <script src="js/rules.js?v=20261223135115"></script>
+  <script src="js/sound.js?v=20261223135115"></script>
+  <script src="js/voice.js?v=20261223135115"></script>
+  <script src="js/avatar.js?v=20261223135115"></script>
+  <script src="js/game.js?v=20261223135115"></script>
+  <script src="js/draw.js?v=20261223135115"></script>
+  <script src="js/readings.js?v=20261223135115"></script>
+  <script src="js/skills.js?v=20261223135115"></script>
+  <script src="js/skills-s1.js?v=20261223135115"></script>
+  <script src="js/stories.js?v=20261223135115"></script>
+  <script src="js/words.js?v=20261223135115"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
@@ -46,12 +47,15 @@
           </div>
           <div class="cards games" id="games"></div>
         </main>`);
+      // Arriving through the clouds, the game cards burst in one by one (see "Games burst in" in the CSS).
+      let lastGames = '';
+      let burst = document.documentElement.classList.contains('clouds');
       const render = () => {
         const p = Learn.player();
         if (!p) return;
         Learn.fillBar();
         const ids = p.stage === 'S1' ? area.s1 || [] : area.skills;
-        document.getElementById('games').innerHTML = ids.map((id) => {
+        const html = ids.map((id) => {
           const s = Topics.SKILLS[id];
           const stars = p.activityStars[id] || 0;
           const done = Rules.isDone(p, id);
@@ -63,6 +67,19 @@
             <span class="game-name">${Learn.esc(s.title)}</span>
             <span class="slots">${Learn.starSlots(stars)}</span></a>`;
         }).join('');
+        // Only rebuild when something changed, so a card isn't redrawn halfway through bursting in.
+        if (html === lastGames) return;
+        lastGames = html;
+        document.getElementById('games').innerHTML = html;
+        if (burst) {
+          burst = false;
+          const enter = 400;
+          document.querySelectorAll('.game-card').forEach((card, i) => {
+            card.classList.add('burst');
+            card.style.setProperty('--i', i);
+            if (Learn.soundReady()) setTimeout(() => Sound.play('pop'), enter + 350 + i * 100);
+          });
+        }
         // Back from a game: it closes up into its card.
         Learn.morphBack('game', (gid) => document.querySelector(`.game-card[href$="?skill=${gid}"]`));
         document.querySelectorAll('.game-card').forEach((card) => card.addEventListener('click', (e) => {
@@ -72,6 +89,9 @@
       };
       window.addEventListener('learn:update', render);
       render();
+      // The back arrow flies home through the clouds too.
+      const back = document.querySelector('.bar a[aria-label="Back"]');
+      if (back) back.addEventListener('click', (e) => { e.preventDefault(); Sound.play('tap'); Learn.cloudsGo(back.getAttribute('href')); });
     }
   </script>
 </body>

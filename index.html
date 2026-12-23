@@ -11,9 +11,10 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261223132351">
-  <!-- Sometimes the browser skips the page-to-page blend. That's fine: don't count it as an error. -->
-  <script>['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(v)[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}))}))</script>
+  <link rel="stylesheet" href="css/styles.css?v=20261223135115">
+  <!-- Arriving by cloud (from the map or an island): start covered, so the clouds can part.
+       And when the browser skips a page-to-page blend, that's fine: don't count it as an error. -->
+  <script>(()=>{let c=false;try{c=Date.now()-Number(sessionStorage.getItem('learn-clouds'))<6000;sessionStorage.removeItem('learn-clouds')}catch(e){}if(c)document.documentElement.classList.add('clouds');['pagereveal','pageswap'].forEach((t)=>addEventListener(t,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(c&&t==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body>
   <header class="hero" id="hero">
@@ -76,18 +77,18 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261223132351"></script>
-  <script src="js/rules.js?v=20261223132351"></script>
-  <script src="js/sound.js?v=20261223132351"></script>
-  <script src="js/voice.js?v=20261223132351"></script>
-  <script src="js/avatar.js?v=20261223132351"></script>
-  <script src="js/game.js?v=20261223132351"></script>
-  <script src="js/draw.js?v=20261223132351"></script>
-  <script src="js/readings.js?v=20261223132351"></script>
-  <script src="js/skills.js?v=20261223132351"></script>
-  <script src="js/skills-s1.js?v=20261223132351"></script>
-  <script src="js/stories.js?v=20261223132351"></script>
-  <script src="js/words.js?v=20261223132351"></script>
+  <script src="js/config.js?v=20261223135115"></script>
+  <script src="js/rules.js?v=20261223135115"></script>
+  <script src="js/sound.js?v=20261223135115"></script>
+  <script src="js/voice.js?v=20261223135115"></script>
+  <script src="js/avatar.js?v=20261223135115"></script>
+  <script src="js/game.js?v=20261223135115"></script>
+  <script src="js/draw.js?v=20261223135115"></script>
+  <script src="js/readings.js?v=20261223135115"></script>
+  <script src="js/skills.js?v=20261223135115"></script>
+  <script src="js/skills-s1.js?v=20261223135115"></script>
+  <script src="js/stories.js?v=20261223135115"></script>
+  <script src="js/words.js?v=20261223135115"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -187,7 +188,7 @@
       // One landmark per group (only the games for this player's age group).
       const stageIds = (area) => (p.stage === 'S1' ? area.s1 || [] : area.skills);
       const areas = Topics.STRANDS.flatMap((s) => s.areas).filter((a) => stageIds(a).length);
-      $('map').innerHTML = areas.map((a) => {
+      const spots = areas.map((a) => {
         const ids = stageIds(a);
         const done = ids.filter((id) => Rules.isDone(p, id)).length;
         const started = ids.some((id) => p.activityStars[id]);
@@ -200,15 +201,78 @@
             style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           <img class="spot-img" src="img/places/${a.id}.png" alt="">
           <span class="spot-name">${a.title}</span>${badge}</a>`;
-      }).join('') + `
-        <div class="map-me" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg' })}</div>`;
-      // Back from an island: its big picture shrinks back into this island.
-      Learn.morphBack('place', (id) => document.querySelector(`.spot[href="area.html?id=${id}"] .spot-img`));
+      }).join('');
+      // Stand the avatar outside the last place visited.
+      const at = SPOTS[localStorage.getItem(LAST_PLACE)];
+      const meAt = at ? `left:${standAt(at)[0]}%;top:${standAt(at)[1]}%` : '';
+      const html = spots + `<div class="map-me" aria-hidden="true" style="${meAt}">${Avatar.of(p, { cls: 'avatar-svg' })}</div>`;
+      // Only rebuild when something changed, so the clouds and boat don't jump back to the start.
+      if (html === lastMap || document.documentElement.classList.contains('travelling')) return;
+      lastMap = html;
+      $('map').innerHTML = MAP_LOW + html + MAP_HIGH;
+      // Carry on where the drifting things were (as if they had kept moving while away).
+      document.querySelectorAll('.map-life i').forEach((el) => {
+        const secs = parseFloat(getComputedStyle(el).animationDuration) || 0;
+        if (secs > 10) el.style.animationDelay = `-${(Date.now() / 1000) % secs}s`;
+      });
       document.querySelectorAll('.spot').forEach((spot) => spot.addEventListener('click', (e) => {
         e.preventDefault();
-        Learn.sayThenGo(spot, spot.dataset.name, spot.getAttribute('href'));
+        travel(spot);
       }));
     };
+
+    // ---------- The living map ----------
+    // Below the landmarks: waves sparkling on the sea and a boat. Above: drifting clouds and birds.
+    const WAVES = [[3, 30], [95, 18], [96, 64], [5, 80], [48, 95], [28, 4], [74, 3], [88, 92], [2, 55], [65, 97]];
+    const MAP_LOW = `<div class="map-life low" aria-hidden="true">${WAVES.map(([x, y], i) =>
+      `<i class="glint" style="left:${x}%;top:${y}%;animation-delay:${(i * 0.7) % 3.4}s"></i>`).join('')}
+      <i class="boat">⛵</i></div>`;
+    const MAP_HIGH = `<div class="map-life high" aria-hidden="true">
+      <i class="mcloud c1"></i><i class="mcloud c2"></i><i class="mcloud c3"></i><i class="birds"><b></b><b></b><b></b></i></div>`;
+    let lastMap = '';
+
+    // ---------- Walking to a place ----------
+    // Tap a place: the avatar walks over to it, the place bounces open, the map zooms in, and the
+    // clouds roll in. On phones (no avatar on the map) the clouds come straight away.
+    const LAST_PLACE = 'learn-map-at';
+    const standAt = ([x, y]) => [Math.min(x + 6, 94), Math.min(y + 9, 93)];
+    const travel = (spot) => {
+      const root = document.documentElement;
+      if (root.classList.contains('travelling')) return;
+      root.classList.add('travelling');
+      Sound.play('pop');
+      spot.classList.add('chosen');
+      const href = spot.getAttribute('href');
+      const id = new URL(href, location.href).searchParams.get('id');
+      try { localStorage.setItem(LAST_PLACE, id); } catch (e) { /* private mode */ }
+      const me = document.querySelector('.map-me');
+      const map = $('map');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !me || getComputedStyle(me).display === 'none') {
+        Learn.cloudsGo(href, 150);
+        return;
+      }
+      const [x, y] = SPOTS[id] || [50, 50];
+      const [tx, ty] = standAt([x, y]);
+      const fromX = (me.offsetLeft / map.clientWidth) * 100;
+      const far = Math.hypot(tx - fromX, ty - (me.offsetTop / map.clientHeight) * 100) > 3;
+      const walk = far ? 800 : 0;
+      me.classList.toggle('face-left', tx < fromX - 1);
+      if (far) {
+        me.classList.add('walking');
+        me.style.left = `${tx}%`;
+        me.style.top = `${ty}%`;
+        [0, 200, 400, 600].forEach((t) => setTimeout(() => Sound.play('step'), t));
+      }
+      setTimeout(() => {
+        me.classList.remove('walking');
+        spot.classList.add('open');
+        map.style.transformOrigin = `${x}% ${y}%`;
+        map.classList.add('zoom');
+      }, walk);
+      Learn.cloudsGo(href, walk + 280);
+    };
+    // Back on the map with the browser's back button: put everything as it was.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { lastMap = ''; $('map').classList.remove('zoom'); render(); } });
 
     const render = () => {
       const p = Learn.player();

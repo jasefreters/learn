@@ -260,11 +260,35 @@ const Learn = (() => {
     document.body.classList.add('leaving');
     setTimeout(() => { location.href = href; }, 300);
   };
-  // For the first moment on a page, things arrive one after another (see "Moving between pages" in the CSS).
-  document.documentElement.classList.add('arriving');
-  setTimeout(() => document.documentElement.classList.remove('arriving'), 1200);
-  // Coming back with the browser's back button: undo the fade so the page isn't left blank.
-  window.addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
+  // Travelling between the map and an island: clouds roll in from both sides, then the next page
+  // opens with them parting (see "Cloud wipe" in the CSS, and the script at the top of each page).
+  const stillPlease = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cloudsGo = (href, wait = 0) => {
+    if (stillPlease()) { location.href = href; return; }
+    setTimeout(() => {
+      const wipe = document.createElement('div');
+      wipe.className = 'cloud-wipe';
+      wipe.innerHTML = '<i></i><i></i>';
+      document.body.append(wipe);
+      Sound.play('whoosh');
+      try { sessionStorage.setItem('learn-clouds', String(Date.now())); } catch (e) { /* private mode */ }
+      setTimeout(() => { location.href = href; }, 520);
+    }, wait);
+  };
+  // Sounds on arrival only play if this page is already allowed to make sound. (Otherwise they'd
+  // wait and all play at once on the first tap.)
+  const soundReady = () => { const a = Sound.context(); return Boolean(a && a.state === 'running'); };
+  // For the first moments on a page, things arrive one after another (see "Moving between pages" in the CSS).
+  const root0 = document.documentElement;
+  root0.classList.add('arriving');
+  setTimeout(() => root0.classList.remove('arriving', 'clouds'), 2600);
+  // Coming back with the browser's back button: undo the fade and clouds so the page isn't left blank.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.body.classList.remove('leaving');
+    root0.classList.remove('travelling');
+    document.querySelectorAll('.cloud-wipe').forEach((el) => el.remove());
+  });
 
   // ---------- Voice ----------
 
@@ -851,6 +875,6 @@ const Learn = (() => {
   return {
     player, act, signUp, signIn, signOut, switchTo, savedAccounts, refresh, flush, requirePlayer, api,
     esc, rand, pick, shuffle, withDistractors, numbersNear,
-    applyBackground, starSlots, face, icon, sayThenGo, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
+    applyBackground, starSlots, face, icon, sayThenGo, cloudsGo, soundReady, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();

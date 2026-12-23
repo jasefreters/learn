@@ -870,41 +870,21 @@ body.full-shell { margin: 0; padding: 0; overflow: hidden; background: #000; }
 .pill.go-pill.danger { background: #c62828; color: #fff; box-shadow: 0 4px 0 #7f1d1d; }
 
 /* ---------- Moving between pages ---------- */
-/* Newer browsers (iPadOS 18.2+, Chrome) blend each page into the next. The island tapped on the
-   map grows into the big picture on its page ('place'), and a game card opens up into the game
-   board ('game'). Going back plays it in reverse. */
+/* Newer browsers (iPadOS 18.2+, Chrome) blend each page into the next, and a game card opens up
+   into the game board ('game'). Going back plays it in reverse. Travelling between the map and an
+   island uses the cloud wipe below instead. */
 @view-transition { navigation: auto; }
-.place-img { view-transition-name: place; }
 .game-page .board { view-transition-name: game; }
-::view-transition-group(place), ::view-transition-group(game) {
-  animation-duration: .55s;
-  animation-timing-function: cubic-bezier(.3, 1.25, .5, 1);
-}
-::view-transition-group(game) { animation-duration: .45s; }
+::view-transition-group(game) { animation-duration: .45s; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); }
 ::view-transition-old(game), ::view-transition-new(game) { height: 100%; object-fit: fill; }
 ::view-transition-old(root) { animation: .3s ease-in both page-out; }
 ::view-transition-new(root) { animation: .4s ease-out both page-in; }
 @keyframes page-out { to { opacity: 0; transform: scale(1.04); } }
 @keyframes page-in { from { opacity: 0; transform: scale(.97); } }
-
-/* Every page: things arrive one after another instead of all at once. */
-.arriving .place-hero > div { animation: rise .4s .15s both; }
-.arriving .games .game-card { animation: card-in .45s both cubic-bezier(.3, 1.4, .5, 1); }
-.games .game-card:nth-child(1) { animation-delay: .18s; }
-.games .game-card:nth-child(2) { animation-delay: .24s; }
-.games .game-card:nth-child(3) { animation-delay: .30s; }
-.games .game-card:nth-child(4) { animation-delay: .36s; }
-.games .game-card:nth-child(5) { animation-delay: .42s; }
-.games .game-card:nth-child(n+6) { animation-delay: .48s; }
-.games .game-card.chosen { animation: hop .45s 2; }
-@keyframes card-in { from { opacity: 0; transform: translateY(24px) scale(.85); } }
-.arriving .home-map .spot { animation: spot-in .5s both cubic-bezier(.3, 1.4, .5, 1); }
-.home-map .spot:nth-child(2n) { animation-delay: .06s; }
-.home-map .spot:nth-child(3n) { animation-delay: .12s; }
-@keyframes spot-in { from { opacity: 0; translate: 0 18px; scale: .8; } }
+.arriving .place-hero > div { animation: rise .4s calc(var(--enter) + .1s) both; }
 .arriving .game-page .buddy { animation: pop .5s .2s both; }
 
-/* Older browsers: a quick zoom towards what was tapped as the page fades. */
+/* Older browsers: a quick zoom towards the game card that was tapped as the page fades. */
 body.leaving {
   transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
   animation: zoom-away .3s ease-in forwards;
@@ -915,6 +895,125 @@ body.leaving {
   .arriving main { animation: page-in .35s ease-out both; }
 }
 
+/* ---------- Cloud wipe ---------- */
+/* Between the map and an island, two banks of cloud roll in from the sides, meet in the middle,
+   and part again on the next page. Leaving adds a .cloud-wipe; arriving uses html.clouds, set by
+   the little script at the top of every page so the clouds are there from the very first frame. */
+:root {
+  --enter: .1s;
+  --cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cg fill='%23d6eef9'%3E%3Ccircle cx='60' cy='76' r='40'/%3E%3Ccircle cx='102' cy='56' r='46'/%3E%3Ccircle cx='146' cy='78' r='34'/%3E%3Crect x='26' y='78' width='152' height='38' rx='19'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='60' cy='70' r='40'/%3E%3Ccircle cx='102' cy='50' r='46'/%3E%3Ccircle cx='146' cy='72' r='34'/%3E%3Crect x='26' y='72' width='152' height='38' rx='19'/%3E%3C/g%3E%3C/svg%3E");
+  --bank: var(--cloud) right -6vw top 0% / auto max(30vmin, 24vh) no-repeat,
+    var(--cloud) right 2vw top 25% / auto max(34vmin, 27vh) no-repeat,
+    var(--cloud) right -4vw top 50% / auto max(30vmin, 24vh) no-repeat,
+    var(--cloud) right 3vw top 75% / auto max(34vmin, 27vh) no-repeat,
+    var(--cloud) right -5vw top 100% / auto max(30vmin, 24vh) no-repeat,
+    var(--cloud) right 26vw top 12% / auto max(36vmin, 28vh) no-repeat,
+    var(--cloud) right 30vw top 40% / auto max(32vmin, 25vh) no-repeat,
+    var(--cloud) right 24vw top 66% / auto max(36vmin, 28vh) no-repeat,
+    var(--cloud) right 32vw top 92% / auto max(32vmin, 25vh) no-repeat;
+}
+html.clouds { --enter: .4s; }
+.cloud-wipe { position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: #dff4fd; animation: haze .45s ease-out both; }
+html.clouds::before {
+  content: ''; position: fixed; inset: 0; z-index: 9998; background: #dff4fd; pointer-events: none;
+  animation: haze .5s .35s ease-in reverse both;
+}
+.cloud-wipe i, html.clouds body::before, html.clouds body::after {
+  position: fixed; top: 0; bottom: 0; width: 66vw; background: var(--bank); pointer-events: none; z-index: 9999;
+}
+.cloud-wipe i:first-child, html.clouds body::before { left: -10vw; }
+.cloud-wipe i:last-child, html.clouds body::after { right: -10vw; transform: scaleX(-1); }
+.cloud-wipe i:first-child { animation: bank-in-l .5s cubic-bezier(.3, .9, .4, 1) both; }
+.cloud-wipe i:last-child { animation: bank-in-r .5s cubic-bezier(.3, .9, .4, 1) both; }
+html.clouds body::before { content: ''; animation: bank-out-l .8s .12s cubic-bezier(.5, 0, .3, 1) both; }
+html.clouds body::after { content: ''; animation: bank-out-r .8s .12s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes haze { from { opacity: 0; } }
+@keyframes bank-in-l { from { transform: translateX(-100%); } }
+@keyframes bank-in-r { from { transform: scaleX(-1) translateX(-100%); } }
+@keyframes bank-out-l { to { transform: translateX(-100%); } }
+@keyframes bank-out-r { to { transform: scaleX(-1) translateX(-100%); } }
+
+/* ---------- The avatar walks to the place that was tapped ---------- */
+.map-me { z-index: 3; transition: left .8s ease-in-out, top .8s ease-in-out; }
+.map-me.face-left { scale: -1 1; }
+.map-me.walking .avatar-svg { animation: walk .2s ease-in-out infinite alternate; }
+@keyframes walk { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-14%) rotate(5deg); } }
+.spot.open .spot-img { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes door { 40% { transform: scale(.9, 1.1); } 100% { transform: scale(1.25); filter: drop-shadow(0 0 18px #fff6a8); } }
+.map { transition: transform .55s cubic-bezier(.45, 0, .7, .6); }
+.map.zoom { transform: scale(2.4); }
+
+/* ---------- The living map ---------- */
+/* Clouds drift past, a boat sails by, birds fly over, waves sparkle and the buildings bob. Nothing
+   here can be tapped. */
+.spot { z-index: 2; }
+.map-life { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.map-life.low { z-index: 1; }
+.map-life.high { z-index: 4; }
+.map-life i { position: absolute; display: block; }
+.mcloud { aspect-ratio: 200 / 120; background: var(--cloud) center / contain no-repeat; opacity: .85; filter: drop-shadow(0 14px 6px #0b3c5c22); animation: drift linear infinite; }
+.mcloud.c1 { width: 15%; top: -3%; animation-duration: 70s; }
+.mcloud.c2 { width: 10%; top: 9%; animation-duration: 95s; opacity: .7; }
+.mcloud.c3 { width: 12%; top: 80%; animation-duration: 82s; opacity: .75; }
+@keyframes drift { from { left: -18%; } to { left: 104%; } }
+.boat { top: 89%; font-size: clamp(1.4rem, 3.4vw, 2.8rem); animation: sail 48s linear infinite; }
+.boat::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 8%; height: 14%; border-radius: 50%; background: #ffffff88; animation: bob 1.6s ease-in-out infinite; }
+@keyframes sail { from { left: 104%; translate: 0 0; } 50% { translate: 0 -8%; } to { left: -10%; translate: 0 0; } }
+.birds { top: 26%; width: 7%; aspect-ratio: 3 / 1; animation: fly 26s linear infinite; }
+.birds b {
+  position: absolute; width: 30%; aspect-ratio: 2 / 1;
+  border-top: 3px solid #2d4a5a; border-radius: 50% 50% 0 0; animation: flap .35s ease-in-out infinite alternate;
+}
+.birds b:nth-child(1) { left: 0; top: 30%; }
+.birds b:nth-child(2) { left: 35%; top: 0; animation-delay: .12s; }
+.birds b:nth-child(3) { left: 70%; top: 45%; animation-delay: .2s; }
+@keyframes flap { to { transform: scaleY(-.6) translateY(-60%); } }
+@keyframes fly { from { left: -10%; translate: 0 0; } 30% { translate: 0 -40%; } 45% { left: 110%; translate: 0 10%; } to { left: 110%; } }
+.glint { width: 2.6%; aspect-ratio: 2 / 1; border-top: 3px solid #fff; border-radius: 50% 50% 0 0; opacity: 0; animation: lap 3.4s ease-in-out infinite; }
+@keyframes lap { 30% { opacity: .9; translate: 30% 0; } 60% { opacity: 0; translate: 70% 0; } }
+.home-map .spot-img { animation: bob 3.2s ease-in-out infinite; }
+.home-map .spot:nth-of-type(2n) .spot-img { animation-delay: -1.1s; }
+.home-map .spot:nth-of-type(3n) .spot-img { animation-delay: -2.2s; }
+.home-map .spot.fresh .spot-img { animation: glow 2.2s ease-in-out infinite; }
+.home-map .spot.chosen .spot-img { animation: hop .5s 2; }
+.home-map .spot.chosen.open .spot-img { animation: door .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes bob { 50% { translate: 0 -5px; } }
+.arriving .home-map .spot { animation: spot-in .5s both cubic-bezier(.3, 1.4, .5, 1); }
+.home-map .spot:nth-of-type(2n) { animation-delay: .06s; }
+.home-map .spot:nth-of-type(3n) { animation-delay: .12s; }
+@keyframes spot-in { from { opacity: 0; translate: 0 18px; scale: .8; } }
+@media (max-width: 720px) { .map-life { display: none; } }
+
+/* ---------- Games burst in ---------- */
+/* Arriving on an island: the picture wiggles hello and each game card drops in with a sparkle. */
+.arriving .place-img { animation: hello 1s var(--enter) both; }
+@keyframes hello {
+  0% { transform: scale(.4) rotate(-10deg); opacity: 0; }
+  35% { transform: scale(1.15) rotate(6deg); opacity: 1; }
+  55% { transform: scale(.95) rotate(-5deg); }
+  75% { transform: scale(1.03) rotate(3deg); }
+}
+.game-card.burst { animation: card-drop .6s calc(var(--enter) + .2s + var(--i) * .1s) both cubic-bezier(.3, 1.5, .5, 1); }
+.game-card.burst::after {
+  content: '✨'; position: absolute; left: 50%; top: 32%; font-size: 3rem; pointer-events: none;
+  animation: sparkle .7s calc(var(--enter) + .45s + var(--i) * .1s) both;
+}
+.games .game-card.chosen { animation: hop .45s 2; }
+@keyframes card-drop {
+  0% { opacity: 0; transform: translateY(-70px) scale(.6) rotate(-8deg); }
+  60% { opacity: 1; transform: translateY(8px) scale(1.06) rotate(2deg); }
+  80% { transform: translateY(-3px) scale(.98) rotate(-1deg); }
+}
+@keyframes sparkle {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(45deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
+  .map-life, .cloud-wipe { display: none; }
+  html.clouds::before, html.clouds body::before, html.clouds body::after { content: none; }
+  .home-map .spot-img, .game-card.burst, .arriving .place-img, .map-me { animation: none !important; transition: none; }
+  .game-card.burst::after { content: none; }
 }

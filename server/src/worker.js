@@ -13,6 +13,8 @@ const ALLOWED_ORIGINS = ['https://jasefreters.github.io', 'http://localhost:8123
 const PBKDF2_ROUNDS = 10000;
 const MAX_FAILS = 5;
 const LOCK_MS = 10 * 60 * 1000;
+const MAX_ADMIN_FAILS_ANYWHERE = 50; // wrong admin passwords from every address together
+const MAX_SIGNUPS = 30; // new players from one address before a 10-minute wait
 const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
 const OPS_REMEMBERED = 400; // recent op ids kept to ignore repeats
 
@@ -45,6 +47,21 @@ const sameText = (a, b) => {
   return diff === 0;
 };
 
+const sha = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+const addressOf = async (req) => (await sha(req.headers.get('CF-Connecting-IP') || 'unknown')).slice(0, 32);
+
+// Counts one try for `key` and says whether it may go ahead. The count goes up in one step, before anything is
+// checked, so tries sent at the same moment can't slip past the limit. After `max` tries, `key` waits 10 minutes.
+const allowTry = async (env, key, max) => {
+  const now = Date.now();
+  const r = await env.DB.prepare(`INSERT INTO throttle (key, failed, locked_until) VALUES (?1, 1, 0)
+    ON CONFLICT(key) DO UPDATE SET
+      locked_until = CASE WHEN failed < ?2 AND failed + 1 >= ?2 THEN ?3 ELSE 0 END,
+      failed = CASE WHEN failed >= ?2 THEN 1 ELSE failed + 1 END
+    WHERE locked_until <= ?4`).bind(key, max, now + LOCK_MS, now).run();
+  return r.meta.changes === 1;
+};
+
 const cleanName = (name) => String(name || '').trim().replace(/\s+/g, ' ');
 const validName = (name) => /^[A-Za-z0-9 '-]{1,20}$/.test(name);
 const validPasscode = (p) => /^[0-9]{4,8}$/.test(String(p || ''));
@@ -69,10 +86,14 @@ const body = async (req) => {
 
 // ---------- Sign up / sign in ----------
 
+// Only a fingerprint of each sign-in token is stored, so a copy of the database can't be used to sign in.
+// Sign-ins made before December 2026 are stored as they are (64 characters, no 'h:') and are changed over when next used.
+const stored = async (token) => 'h:' + (await sha(token));
+
 const newSession = async (env, userId, role = 'player') => {
   const token = randomHex(32);
   await env.DB.prepare('INSERT INTO sessions (token, user_id, role, created) VALUES (?, ?, ?, ?)')
-    .bind(token, userId, role, Date.now()).run();
+    .bind(await stored(token), userId, role, Date.now()).run();
   return token;
 };
 
@@ -84,6 +105,7 @@ const signup = async (req, env) => {
   if (!validPasscode(passcode)) return fail(req, 400, 'The passcode needs 4 to 8 numbers.');
   const nameKey = name.toLowerCase();
   const exists = await env.DB.prepare('SELECT id FROM users WHERE name_key = ?').bind(nameKey).first();
+  if (!exists && !(await allowTry(env, 'signup:' + (await addressOf(req)), MAX_SIGNUPS))) return fail(req, 429, 'Too many new players just now. Wait 10 minutes and try again.');
   if (exists) return fail(req, 409, 'That name is taken. Try adding a number or your last initial.');
   const salt = randomHex(16);
   const hash = await hashPasscode(String(passcode), salt);
@@ -100,15 +122,16 @@ const login = async (req, env) => {
   const { name: rawName, passcode } = await body(req);
   const row = await env.DB.prepare('SELECT * FROM users WHERE name_key = ?').bind(cleanName(rawName).toLowerCase()).first();
   if (!row) return fail(req, 401, "We couldn't find that name and passcode.");
-  if (row.locked_until > Date.now()) return fail(req, 429, 'Too many tries. Wait 10 minutes, or ask a grown-up.');
+  // Count this try first (in one step, so tries sent together all count), then check the passcode.
+  const now = Date.now();
+  const counted = await env.DB.prepare(`UPDATE users SET
+      locked_until = CASE WHEN failed < ?1 AND failed + 1 >= ?1 THEN ?2 ELSE 0 END,
+      failed = CASE WHEN failed >= ?1 THEN 1 ELSE failed + 1 END
+    WHERE id = ?3 AND locked_until <= ?4`).bind(MAX_FAILS, now + LOCK_MS, row.id, now).run();
+  if (counted.meta.changes !== 1) return fail(req, 429, 'Too many tries. Wait 10 minutes, or ask a grown-up.');
   const hash = await hashPasscode(String(passcode || ''), row.salt);
-  if (!sameText(hash, row.hash)) {
-    const failed = row.failed + 1;
-    const locked = failed >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
-    await env.DB.prepare('UPDATE users SET failed = ?, locked_until = ? WHERE id = ?').bind(locked ? 0 : failed, locked, row.id).run();
-    return fail(req, 401, "We couldn't find that name and passcode.");
-  }
-  if (row.failed) await env.DB.prepare('UPDATE users SET failed = 0 WHERE id = ?').bind(row.id).run();
+  if (!sameText(hash, row.hash)) return fail(req, 401, "We couldn't find that name and passcode.");
+  await env.DB.prepare('UPDATE users SET failed = 0, locked_until = 0 WHERE id = ?').bind(row.id).run();
   const token = await newSession(env, row.id);
   return json(req, { token, user: publicUser(row), state: clientState(stateOf(row)) });
 };
@@ -116,9 +139,11 @@ const login = async (req, env) => {
 // Who is this request from?
 const sessionUser = async (req, env) => {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (!token) return null;
-  const s = await env.DB.prepare('SELECT * FROM sessions WHERE token = ?').bind(token).first();
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const safe = await stored(token);
+  const s = await env.DB.prepare('SELECT * FROM sessions WHERE token IN (?, ?)').bind(safe, token).first();
   if (!s) return null;
+  if (s.token === token) await env.DB.prepare('UPDATE OR IGNORE sessions SET token = ? WHERE token = ?').bind(safe, token).run();
   if (s.role === 'admin') {
     if (Date.now() - s.created > ADMIN_SESSION_MS) return null;
     return { admin: true };
@@ -169,7 +194,7 @@ const postOps = async (req, env) => {
 
 const logout = async (req, env) => {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (token) await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
+  if (/^[0-9a-f]{64}$/.test(token)) await env.DB.prepare('DELETE FROM sessions WHERE token IN (?, ?)').bind(await stored(token), token).run();
   return json(req, { ok: true });
 };
 
@@ -177,16 +202,12 @@ const logout = async (req, env) => {
 
 const adminLogin = async (req, env) => {
   const { password } = await body(req);
-  const t = await env.DB.prepare("SELECT * FROM throttle WHERE key = 'admin'").first();
-  if (t && t.locked_until > Date.now()) return fail(req, 429, 'Too many wrong tries. Wait 10 minutes.');
-  if (!env.ADMIN_PASSWORD || !sameText(String(password || ''), env.ADMIN_PASSWORD)) {
-    const failed = (t ? t.failed : 0) + 1;
-    const locked = failed >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
-    await env.DB.prepare("INSERT INTO throttle (key, failed, locked_until) VALUES ('admin', ?, ?) ON CONFLICT(key) DO UPDATE SET failed = excluded.failed, locked_until = excluded.locked_until")
-      .bind(locked ? 0 : failed, locked).run();
-    return fail(req, 401, 'Wrong password.');
-  }
-  await env.DB.prepare("DELETE FROM throttle WHERE key = 'admin'").run();
+  // Limited per address, so someone else's wrong tries can't lock the grown-ups out, with a higher limit overall.
+  const key = 'admin:' + (await addressOf(req));
+  if (!(await allowTry(env, key, MAX_FAILS)) || !(await allowTry(env, 'admin', MAX_ADMIN_FAILS_ANYWHERE))) return fail(req, 429, 'Too many wrong tries. Wait 10 minutes.');
+  if (!env.ADMIN_PASSWORD || !sameText(String(password || ''), env.ADMIN_PASSWORD)) return fail(req, 401, 'Wrong password.');
+  await env.DB.prepare("DELETE FROM throttle WHERE key IN (?, 'admin')").bind(key).run();
+  await env.DB.prepare("DELETE FROM sessions WHERE role = 'admin' AND created < ?").bind(Date.now() - ADMIN_SESSION_MS).run();
   return json(req, { token: await newSession(env, 0, 'admin') });
 };
 

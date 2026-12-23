@@ -69,6 +69,15 @@ npx wrangler secret put ADMIN_PASSWORD
 4. Add a help tip for it in `js/hints.js`: a way to think about the question, never the answer.
    The tests check that no tip names a right answer.
 
+## How tricky (the meter)
+
+Every game shows a small meter beside the stars: 🌱 Easy, 🌿 Just right (and later 🌳 Tricky). Three right first time in a row moves up a step. Two in a row that needed another go, or 💡 taking an answer away, move down a step. Moving up sparkles and says "getting trickier"; moving down is quiet and says "Let's warm up". Stars can be won at any step.
+
+- The younger games use their own easier ("little") and harder ("big") questions. Age 4 starts on Easy, everyone else on Just right.
+- The Stage 1 games are made easier by taking one wrong answer away before the question starts (never leaving fewer than 2), and a longer quick look.
+- Each device remembers each child's step in each game (localStorage `learn-steps`). Nothing new goes to the server.
+- `play.html` sets each game's steps; `js/game.js` does the rest (see its top comment).
+
 ## Help (💡)
 
 Every game has a 💡 button. The first tap reads out a tip from `js/hints.js`. The second tap takes one

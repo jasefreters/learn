@@ -12,6 +12,14 @@
 //   - Fill all 3 stars to win a trophy (unlocks a special reward). After that the game is
 //     practice only, until a grown-up resets it on the admin page.
 //
+// How tricky (the meter beside the stars): a game can pass steps, easiest first, e.g.
+//   steps: [{ level: 'little' }, { level: 'big' }]       the game's own easier and harder questions
+//   steps: [{ level: 'big', fewer: true }, { level: 'big' }]   easier = one wrong answer taken away
+//     before the question starts, and a longer quick look
+// 3 right first time in a row moves up a step; 2 in a row that needed another go (or 💡 taking one
+// away) moves down a step. Each device remembers each child's step in each game (STEP_KEY). Stars
+// can be won at any step.
+//
 // Syncing: every change is an "op" saved on this device first, then sent to the server.
 // If the device is offline the ops wait and are sent later, so nothing is lost.
 
@@ -19,6 +27,20 @@ const Learn = (() => {
   const QUESTIONS_PER_STAR = 5;
   const STORE_KEY = 'learn-v2';
   const needed = (level) => (level === 'big' ? 4 : 3);
+  const STEP_KEY = 'learn-steps';
+  const STEP_LOOKS = [{ icon: '🌱', name: 'Easy' }, { icon: '🌿', name: 'Just right' }, { icon: '🌳', name: 'Tricky' }];
+  const UP_AFTER = 3;
+  const DOWN_AFTER = 2;
+  const savedStep = (who, game) => {
+    try { const n = (JSON.parse(localStorage.getItem(STEP_KEY)) || {})[who]?.[game]; return Number.isInteger(n) ? n : null; } catch { return null; }
+  };
+  const saveStep = (who, game, n) => {
+    try {
+      const all = JSON.parse(localStorage.getItem(STEP_KEY)) || {};
+      all[who] = { ...all[who], [game]: n };
+      localStorage.setItem(STEP_KEY, JSON.stringify(all));
+    } catch { /* private browsing: the step just isn't remembered */ }
+  };
 
   // ---------- Saved accounts on this device ----------
 
@@ -577,6 +599,7 @@ const Learn = (() => {
         <section class="board">
           <div class="progress">
             <ol class="path" id="path" aria-label="Questions this round"></ol>
+            <div class="meter" id="meter" role="img" hidden></div>
             <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
           </div>
           <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
@@ -600,6 +623,36 @@ const Learn = (() => {
     let helpStep = 0;
     let takeAwayTile = null; // set by tap-in-order questions
     let results = [];
+
+    // How tricky: which step this child is on in this game (see the top of this file).
+    const steps = activity.steps || [{ level: p.level }];
+    const startStep = p.level === 'little' ? 0 : Math.min(1, steps.length - 1);
+    let step = Math.min(steps.length - 1, Math.max(0, savedStep(p.id, id) ?? startStep));
+    let rightRun = 0;
+    let missRun = 0;
+    let moved = 0; // +1 or -1 when the step just changed, for the voice
+    const level = () => steps[step].level;
+    const showMeter = (how) => {
+      const el = $('meter');
+      el.hidden = steps.length < 2;
+      if (el.hidden) return;
+      const look = STEP_LOOKS[step];
+      el.setAttribute('aria-label', `How tricky: ${look.name}`);
+      el.className = `meter step-${step} ${how || ''}`;
+      el.innerHTML = `<span class="meter-icon">${look.icon}</span><span class="meter-bar">${
+        steps.map((_, i) => `<i class="${i <= step ? 'on' : ''} ${i === step ? 'now' : ''}"></i>`).join('')}</span>`;
+    };
+    const moveStep = (by) => {
+      step += by;
+      moved = by;
+      rightRun = 0;
+      missRun = 0;
+      saveStep(p.id, id, step);
+      showMeter(by > 0 ? 'up' : 'down');
+      if (by > 0) Sound.play('pop');
+      upcoming = makeOne(); // the next question is made again at the new step
+      getReady(upcoming);
+    };
 
     const buddy = (mood) => {
       const el = $('buddy');
@@ -654,7 +707,16 @@ const Learn = (() => {
 
     // The question after this one is made early, so the AI voice can get its words ready
     // while the child is still working on this one.
-    let upcoming = activity.makeQuestion(p.level);
+    // An easier step can take one wrong answer away before the question starts.
+    const makeOne = () => {
+      const q = activity.makeQuestion(level());
+      if (!steps[step].fewer || !q || q.order || !q.choices || q.choices.length < 3) return q;
+      const wrong = q.choices.filter((c) => ![].concat(q.answer).map(String).includes(String(c.key)));
+      if (!wrong.length) return q;
+      const gone = pick(wrong);
+      return { ...q, choices: q.choices.filter((c) => c !== gone), flash: q.flash && Math.round(q.flash * 1.5) };
+    };
+    let upcoming = makeOne();
     const getReady = (question) => { if (typeof Voice !== 'undefined') Voice.prefetch([speechOf(question)], { soon: true }); };
     getReady(upcoming);
 
@@ -678,7 +740,7 @@ const Learn = (() => {
       clearTimeout(flashTimer);
       buddy(null);
       current = upcoming;
-      upcoming = activity.makeQuestion(p.level);
+      upcoming = makeOne();
       getReady(upcoming);
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
@@ -710,7 +772,8 @@ const Learn = (() => {
       }
       if (current.flash) hideAfter(current.flash);
       showStatus();
-      say(speech());
+      say(moved < 0 ? `Let's warm up. ${speech()}` : speech());
+      moved = 0;
     };
 
     const endRound = () => {
@@ -831,14 +894,21 @@ const Learn = (() => {
       hush(); // the right answer is in: stop reading the question
       clearTimeout(flashTimer);
       if (button) button.classList.add('right');
-      results.push(!missed && !helped);
+      const firstTime = !missed && !helped;
+      results.push(firstTime);
       $('help').disabled = true;
+      rightRun = firstTime ? rightRun + 1 : 0;
+      missRun = firstTime ? 0 : missRun + 1;
+      if (rightRun >= UP_AFTER && step < steps.length - 1) moveStep(1);
+      else if (missRun >= DOWN_AFTER && step > 0) moveStep(-1);
       const note = trickyNote(current._skill || id, current, missed || helped);
       if (activity.onNote) activity.onNote(note);
       buddy('cheer');
       Sound.play('right');
       showStatus();
-      say(missed ? 'You got it!' : pick(['Great job!', 'Well done!', 'Brilliant!', 'Super!', 'Yes!']));
+      const praise = missed ? 'You got it!' : pick(['Great job!', 'Well done!', 'Brilliant!', 'Super!', 'Yes!']);
+      say(moved > 0 ? `${praise} Ooh, getting trickier!` : praise);
+      if (moved > 0) moved = 0;
       setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
     };
 
@@ -908,6 +978,7 @@ const Learn = (() => {
       say(tip, { asked: true });
     });
     showStatus();
+    showMeter();
     // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
       text: activity.intro || (Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`),

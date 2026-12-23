@@ -10,26 +10,26 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261223153354">
+  <link rel="stylesheet" href="css/styles.css?v=20261223210344">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body>
-  <script src="js/config.js?v=20261223153354"></script>
-  <script src="js/rules.js?v=20261223153354"></script>
-  <script src="js/sound.js?v=20261223153354"></script>
-  <script src="js/voice.js?v=20261223153354"></script>
-  <script src="js/avatar.js?v=20261223153354"></script>
-  <script src="js/game.js?v=20261223153354"></script>
-  <script src="js/draw.js?v=20261223153354"></script>
-  <script src="js/readings.js?v=20261223153354"></script>
-  <script src="js/skills.js?v=20261223153354"></script>
-  <script src="js/skills-s1.js?v=20261223153354"></script>
-  <script src="js/stories.js?v=20261223153354"></script>
-  <script src="js/words.js?v=20261223153354"></script>
-  <script src="js/hints.js?v=20261223153354"></script>
+  <script src="js/config.js?v=20261223210344"></script>
+  <script src="js/rules.js?v=20261223210344"></script>
+  <script src="js/sound.js?v=20261223210344"></script>
+  <script src="js/voice.js?v=20261223210344"></script>
+  <script src="js/avatar.js?v=20261223210344"></script>
+  <script src="js/game.js?v=20261223210344"></script>
+  <script src="js/draw.js?v=20261223210344"></script>
+  <script src="js/readings.js?v=20261223210344"></script>
+  <script src="js/skills.js?v=20261223210344"></script>
+  <script src="js/skills-s1.js?v=20261223210344"></script>
+  <script src="js/stories.js?v=20261223210344"></script>
+  <script src="js/words.js?v=20261223210344"></script>
+  <script src="js/hints.js?v=20261223210344"></script>
   <script>
     // play.html?skill=count-match runs that game, in its group's colours.
     const id = new URLSearchParams(location.search).get('skill');
@@ -46,7 +46,12 @@
         emoji: skill.emoji,
         theme: area ? area.colour : undefined,
         back: area ? `area.html?id=${area.id}` : 'index.html',
-        makeQuestion: skill.make,
+        makeQuestion: (level) => skill.make(level),
+        // How tricky: the younger games have their own easier questions; the Stage 1 games are made
+        // easier by taking one wrong answer away before the question starts.
+        steps: Rules.skillsForAge(6).includes(id)
+          ? [{ level: 'big', fewer: true }, { level: 'big' }]
+          : [{ level: 'little' }, { level: 'big' }],
       });
     }
   </script>

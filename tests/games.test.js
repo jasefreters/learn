@@ -163,3 +163,62 @@ test('help tips never name the right answer', async () => {
   });
   assert.deepStrictEqual(leaks, []);
 });
+
+// How tricky: 2 in a row that need another go move down a step, 3 right first time in a row move up,
+// each device remembers the step, and the easier Stage 1 step has one wrong answer taken away.
+test('the how-tricky meter moves down and up and is remembered', async () => {
+  const p = await browser.newPage();
+  p.setDefaultTimeout(8000);
+  await p.route(/^https?:/, (r) => r.abort());
+  await p.goto(ROOT + '/index.html');
+  // plan: 'any' (the first question, made before the test can watch), 'right' first time, or 'miss' then right.
+  const play = async (id, age, plan) => {
+    await p.evaluate((a) => { localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, age);
+    await p.goto(`${ROOT}/play.html?skill=${id}`);
+    // Keep each question the game makes from now on, so the test knows the right answer.
+    await p.evaluate((i) => {
+      window.made = [];
+      const s = Topics.SKILLS[i]; const make = s.make;
+      s.make = (l) => { const q = make(l); window.made.push(q); return q; };
+    }, id);
+    await p.click('.panel .pill');
+    return p.evaluate(async (moves) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const seen = [];
+      for (const move of moves) {
+        const buttons = [...document.querySelectorAll('#choices button.choice')];
+        const q = window.made.find((m) => m.choices && m.choices.includes(buttons[0].choice));
+        const look = { shown: buttons.length, made: q && q.choices.length };
+        if (move === 'any') {
+          for (const b of buttons) { b.click(); if (b.classList.contains('right')) break; }
+        } else {
+          const answers = [].concat(q.answer).map(String);
+          const right = buttons.find((b) => answers.includes(String(b.choice.key)));
+          if (move === 'miss') buttons.find((b) => b !== right).click();
+          right.click();
+        }
+        await wait(1500);
+        look.meter = document.getElementById('meter').className;
+        seen.push(look);
+      }
+      return { seen, saved: JSON.parse(localStorage.getItem('learn-steps')) };
+    }, plan);
+  };
+
+  // Age 4 starts on Easy in a younger game, and 3 right first time moves up.
+  let r = await play('count-match', 4, ['any', 'miss', 'right', 'right', 'right']);
+  assert.match(r.seen[3].meter, /step-0/);
+  assert.match(r.seen[4].meter, /step-1 up/);
+  assert.strictEqual(r.saved.t['count-match'], 1);
+
+  // Age 6 starts on Just right in a Stage 1 game; 2 that need another go move down, and then
+  // the questions have one wrong answer taken away.
+  r = await play('add-subtract', 6, ['any', 'right', 'miss', 'miss', 'right']);
+  assert.match(r.seen[2].meter, /step-1/);
+  assert.strictEqual(r.seen[2].shown, r.seen[2].made);
+  assert.match(r.seen[3].meter, /step-0 down/);
+  // (Never fewer than 2 answers: a question with only 2 keeps both.)
+  assert.strictEqual(r.seen[4].shown, r.seen[4].made >= 3 ? r.seen[4].made - 1 : 2);
+  assert.strictEqual(r.saved.t['add-subtract'], 0);
+  await p.close();
+});

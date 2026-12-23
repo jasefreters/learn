@@ -31,6 +31,7 @@ Live at https://jasefreters.github.io/learn/
 | `js/rules.js` | Stars, trophies, shop items and prices. **Shared with the server.** |
 | `js/skills.js` | Early Stage 1 games and the groups |
 | `js/skills-s1.js` | Stage 1 games |
+| `js/stories.js`, `js/words.js` | English games: stories and sentences, then rhymes, word types and spelling |
 | `js/draw.js`, `js/avatar.js` | Pictures for questions, and the avatar |
 | `js/game.js` | Sign-in, syncing and the game loop |
 | `js/config.js` | Address of the sync server |

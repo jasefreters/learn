@@ -105,6 +105,24 @@ A round is 3 readings; read 2 well (70% of words for age 4, 80% otherwise) to fi
 - **Brave hearts**: a "So close" on a game she's learning fills a heart. Three hearts in a day give a bonus star.
 - The grown-ups page shows all of this and can start the check-ups again.
 
+## Stickers, quest, pet, at home, together and writing
+
+The dock under the map holds these:
+
+- **Stickers** (`stickers.html`): for trying hard things, not for getting them right: brave tries, Tricky ones and fixing a mistake. A few a day. 60 to find, then shiny repeats.
+- **Quest** (on the map): three steps a day (something to learn, a game to try, a game she loves). All three open a mystery prize of 2 stars and a sticker.
+- **My pet** (`pet.html`): feed, play, sleep, wash or a treat (1 star). Looking after it when it needs it, and winning stars while wearing it, help it grow through 5 levels. Nothing bad ever happens to a pet that isn't looked after.
+- **At home** (`real.html`): three things to do away from the screen each day. A grown-up holds the tick; each gives a star and a sticker.
+- **Together** (`team.html`): two players on one device take turns, each at their own level, with a team score. A team win gives each a sticker.
+- **Writing** (`trace.html`): trace letters and numbers with a finger.
+- In games, her pet cheers after a mistake and dances when she fixes it, and a game she's learning starts with 2 easy warm-up questions.
+- A finished island gets a decoration on the map, picked on the island page.
+- The grown-ups page has **This week**: days played, rounds, stars, games, what she avoided, and a summary to copy or email.
+
+## To do
+
+- **NSW Foundation font**: Jason to send the font file for the Writing page. Check its licence allows it on a public website, then add it to `fonts/` with an `@font-face` in `css/styles.css` (the name `NSW Foundation` is already first in the font list in `trace.html`).
+
 ## Tests
 
 `node --test tests/*.test.js` checks that every game makes questions that can be answered (Node 22 and Playwright with

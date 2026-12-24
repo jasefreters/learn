@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224125355">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -52,18 +52,19 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261224125355"></script>
-  <script src="js/rules.js?v=20261224125355"></script>
-  <script src="js/sound.js?v=20261224125355"></script>
-  <script src="js/voice.js?v=20261224125355"></script>
-  <script src="js/game.js?v=20261224125355"></script>
-  <script src="js/checkup.js?v=20261224125355"></script>
-  <script src="js/draw.js?v=20261224125355"></script>
-  <script src="js/readings.js?v=20261224125355"></script>
-  <script src="js/skills.js?v=20261224125355"></script>
-  <script src="js/skills-s1.js?v=20261224125355"></script>
-  <script src="js/stories.js?v=20261224125355"></script>
-  <script src="js/words.js?v=20261224125355"></script>
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -174,6 +175,55 @@
 
     $('syllabus-rows').innerHTML = Topics.STRANDS.map((st) => `<p class="admin-note"><b>${st.emoji} ${Learn.esc(st.title)}</b><br>${st.areas.map((ar) => `${ar.emoji} ${Learn.esc(ar.title)}: ${Learn.esc(ar.syllabus)}`).join('<br>')}</p>`).join('');
 
+    // This week: the last 7 days of play, what she avoided, and a summary to copy or email.
+    const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const weekOf = (s) => {
+      const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return dayKey(d); });
+      const log = s.days || {};
+      const sum = (k) => days.reduce((n, d) => n + ((log[d] && log[d][k]) || 0), 0);
+      const played = [...new Set(days.flatMap((d) => (log[d] && log[d].s) || []))];
+      const p = { ...s, stage: s.stage };
+      const gaps = Checkup.gaps(p);
+      const avoided = gaps.filter((x) => !x.skills.some((k) => played.includes(k)));
+      return { days, log, rounds: sum('r'), won: sum('w'), close: sum('c'), stars: sum('st'), played, gaps, avoided,
+        daysPlayed: days.filter((d) => log[d] && log[d].r).length };
+    };
+    const weekText = (s, w) => {
+      const pet = s.pet && Rules.item(s.pet);
+      const lines = [
+        `${s.name}'s week on Let's Learn`,
+        `Played on ${w.daysPlayed} of the last 7 days: ${w.rounds} rounds, ${w.won} stars won in games, ${w.close} "So close" tries.`,
+        `Stars earned this week (games and bonuses): ${w.stars}.`,
+        `Games played: ${w.played.map(title).join(', ') || 'none'}.`,
+        `Stickers for trying hard things: ${(s.stickers && s.stickers.n) || 0} in total. Daily quests finished: ${(s.quest && s.quest.count) || 0}. At-home challenges done: ${(s.real && s.real.count) || 0}.`,
+        pet ? `Pet: level ${Rules.petLevel(((s.pets || {})[s.pet] || {}).xp)} ${pet.name}.` : '',
+        w.gaps.length ? `Ideas to learn: ${w.gaps.map((x) => x.name).join(', ')}.` : 'No ideas to learn right now (or no Check-up yet).',
+        w.avoided.length ? `Not played this week: ${w.avoided.map((x) => `${x.name} (${x.skills.map(title).join(' or ')})`).join('; ')}.` : '',
+        w.gaps[0] ? `Next step: watch the ${w.gaps[0].name} lesson, then play ${title(w.gaps[0].skills[0])} together.` : '',
+      ];
+      return lines.filter(Boolean).join('\n');
+    };
+    const weekHtml = (s) => {
+      const w = weekOf(s);
+      const most = Math.max(1, ...w.days.map((d) => (w.log[d] && w.log[d].r) || 0));
+      const bars = w.days.map((d) => {
+        const n = (w.log[d] && w.log[d].r) || 0;
+        const name = new Date(`${d}T12:00:00`).toLocaleDateString('en-AU', { weekday: 'short' });
+        return `<div class="age-col"><b>${n || ''}</b><i style="height:${n ? Math.max(8, (n / most) * 100) : 0}%"></i><small>${name}</small></div>`;
+      }).join('');
+      const text = weekText(s, w);
+      return `<details class="check-admin week-admin"><summary><b>📅 This week</b> · ${w.daysPlayed} of 7 days · ${w.rounds} rounds · ${w.stars} stars</summary>
+        <p class="admin-note">Rounds played each day:</p>
+        <div class="age-chart week-chart">${bars}</div>
+        <div class="admin-chips"><span>⭐ ${w.won} stars won in games</span><span>❤️ ${w.close} brave "So close" tries</span>
+          <span>📒 ${(s.stickers && s.stickers.n) || 0} stickers</span><span>📜 ${(s.quest && s.quest.count) || 0} quests</span><span>🏡 ${(s.real && s.real.count) || 0} at home</span></div>
+        ${w.avoided.length ? `<p class="next-step">Not played this week: ${w.avoided.map((x) => `<b>${x.emoji} ${Learn.esc(x.name)}</b>`).join(', ')}. These are the ideas she's learning, so a gentle nudge helps.</p>` : ''}
+        <pre class="week-text">${Learn.esc(text)}</pre>
+        <button class="pill small" data-copy-week>📋 Copy</button>
+        <a class="pill small" href="mailto:?subject=${encodeURIComponent(`${s.name}'s week on Let's Learn`)}&body=${encodeURIComponent(text)}">✉️ Email it</a>
+      </details>`;
+    };
+
     const load = async () => {
       let data;
       try {
@@ -200,6 +250,7 @@
               : '<tr><td colspan="3">No games started yet.</td></tr>'}</tbody>
           </table>
           ${readingHtml(s.readings || [])}
+          ${weekHtml(s)}
           ${checkHtml(s)}
           <div class="admin-actions">
             <button class="pill small" data-reset="${s.id}" data-skill="">Reset all games</button>
@@ -216,6 +267,10 @@
         if (!(await ask(`Reset ${what}?`, `${name} can then redo it and earn its stars again.`, 'Reset'))) return;
         await call('POST', '/api/admin/reset', { userId: Number(b.dataset.reset), skill: b.dataset.skill || null });
         load();
+      }));
+      document.querySelectorAll('[data-copy-week]').forEach((b) => b.addEventListener('click', async () => {
+        const text = b.closest('.week-admin').querySelector('.week-text').textContent;
+        try { await navigator.clipboard.writeText(text); b.textContent = '✅ Copied'; } catch (e) { b.textContent = 'Select the text above to copy it'; }
       }));
       document.querySelectorAll('[data-reset-checks]').forEach((b) => b.addEventListener('click', async () => {
         const name = b.closest('.student').querySelector('b').textContent;

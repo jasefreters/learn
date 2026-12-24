@@ -30,6 +30,7 @@ const Learn = (() => {
   const STEP_KEY = 'learn-steps';
   const STEP_LOOKS = [{ icon: '🌱', name: 'Easy' }, { icon: '🌿', name: 'Just right' }, { icon: '🌳', name: 'Tricky!' }];
   const TRICKY = 2; // the step that is Tricky
+  const WARM_UP = 2; // easy questions to start a game she is learning
   const UP_AFTER = 3;
   const DOWN_AFTER = 2;
   const savedStep = (who, game) => {
@@ -49,9 +50,11 @@ const Learn = (() => {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { current: null, accounts: {} }; } catch { return { current: null, accounts: {} }; }
   };
   const save = (store) => localStorage.setItem(STORE_KEY, JSON.stringify(store));
-  const account = () => {
+  // The signed-in account, or another one saved on this device (playing together).
+  const account = (id) => {
     const store = load();
-    return store.current ? store.accounts[store.current] || null : null;
+    const key = id ?? store.current;
+    return key ? store.accounts[key] || null : null;
   };
   const updateAccount = (id, change) => {
     const store = load();
@@ -63,8 +66,8 @@ const Learn = (() => {
   const opId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
   // The player as this device sees them: last server copy + changes not yet sent.
-  const player = () => {
-    const acc = account();
+  const player = (id) => {
+    const acc = account(id);
     if (!acc) return null;
     const state = JSON.parse(JSON.stringify({ ...Rules.newState(), ...acc.state }));
     acc.pending.forEach((op) => Rules.apply(state, op, acc.user.age));
@@ -121,7 +124,7 @@ const Learn = (() => {
     const store = load();
     const acc = store.accounts[id];
     if (!acc) return;
-    if (acc.pending.length) await flush();
+    if (acc.pending.length) await flush(id);
     try { await api('POST', '/api/logout', null, acc.token); } catch { /* offline is fine */ }
     const fresh = load();
     delete fresh.accounts[id];
@@ -137,13 +140,14 @@ const Learn = (() => {
     changed();
   };
 
-  let sending = false;
-  let retryTimer = null;
+  const sending = new Set(); // accounts with a batch on its way
+  const retryTimers = {};
   let retryDelay = 3000;
-  const flush = async () => {
-    const acc = account();
-    if (!acc || !acc.pending.length || sending) return;
-    sending = true;
+  const flush = async (id) => {
+    const acc = account(id);
+    if (!acc || !acc.pending.length || sending.has(acc.user.id)) return;
+    const me = acc.user.id;
+    sending.add(me);
     const batch = acc.pending.slice(0, 50);
     try {
       const data = await api('POST', '/api/ops', { ops: batch }, acc.token);
@@ -155,16 +159,18 @@ const Learn = (() => {
       });
       retryDelay = 3000;
       changed();
-      sending = false;
-      if (account() && account().pending.length) flush();
+      sending.delete(me);
+      if (account(me) && account(me).pending.length) flush(me);
     } catch (err) {
-      sending = false;
-      if (err.status === 401) { expired(acc.user.id); return; }
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(flush, retryDelay);
+      sending.delete(me);
+      if (err.status === 401) { expired(me); return; }
+      clearTimeout(retryTimers[me]);
+      retryTimers[me] = setTimeout(() => flush(me), retryDelay);
       retryDelay = Math.min(retryDelay * 2, 60000);
     }
   };
+  // Send every saved account's changes (another player may have played together on this device).
+  const flushAll = () => Object.keys(load().accounts).forEach((k) => flush(k));
   const refresh = async () => {
     const acc = account();
     if (!acc) return;
@@ -179,8 +185,9 @@ const Learn = (() => {
   };
 
   // Make a change: it shows straight away and is sent to the server in the background.
-  const act = (op) => {
-    const acc = account();
+  // id: another saved account on this device (playing together); the signed-in one if left out.
+  const act = (op, id) => {
+    const acc = account(id);
     if (!acc) return { ok: false, reason: 'signed-out' };
     const full = { ...op, id: opId() };
     const check = JSON.parse(JSON.stringify({ ...Rules.newState(), ...acc.state }));
@@ -189,12 +196,13 @@ const Learn = (() => {
     if (result.ok) {
       updateAccount(acc.user.id, (a) => { a.pending.push(full); });
       changed();
-      flush();
+      flush(acc.user.id);
     }
     return result;
   };
 
-  window.addEventListener('online', () => { flush(); refresh(); });
+  window.addEventListener('online', () => { flushAll(); refresh(); });
+  setTimeout(flushAll, 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 
@@ -634,7 +642,31 @@ const Learn = (() => {
     let rightRun = 0;
     let missRun = 0;
     let moved = 0; // +1 or -1 when the step just changed, for the voice
-    const level = () => steps[step].level;
+    // A warm-up: a game she's learning starts with easy questions, so she begins with a win.
+    const C0 = typeof Checkup !== 'undefined' ? Checkup : null;
+    let warm = !activity.check && !activity.onEnd && C0 && allowed && step > 0 && C0.braveGame(p, id) ? WARM_UP : 0;
+    const stepNow = () => (warm > 0 ? 0 : step);
+    const level = () => steps[stepNow()].level;
+    // Her pet pops up to cheer her on (nothing shows if she has no pet).
+    const FUN = typeof Fun !== 'undefined' ? Fun : null;
+    const petPop = (words, mood = 'cheer') => {
+      const pet = FUN && FUN.petNow(player());
+      if (!pet) return false;
+      let el = document.getElementById('pet-pop');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'pet-pop';
+        el.className = 'pet-pop';
+        el.setAttribute('aria-hidden', 'true');
+        document.body.append(el);
+      }
+      el.innerHTML = `<img src="img/items/${pet}.png" alt=""><span class="pet-words">${esc(words)}</span>`;
+      el.className = `pet-pop show ${mood}`;
+      clearTimeout(el.hideTimer);
+      el.hideTimer = setTimeout(() => { el.className = 'pet-pop'; }, 2600);
+      return true;
+    };
+    let fixedSticker = false; // one "fixed it" sticker a round
     const showMeter = (how) => {
       const el = $('meter');
       el.hidden = steps.length < 2;
@@ -726,7 +758,7 @@ const Learn = (() => {
     // An easier step can take one wrong answer away before the question starts.
     const makeOne = () => {
       const q = activity.makeQuestion(level());
-      if (!steps[step].fewer || !q || q.order || !q.choices || q.choices.length < 3) return q;
+      if (!steps[stepNow()].fewer || !q || q.order || !q.choices || q.choices.length < 3) return q;
       const wrong = q.choices.filter((c) => ![].concat(q.answer).map(String).includes(String(c.key)));
       if (!wrong.length) return q;
       const gone = pick(wrong);
@@ -761,6 +793,7 @@ const Learn = (() => {
         upcoming = makeOne();
         getReady(upcoming);
       }
+      if (activity.onShow) activity.onShow(current); // e.g. playing together: whose turn it is
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
       // Optional extras a question can ask for:
@@ -802,15 +835,29 @@ const Learn = (() => {
       results = [];
       trickyRight = [];
       p = player();
+      fixedSticker = false;
       if (activity.onEnd) { showStatus(); activity.onEnd({ rightFirstTime, next, buddy }); return; }
       const C = typeof Checkup !== 'undefined' ? Checkup : null;
-      if (rightFirstTime < needed(p.level)) {
+      const won = rightFirstTime >= needed(p.level);
+      if (C && allowed) {
+        // For the grown-ups' weekly summary, the daily quest and the sticker book.
+        const firstTry = !C.tried(p)[id] && !(p.activityStars[id] > 0);
+        const learning = C.braveGame(p, id);
+        act({ t: 'log', day: C.today(), skill: id, result: won ? (Rules.isDone(p, id) ? 'practice' : 'won') : 'close' });
+        if (FUN) {
+          FUN.questMark(p, ['round', ...(learning ? ['learn-game'] : []), ...(firstTry ? ['new-game'] : []), ...(tricky ? ['tricky'] : []),
+            ...(won && !Rules.isDone(p, id) ? ['won'] : [])]);
+          if (tricky) setTimeout(() => FUN.giveSticker('tricky'), 1200);
+        }
+      }
+      if (!won) {
         if (C) C.markTried(p, id, 'close');
         // A brave try on a hard game (an idea to work on, or today's Double Stars) fills a heart.
         const brave = C && allowed && !Rules.isDone(p, id) && C.braveGame(p, id) ? act({ t: 'brave', skill: id, day: C.today() }) : null;
         showStatus();
         if (brave && brave.ok && brave.event !== 'full') {
           const star = brave.event === 'bonus-star';
+          if (FUN) setTimeout(() => FUN.giveSticker('brave'), 1500);
           buddy(star ? 'dance' : 'cheer');
           Sound.play(star ? 'star' : 'pop');
           confetti(star ? ['💖', '❤️', '⭐', '✨'] : ['❤️', '💖'], star ? 40 : 12);
@@ -831,7 +878,7 @@ const Learn = (() => {
       }
       if (C) { C.markTried(p, id, 'won'); C.markPractised(p, id); }
       const double = C && allowed && C.doubleToday(p) === id;
-      const r = act(double ? { t: 'star', skill: id, double: true, day: C.today() } : { t: 'star', skill: id });
+      const r = act(double ? { t: 'star', skill: id, double: true, day: C.today() } : { t: 'star', skill: id, ...(C ? { day: C.today() } : {}) });
       const doubled = r.ok && r.gain === 2;
       if (doubled) setTimeout(flyStar, 350);
       const twoNote = doubled ? ' ⭐⭐ Double stars: that filled 2!' : '';
@@ -907,9 +954,7 @@ const Learn = (() => {
             button.classList.remove('wobble');
             void button.offsetWidth;
             button.classList.add('wobble');
-            buddy('oops');
-            Sound.play('wrong');
-            say('Try again!');
+            oops();
             return;
           }
           const slot = slots.children[pos];
@@ -936,6 +981,16 @@ const Learn = (() => {
       };
     };
 
+    // A wrong answer. The first one in a question, her pet cheers her on.
+    const oops = () => {
+      const first = !missed;
+      missed = true;
+      buddy('oops');
+      Sound.play('wrong');
+      const line = pick(['Tricky ones grow your brain!', 'Mistakes help us learn!', "You can do it, I know you can!", 'Have another go, you are brave!']);
+      say(first && petPop(line) ? `${line} Try again!` : 'Try again!');
+    };
+
     const gotIt = (button) => {
       busy = true;
       hush(); // the right answer is in: stop reading the question
@@ -943,13 +998,22 @@ const Learn = (() => {
       if (button) button.classList.add('right');
       const firstTime = !missed && !helped;
       results.push(firstTime);
-      trickyRight.push(firstTime && step === TRICKY);
+      trickyRight.push(firstTime && stepNow() === TRICKY);
       $('help').disabled = true;
+      if (warm > 0) {
+        warm -= 1;
+        if (!warm) upcoming = makeOne(); // warmed up: back to her own step
+      }
+      // Fixed a mistake: her pet does a happy dance, and there's a sticker for it (once a round).
+      if (missed && !activity.check) {
+        petPop(pick(['You fixed it!', 'Yay, you worked it out!', 'You kept going!']), 'dance');
+        if (FUN && !fixedSticker && allowed) { fixedSticker = true; FUN.giveSticker('fixed'); }
+      }
       rightRun = firstTime ? rightRun + 1 : 0;
       missRun = firstTime ? 0 : missRun + 1;
       if (rightRun >= UP_AFTER && step < steps.length - 1) moveStep(1);
       else if (missRun >= DOWN_AFTER && step > 0) moveStep(-1);
-      const note = trickyNote(current._skill || id, current, missed || helped);
+      const note = activity.noTricky ? '' : trickyNote(current._skill || id, current, missed || helped);
       if (activity.onNote) activity.onNote(note);
       buddy('cheer');
       Sound.play('right');
@@ -976,12 +1040,9 @@ const Learn = (() => {
         return;
       }
       if (choice.key !== current.answer) {
-        missed = true;
         button.classList.add('wrong');
         button.disabled = true;
-        buddy('oops');
-        Sound.play('wrong');
-        say('Try again!');
+        oops();
         return;
       }
       gotIt(button);
@@ -1044,7 +1105,7 @@ const Learn = (() => {
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
       text: activity.intro || (Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!'
         : typeof Checkup !== 'undefined' && allowed && Checkup.doubleToday(p) === id ? '⭐⭐ Double stars today! Your next star here counts as two.'
-        : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`),
+        : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`) + (warm ? ` We'll warm up with ${warm} easy ones first.` : ''),
       buttons: [{ label: '▶ Play!', onClick: next }] });
   };
 

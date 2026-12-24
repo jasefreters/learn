@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Let's Learn!</title>
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
+</head>
+<body class="real-body">
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/avatar.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/places.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
+  <script>
+    // real.html: things to do away from the screen. Three a day; a grown-up holds the tick when
+    // one is done, and it gives a star and a sticker (see 'real' in js/rules.js).
+    const p = Learn.requirePlayer();
+    if (p) {
+      document.title = "At home · Let's Learn!";
+      document.body.style.setProperty('--theme', '#fff1d6');
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('🏡 At home')}
+        <main class="page real-page">
+          <p class="tip-line">Do these away from the screen. A grown-up holds the tick when you're done!</p>
+          <div class="real-cards" id="cards"></div>
+        </main>`);
+      const HOLD = 1200; // ms a grown-up holds the tick, so a quick tap by a child doesn't count
+      const render = () => {
+        const me = Learn.player();
+        const done = Fun.realDone(me);
+        const list = Fun.realToday(me);
+        document.getElementById('cards').innerHTML = list.map((c) => `<div class="real-card ${done.includes(c.id) ? 'done' : ''}">
+            <span class="real-emoji">${c.emoji}</span>
+            <p>${Learn.esc(c.text)}</p>
+            <button class="round" data-hear="${c.id}" aria-label="Hear it">🔊</button>
+            ${done.includes(c.id) ? '<span class="real-done">✅ Done! ⭐</span>'
+              : `<button class="hold-tick" data-tick="${c.id}" aria-label="Grown-up: hold to tick"><i></i><span>✅</span><small>Grown-up: hold</small></button>`}
+          </div>`).join('') + (list.every((c) => done.includes(c.id)) ? '<p class="real-all">🎉 All done today! New ones tomorrow.</p>' : '');
+        document.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => {
+          Learn.say(list.find((c) => c.id === b.dataset.hear).text, { asked: true });
+        }));
+        document.querySelectorAll('[data-tick]').forEach((b) => {
+          let timer = null;
+          const stop = () => { clearTimeout(timer); timer = null; b.classList.remove('holding'); };
+          b.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            b.classList.add('holding');
+            timer = setTimeout(() => { stop(); tick(b.dataset.tick); }, HOLD);
+          });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
+          b.addEventListener('click', () => { if (!timer) Learn.say('A grown-up needs to hold this one.'); });
+        });
+      };
+      const tick = (id) => {
+        const r = Learn.act({ t: 'real', id, day: Checkup.today() });
+        if (!r.ok) return;
+        Sound.play('star');
+        Learn.confetti(['⭐', '🏡', '✨', '🎉'], 30);
+        Learn.say('Well done! You get a star!');
+        setTimeout(() => Fun.giveSticker('real'), 1200);
+        render();
+      };
+      Learn.fillBar();
+      render();
+      window.addEventListener('learn:update', render);
+      setTimeout(() => { if (Learn.soundReady()) Learn.say("Here are today's things to do at home."); }, 500);
+    }
+  </script>
+</body>
+</html>

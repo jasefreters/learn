@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Let's Learn!</title>
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
+</head>
+<body class="team-body">
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/avatar.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/places.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
+  <script>
+    // team.html: two players on this device play together, taking turns. Each gets a question at
+    // their own level, and they share a team score. A team win gives each of them a sticker.
+    const p = Learn.requirePlayer();
+    if (p) {
+      document.title = "Together · Let's Learn!";
+      document.body.style.setProperty('--theme', '#e3ecff');
+      const players = Learn.savedAccounts().filter((a) => !a.expired).map((a) => Learn.player(a.user.id));
+      const TEAM_GOAL = 3; // right first time out of 5, for a team win
+      const main = () => document.getElementById('team-main');
+      const shell = () => {
+        document.body.innerHTML = `${Learn.bar('👭 Together')}<main class="page team-page" id="team-main"></main>`;
+        Learn.fillBar();
+      };
+      const choose = () => {
+        shell();
+        if (players.length < 2) {
+          main().innerHTML = `<div class="no-pet"><span class="big-emoji">👭</span><h2>Play together!</h2>
+            <p>This needs two players on this device. A grown-up can add another player with the 👥 button on the map.</p>
+            <a class="pill go-pill" href="index.html">Back to the map</a></div>`;
+          return;
+        }
+        let picked = [p.id, players.find((x) => x.id !== p.id).id];
+        const draw = () => {
+          main().innerHTML = `<h2 class="team-ask">Who is playing?</h2>
+            <div class="team-who">${players.map((x) => `<button class="who ${picked.includes(x.id) ? 'on' : ''}" data-who="${x.id}">
+              ${Learn.face(x)}<b>${Learn.esc(x.name)}</b></button>`).join('')}</div>
+            <h2 class="team-ask">Pick an island</h2>
+            <div class="cards team-areas">${Topics.STRANDS.flatMap((st) => st.areas).filter((a) => picked.every((id) => gamesFor(players.find((x) => x.id === id), a).length))
+              .map((a) => `<button class="game-card" data-area="${a.id}">${Places.art(a.id, 'team-place')}<span class="game-name">${Learn.esc(a.title)}</span></button>`).join('')}</div>`;
+          main().querySelectorAll('[data-who]').forEach((b) => b.addEventListener('click', () => {
+            const id = b.dataset.who;
+            const k = players.find((x) => String(x.id) === id).id;
+            if (picked.includes(k)) return;
+            picked = [picked[1], k]; // the oldest pick makes way
+            Sound.play('tap');
+            draw();
+          }));
+          main().querySelectorAll('[data-area]').forEach((b) => b.addEventListener('click', () => {
+            Sound.play('pop');
+            play(picked.map((id) => players.find((x) => x.id === id)), Topics.area(b.dataset.area));
+          }));
+        };
+        draw();
+        setTimeout(() => { if (Learn.soundReady()) Learn.say('Who is playing? Then pick an island.'); }, 400);
+      };
+      // The games on an island for one player: their stage's games that use the game page.
+      const gamesFor = (pl, area) => (pl.stage === 'S1' ? area.s1 || [] : area.skills).filter((id) => Topics.SKILLS[id] && !Topics.SKILLS[id].page);
+      const play = (team, area) => {
+        let turn = 0;
+        Learn.start({
+          id: 'team',
+          title: 'Together',
+          emoji: '👭',
+          theme: area.colour,
+          back: 'team.html',
+          noTricky: true,
+          noStars: true,
+          steps: [{ level: 'team' }],
+          intro: `${team[0].name} and ${team[1].name}: take turns! Get ${TEAM_GOAL} right first time for a team win.`,
+          makeQuestion: () => {
+            const who = turn % 2;
+            turn += 1;
+            const pl = team[who];
+            const skill = Learn.pick(gamesFor(pl, area));
+            const q = Topics.SKILLS[skill].make(pl.stage === 'S1' ? 'big' : pl.level);
+            return { ...q, _skill: skill, _who: who };
+          },
+          onShow: (q) => {
+            const pl = team[q._who];
+            let el = document.getElementById('turn');
+            if (!el) {
+              el = document.createElement('div');
+              el.id = 'turn';
+              el.className = 'turn-banner';
+              document.querySelector('.board').prepend(el);
+            }
+            el.innerHTML = `${Learn.face(pl)}<b>${Learn.esc(pl.name)}'s turn!</b>`;
+            el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in');
+          },
+          onEnd: ({ rightFirstTime, next }) => {
+            const win = rightFirstTime >= TEAM_GOAL;
+            team.forEach((pl) => Learn.act({ t: 'log', day: Checkup.today(), result: 'team' }, pl.id));
+            if (win) team.forEach((pl, i) => setTimeout(() => Fun.giveSticker('team', pl.id), 900 + i * 900));
+            Sound.play(win ? 'trophy' : 'pop');
+            Learn.confetti(win ? ['🎉', '⭐', '👭', '💖'] : ['💖'], win ? 40 : 10);
+            Learn.say(win ? `Team win! Great teamwork, ${team[0].name} and ${team[1].name}! You each get a sticker.` : 'Good teamwork! Try again together?');
+            Learn.panel({ big: win, icon: `<span class="team-faces">${Learn.face(team[0])}${Learn.face(team[1])}</span>`,
+              title: win ? 'Team win! 🎉' : 'Good teamwork!',
+              text: `You got ${rightFirstTime} right first time together.${win ? ' A sticker each!' : ` Get ${TEAM_GOAL} for a team win.`}`,
+              buttons: [{ label: 'Play again', onClick: () => { turn = 0; next(); } }, { label: 'Pick another island', plain: true, href: 'team.html' }] });
+          },
+        });
+      };
+      choose();
+    }
+  </script>
+</body>
+</html>

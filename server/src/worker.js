@@ -225,7 +225,8 @@ const students = async (req, env) => {
       return { id: r.id, name: r.name, age: r.age, stage: Rules.stageForAge(r.age), wallet: s.wallet, totalStars: s.totalStars,
         trophies: s.trophies, activityStars: s.activityStars, readings: (s.readings || []).slice(-60), locked: r.locked_until > Date.now(),
         checks: s.checks || [], learnt: s.learnt || {}, lessons: s.lessons || {}, doubles: s.doubles || 0, doubleDay: s.doubleDay || '',
-        brave: s.brave || null };
+        brave: s.brave || null, stickers: s.stickers || null, quest: s.quest || null, pets: s.pets || {}, pet: (s.wearing || {}).pet || null,
+        real: s.real || null, days: s.days || {} };
     }),
   });
 };

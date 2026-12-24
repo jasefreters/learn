@@ -87,6 +87,34 @@ const Rules = (() => {
     return Number.isFinite(t) && Math.abs(t - Date.now()) < 2.5 * 86400000;
   };
   const BRAVE_HEARTS = 3; // brave tries for a bonus star (one bonus star a day)
+  // A time from the device (ms). One more than two and a half days away is refused.
+  const goodTime = (at) => Number.isFinite(Number(at)) && Math.abs(Number(at) - Date.now()) < 2.5 * 86400000;
+
+  // ---------- Stickers: for trying hard things, not for getting them right ----------
+  // The sticker book. The nth sticker is STICKERS[(n * 7) % 60], so every sticker turns up once
+  // (in a mixed-up order) before the book is full. After that, stickers are shiny repeats.
+  const STICKERS = ['🦄', '🐬', '🌈', '🦋', '🐢', '🍩', '🚀', '🌻', '🐙', '🦁', '🍓', '🎈', '🐝', '🦖', '🌙', '🧁', '🐳', '🍉', '🦊', '⭐',
+    '🐸', '🎨', '🐼', '🌸', '🍦', '🦜', '🐞', '🎀', '🐨', '🌵', '🦩', '🍭', '🐠', '🦕', '🌟', '🐧', '🍒', '🦔', '🎠', '🐰',
+    '🌺', '🦀', '🍪', '🐯', '🪁', '🐌', '🍋', '🦉', '🌊', '🐿️', '🎂', '🦚', '🍄', '🐹', '🌷', '🦓', '🥝', '🐻', '🪐', '👑'];
+  const STICKER_REASONS = ['brave', 'tricky', 'fixed', 'team', 'trace', 'real', 'quest'];
+  const STICKERS_A_DAY = 12;
+  const stickerAt = (n) => STICKERS[(n * 7) % STICKERS.length];
+
+  // ---------- Pets: look after them and they grow, like a game pet ----------
+  // Needs fill up over time; looking after one when it needs it gives the pet experience (xp).
+  // Nothing bad ever happens to a pet that isn't looked after: it just looks hungry or sleepy.
+  const CARE = {
+    feed: { need: 4 * 3600000, xp: 1 },
+    play: { need: 3 * 3600000, xp: 1 },
+    sleep: { need: 6 * 3600000, xp: 1 },
+    wash: { need: 8 * 3600000, xp: 1 },
+    treat: { need: 0, xp: 2, price: 1 }, // costs a star, any time
+  };
+  const PET_LEVELS = [0, 5, 15, 30, 50]; // xp for levels 1 to 5
+  const PET_LEVEL_NAMES = ['Baby', 'Little', 'Big', 'Super', 'Legend'];
+  const petLevel = (xp) => PET_LEVELS.filter((n) => (xp || 0) >= n).length;
+  const REAL_A_DAY = 3; // real-world challenges that give a star each day
+  const DAYS_KEPT = 42; // days kept in the day-by-day log (for the weekly summary)
   const AGES = [4, 5, 6, 7];
   const stageForAge = (age) => (age <= 5 ? 'ES1' : 'S1');
   // Within ES1, 4-year-olds get the gentler version of each game.
@@ -304,6 +332,11 @@ const Rules = (() => {
     doubleDay: '', // the day the Double Stars were used
     doubles: 0,
     brave: { day: '', hearts: 0, stars: 0 },
+    stickers: { n: 0, day: '', today: 0 }, // stickers earned, and how many today
+    quest: { day: '', count: 0 }, // the last day the daily quest was finished, and how many
+    pets: {}, // pet -> { xp, feed, play, sleep, wash }: when each was last done
+    real: { day: '', done: [], count: 0 }, // real-world challenges done today
+    days: {}, // 'YYYY-MM-DD' -> { r: rounds, w: won, c: so close, st: stars, s: [games] }
     ops: [],
   });
   const has = (state, id) => {
@@ -312,6 +345,20 @@ const Rules = (() => {
   };
   const hasBackground = (state, id) => Boolean(BACKGROUNDS[id] && (BACKGROUNDS[id].free || state.unlocked.includes(id)));
   const isDone = (state, skill) => (state.activityStars[skill] || 0) >= STARS_PER_ACTIVITY;
+
+  // Count something in the day-by-day log (only for a good day). Old days drop off.
+  const tally = (state, day, key, n = 1) => {
+    if (!goodDay(day)) return;
+    const days = { ...(state.days || {}) };
+    days[day] = { r: 0, w: 0, c: 0, st: 0, s: [], ...(days[day] || {}) };
+    days[day][key] = (days[day][key] || 0) + n;
+    Object.keys(days).sort().slice(0, -DAYS_KEPT).forEach((d) => { delete days[d]; });
+    state.days = days;
+  };
+  // Give stars that aren't from a game (bonus stars).
+  const bonus = (state, n, day) => { state.wallet += n; state.totalStars += n; tally(state, day, 'st', n); };
+  // A pet she has: wearing or owning it.
+  const petOf = (state, id) => { const it = item(id); return it && it.slot === 'pet' && has(state, id) ? it : null; };
 
   // Apply one op to the state (changes it). Returns { ok, event?, reason? }.
   const apply = (state, op, age) => {
@@ -332,6 +379,14 @@ const Rules = (() => {
         state.activityStars[op.skill] = filled;
         state.wallet += gain;
         state.totalStars += gain;
+        tally(state, op.day, 'st', gain);
+        // The pet she has with her learns too.
+        const pet = state.wearing && state.wearing.pet;
+        if (pet && petOf(state, pet)) {
+          const pets = { ...(state.pets || {}) };
+          pets[pet] = { ...(pets[pet] || {}), xp: ((pets[pet] && pets[pet].xp) || 0) + gain };
+          state.pets = pets;
+        }
         if (filled >= STARS_PER_ACTIVITY) {
           state.trophies += 1;
           state.rewardsToPick += 1;
@@ -368,7 +423,7 @@ const Rules = (() => {
         const was = (state.lessons || {})[op.idea] || { views: 0, starred: false };
         const now = { views: was.views + 1, starred: was.starred };
         let star = false;
-        if (now.views >= 2 && !now.starred) { now.starred = true; star = true; state.wallet += 1; state.totalStars += 1; }
+        if (now.views >= 2 && !now.starred) { now.starred = true; star = true; bonus(state, 1, op.day); }
         state.lessons = { ...(state.lessons || {}), [op.idea]: now };
         return { ok: true, event: star ? 'bonus-star' : 'watched' };
       }
@@ -381,9 +436,76 @@ const Rules = (() => {
         if (b.hearts >= BRAVE_HEARTS) return { ok: true, event: 'full', hearts: b.hearts };
         b.hearts += 1;
         let star = false;
-        if (b.hearts === BRAVE_HEARTS) { star = true; b.stars += 1; state.wallet += 1; state.totalStars += 1; }
+        if (b.hearts === BRAVE_HEARTS) { star = true; b.stars += 1; bonus(state, 1, op.day); }
         state.brave = b;
         return { ok: true, event: star ? 'bonus-star' : 'heart', hearts: b.hearts };
+      }
+      case 'sticker': {
+        // A sticker for trying something hard. A few a day.
+        if (!STICKER_REASONS.includes(op.why)) return { ok: false, reason: 'bad-sticker' };
+        if (!goodDay(op.day)) return { ok: false, reason: 'bad-day' };
+        const st = { n: 0, day: '', today: 0, ...(state.stickers || {}) };
+        if (st.day !== op.day) { st.day = op.day; st.today = 0; }
+        if (st.today >= STICKERS_A_DAY) return { ok: true, event: 'enough' };
+        const sticker = stickerAt(st.n);
+        const shiny = st.n >= STICKERS.length;
+        st.n += 1;
+        st.today += 1;
+        state.stickers = st;
+        return { ok: true, event: 'sticker', sticker, shiny, n: st.n };
+      }
+      case 'quest': {
+        // The daily quest is done: a mystery prize of 2 stars, once a day.
+        if (!goodDay(op.day)) return { ok: false, reason: 'bad-day' };
+        const q = { day: '', count: 0, ...(state.quest || {}) };
+        if (q.day === op.day) return { ok: false, reason: 'already-done' };
+        state.quest = { day: op.day, count: q.count + 1 };
+        bonus(state, 2, op.day);
+        return { ok: true, event: 'prize', stars: 2 };
+      }
+      case 'care': {
+        // Looking after a pet. Doing it when the pet needs it gives xp. A treat costs a star.
+        const care = CARE[op.act];
+        if (!care || !petOf(state, op.pet)) return { ok: false, reason: 'bad-care' };
+        if (!goodTime(op.at)) return { ok: false, reason: 'bad-time' };
+        const at = Number(op.at);
+        const was = (state.pets || {})[op.pet] || { xp: 0 };
+        const now = { ...was };
+        if (care.price) {
+          if (state.wallet < care.price) return { ok: false, reason: 'not-enough-stars' };
+          state.wallet -= care.price;
+        }
+        const needed = care.price || !was[op.act] || at - was[op.act] >= care.need / 2;
+        if (op.act !== 'treat') now[op.act] = at;
+        if (needed) now.xp = (was.xp || 0) + care.xp;
+        state.pets = { ...(state.pets || {}), [op.pet]: now };
+        const grew = petLevel(now.xp) > petLevel(was.xp || 0);
+        return { ok: true, event: grew ? 'level-up' : needed ? 'xp' : 'happy', level: petLevel(now.xp) };
+      }
+      case 'real': {
+        // A real-world challenge, ticked off by a grown-up. A star each, a few a day.
+        if (!/^[a-z0-9-]{2,30}$/.test(String(op.id))) return { ok: false, reason: 'bad-challenge' };
+        if (!goodDay(op.day)) return { ok: false, reason: 'bad-day' };
+        const r = { day: '', done: [], count: 0, ...(state.real || {}) };
+        if (r.day !== op.day) { r.day = op.day; r.done = []; }
+        if (r.done.includes(op.id)) return { ok: false, reason: 'already-done' };
+        if (r.done.length >= REAL_A_DAY) return { ok: false, reason: 'enough-today' };
+        r.done = [...r.done, op.id];
+        r.count += 1;
+        state.real = r;
+        bonus(state, 1, op.day);
+        return { ok: true, event: 'star' };
+      }
+      case 'log': {
+        // A round was played (for the grown-ups' weekly summary).
+        if (!goodDay(op.day) || !['won', 'close', 'practice', 'team'].includes(op.result)) return { ok: false, reason: 'bad-log' };
+        if (op.skill && !/^[a-z0-9-]{1,30}$/.test(String(op.skill))) return { ok: false, reason: 'bad-log' };
+        tally(state, op.day, 'r');
+        if (op.result === 'won') tally(state, op.day, 'w');
+        if (op.result === 'close') tally(state, op.day, 'c');
+        const d = state.days[op.day];
+        if (op.skill && !d.s.includes(op.skill) && d.s.length < 40) d.s = [...d.s, op.skill];
+        return { ok: true };
       }
       case 'buy': {
         const it = item(op.item);
@@ -457,7 +579,8 @@ const Rules = (() => {
   };
 
   return {
-    IDEAS, ideasFor, idea, checkLevels, knownScore, learningAge, goodDay, BRAVE_HEARTS,
+    IDEAS, ideasFor, idea, checkLevels, knownScore, learningAge, goodDay, goodTime, BRAVE_HEARTS,
+    STICKERS, STICKERS_A_DAY, stickerAt, CARE, PET_LEVELS, PET_LEVEL_NAMES, petLevel, REAL_A_DAY, DAYS_KEPT,
     STARS_PER_ACTIVITY, TROPHIES_FOR_FREE_ITEM, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
     stageForAge, levelForAge, skillsForAge, item, pricesFor, priceFor, newState, has, hasBackground, isDone, apply,
   };

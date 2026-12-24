@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Let's Learn!</title>
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
+</head>
+<body class="trace-body">
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/avatar.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/places.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
+  <script>
+    // trace.html: trace letters and numbers with a finger. The grey letter is drawn in the school
+    // handwriting font; tracing over most of it, without going far outside it, is a great job.
+    // TODO: add the NSW Foundation font (fonts/ and an @font-face in css/styles.css) once Jason sends it.
+    // Until then the letters use the stand-in fonts below.
+    const FONT = "'NSW Foundation', 'Andika', 'Comic Sans MS', 'Chalkboard SE', 'Century Gothic', sans-serif";
+    const p = Learn.requirePlayer();
+    if (p) {
+      document.title = "Writing · Let's Learn!";
+      document.body.style.setProperty('--theme', '#efe4ff');
+      const SETS = [
+        { id: 'abc', label: 'abc', chars: 'abcdefghijklmnopqrstuvwxyz' },
+        ...(p.stage === 'S1' ? [{ id: 'ABC', label: 'ABC', chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' }] : []),
+        { id: '123', label: '123', chars: '0123456789' },
+      ];
+      const KEY = `learn-traced-${p.id}`;
+      const traced = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+      const markTraced = (ch) => { const all = traced(); all[ch] = (all[ch] || 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* full */ } };
+      const sayChar = (ch) => (/[0-9]/.test(ch) ? `the number ${ch}` : /[A-Z]/.test(ch) ? `capital ${ch}` : `the letter ${ch}`);
+      let set = SETS[0];
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('✍️ Writing')}<main class="page trace-page" id="trace-main"></main>`);
+      const main = document.getElementById('trace-main');
+      Learn.fillBar();
+
+      const pickScreen = () => {
+        const done = traced();
+        main.innerHTML = `<div class="trace-tabs">${SETS.map((s) => `<button class="pill ${s === set ? 'go-pill' : ''}" data-set="${s.id}">${s.label}</button>`).join('')}</div>
+          <div class="trace-grid">${[...set.chars].map((ch) => `<button class="trace-pick ${done[ch] ? 'done' : ''}" data-ch="${ch}" style="font-family:${FONT}">${ch}${done[ch] ? '<i>✅</i>' : ''}</button>`).join('')}</div>`;
+        main.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { set = SETS.find((s) => s.id === b.dataset.set); Sound.play('tap'); pickScreen(); }));
+        main.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', () => { Sound.play('pop'); traceScreen(b.dataset.ch); }));
+      };
+
+      const traceScreen = (ch) => {
+        main.innerHTML = `<div class="trace-wrap">
+            <canvas class="trace-guide" id="guide"></canvas><canvas class="trace-ink" id="ink"></canvas>
+          </div>
+          <div class="trace-foot">
+            <button class="round" id="back-pick" aria-label="All letters">🔤</button>
+            <button class="round" id="hear" aria-label="Hear it">🔊</button>
+            <button class="pill" id="clear">🧽 Clear</button>
+            <button class="pill go-pill" id="done">✅ Done</button>
+          </div>`;
+        const wrap = main.querySelector('.trace-wrap');
+        const size = Math.round(Math.min(wrap.clientWidth, window.innerHeight - 250, 560));
+        const scale = window.devicePixelRatio || 1;
+        const canvases = ['guide', 'ink'].map((id) => {
+          const c = document.getElementById(id);
+          c.width = size * scale; c.height = size * scale;
+          c.style.width = `${size}px`; c.style.height = `${size}px`;
+          const ctx = c.getContext('2d');
+          ctx.scale(scale, scale);
+          return ctx;
+        });
+        wrap.style.height = `${size}px`;
+        const [guide, ink] = canvases;
+        // The grey letter, with a writing line under it.
+        const glyph = (ctx, colour) => {
+          ctx.clearRect(0, 0, size, size);
+          ctx.fillStyle = colour;
+          ctx.font = `${Math.round(size * 0.78)}px ${FONT}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(ch, size / 2, size * 0.76);
+        };
+        const drawGuide = () => {
+          glyph(guide, '#d9cff2');
+          guide.strokeStyle = '#b8a9e0'; guide.lineWidth = 2; guide.setLineDash([8, 8]);
+          [0.76, 0.42].forEach((y) => { guide.beginPath(); guide.moveTo(10, size * y); guide.lineTo(size - 10, size * y); guide.stroke(); });
+          guide.setLineDash([]);
+        };
+        drawGuide();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawGuide);
+        ink.lineCap = 'round'; ink.lineJoin = 'round'; ink.strokeStyle = '#7b2cbf'; ink.lineWidth = size * 0.065;
+        let last = null;
+        const pos = (e) => { const r = ink.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+        ink.canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); ink.canvas.setPointerCapture(e.pointerId); last = pos(e); ink.beginPath(); ink.arc(...last, ink.lineWidth / 2, 0, 7); ink.fillStyle = '#7b2cbf'; ink.fill(); });
+        ink.canvas.addEventListener('pointermove', (e) => {
+          if (!last) return;
+          const now = pos(e);
+          ink.beginPath(); ink.moveTo(...last); ink.lineTo(...now); ink.stroke();
+          last = now;
+        });
+        ['pointerup', 'pointercancel'].forEach((ev) => ink.canvas.addEventListener(ev, () => { last = null; }));
+
+        // How well it was traced: on a coarse grid, how much of the letter has ink near it, and how
+        // much of the ink is near the letter.
+        const score = () => {
+          const N = 48;
+          const cells = (ctx) => {
+            const small = document.createElement('canvas');
+            small.width = N; small.height = N;
+            const s = small.getContext('2d');
+            s.drawImage(ctx.canvas, 0, 0, N, N);
+            const d = s.getImageData(0, 0, N, N).data;
+            return [...Array(N * N)].map((_, i) => d[i * 4 + 3] > 40);
+          };
+          const shape = document.createElement('canvas');
+          shape.width = size; shape.height = size;
+          const sctx = shape.getContext('2d');
+          glyph(sctx, '#000');
+          const g = cells(sctx);
+          const k = cells(ink);
+          const near = (grid, i, r) => {
+            const x = i % N; const y = Math.floor(i / N);
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+              const xx = x + dx; const yy = y + dy;
+              if (xx >= 0 && yy >= 0 && xx < N && yy < N && grid[yy * N + xx]) return true;
+            }
+            return false;
+          };
+          const gCount = g.filter(Boolean).length;
+          const kCount = k.filter(Boolean).length;
+          if (!kCount) return { covered: 0, inside: 0 };
+          const covered = g.filter((v, i) => v && near(k, i, 1)).length / gCount;
+          const inside = k.filter((v, i) => v && near(g, i, 2)).length / kCount;
+          return { covered, inside };
+        };
+        const say = () => Learn.say(`Trace ${sayChar(ch)}. Go over the grey with your finger.`, { asked: true });
+        document.getElementById('hear').addEventListener('click', say);
+        document.getElementById('back-pick').addEventListener('click', () => { Sound.play('tap'); pickScreen(); });
+        document.getElementById('clear').addEventListener('click', () => { Sound.play('tap'); ink.clearRect(0, 0, size, size); });
+        document.getElementById('done').addEventListener('click', () => {
+          const { covered, inside } = score();
+          if (covered >= 0.6 && inside >= 0.7) {
+            markTraced(ch);
+            Sound.play('star');
+            Learn.confetti(['✍️', '⭐', '✨', '🌈'], 30);
+            Learn.say(`Beautiful writing! That's ${sayChar(ch)}.`);
+            setTimeout(() => Fun.giveSticker('trace'), 900);
+            const i = set.chars.indexOf(ch);
+            const nextCh = set.chars[(i + 1) % set.chars.length];
+            Learn.panel({ icon: `<span class="big-emoji" style="font-family:${FONT}">${ch}</span>`, title: 'Beautiful writing!',
+              buttons: [{ label: `Next: ${nextCh} ▶`, onClick: () => traceScreen(nextCh) }, { label: 'Again', plain: true, onClick: () => traceScreen(ch) }, { label: 'All letters', plain: true, onClick: pickScreen }] });
+          } else {
+            Sound.play('wrong');
+            Learn.say(covered < 0.6 ? 'Nearly! Trace over all of the grey letter.' : 'Nearly! Try to stay on the grey letter.');
+          }
+        });
+        setTimeout(say, 300);
+      };
+      pickScreen();
+      setTimeout(() => { if (Learn.soundReady()) Learn.say('Pick a letter to trace.'); }, 400);
+    }
+  </script>
+</body>
+</html>

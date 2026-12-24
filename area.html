@@ -10,27 +10,28 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224125355">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="area-page">
-  <script src="js/config.js?v=20261224125355"></script>
-  <script src="js/rules.js?v=20261224125355"></script>
-  <script src="js/sound.js?v=20261224125355"></script>
-  <script src="js/voice.js?v=20261224125355"></script>
-  <script src="js/avatar.js?v=20261224125355"></script>
-  <script src="js/game.js?v=20261224125355"></script>
-  <script src="js/checkup.js?v=20261224125355"></script>
-  <script src="js/draw.js?v=20261224125355"></script>
-  <script src="js/readings.js?v=20261224125355"></script>
-  <script src="js/skills.js?v=20261224125355"></script>
-  <script src="js/skills-s1.js?v=20261224125355"></script>
-  <script src="js/places.js?v=20261224125355"></script>
-  <script src="js/stories.js?v=20261224125355"></script>
-  <script src="js/words.js?v=20261224125355"></script>
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/avatar.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/places.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
@@ -69,6 +70,7 @@
             <div class="hero-words">
               <h2 class="place-title">${Learn.esc(area.title)}</h2>
               <div class="island-stars" id="island-stars"></div>
+              <div class="deco-pick" id="deco-pick" hidden></div>
             </div>
             <button class="area-me" id="area-me" aria-label="Say hello"></button>
           </div>
@@ -104,6 +106,20 @@
         document.getElementById('island-stars').innerHTML = html;
         // The first time this island is full, a little party.
         const key = `learn-island-full-${p.id || ''}-${area.id}-${p.stage}`;
+        // A full island: pick a decoration for it on the map.
+        const pickEl = document.getElementById('deco-pick');
+        pickEl.hidden = !full;
+        if (full) {
+          const now = Fun.deco(p, area.id);
+          pickEl.innerHTML = `<span class="deco-ask">Pick a decoration for the map:</span>${Fun.DECOS.map((d) =>
+            `<button class="deco ${d === now ? 'on' : ''}" data-deco="${d}" aria-label="Decoration ${d}">${d}</button>`).join('')}`;
+          pickEl.querySelectorAll('[data-deco]').forEach((b) => b.addEventListener('click', () => {
+            Fun.setDeco(p, area.id, b.dataset.deco);
+            Sound.play('pop');
+            Learn.say('Lovely! Look for it on the map.');
+            pickEl.querySelectorAll('.deco').forEach((x) => x.classList.toggle('on', x === b));
+          }));
+        }
         if (full && !localStorage.getItem(key)) {
           try { localStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
           setTimeout(() => { Learn.confetti(); Sound.play('trophy'); Learn.say('You filled the island with stars!'); }, 900);
@@ -140,7 +156,8 @@
             <span class="sticker">${s.emoji}</span>
             <span class="game-name">${Learn.esc(s.title)}</span>
             <span class="slots">${Learn.starSlots(stars)}</span></a>`;
-        }).join('');
+        }).join('') + (area.id === 'letters-sounds' ? `<a class="game-card extra" href="trace.html" data-name="Writing" aria-label="Writing">
+            <span class="sticker">✍️</span><span class="game-name">Writing</span><span class="slots extra-note">Trace letters</span></a>` : '');
         // Only rebuild when something changed, so a card isn't redrawn halfway through bursting in.
         if (html === lastGames) return;
         lastGames = html;

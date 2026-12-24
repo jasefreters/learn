@@ -136,3 +136,24 @@ test('double stars once a day, brave hearts, lesson stars and check-ups', async 
   assert.strictEqual(check.results[0].age, 6);
   assert.strictEqual(check.state.wallet, 3 + 1 + 1 + 1);
 });
+
+test('stickers, the daily quest, at-home challenges and the weekly log reach the grown-ups', async () => {
+  const { call } = world();
+  const { token } = await call('POST', '/api/signup', { body: sam });
+  const day = new Date().toISOString().slice(0, 10);
+  const send = async (ops) => (await call('POST', '/api/ops', { token, body: { ops: ops.map((o, i) => ({ id: `f-${Math.random()}-${i}`, ...o })) } }));
+  const r = await send([
+    { t: 'sticker', why: 'brave', day }, { t: 'quest', day }, { t: 'quest', day }, { t: 'real', id: 'forks', day },
+    { t: 'log', day, skill: 'patterns', result: 'close' }, { t: 'care', pet: 'pet-dog', act: 'feed', at: Date.now() },
+  ]);
+  assert.deepStrictEqual(r.results.map((x) => x.ok), [true, true, false, true, true, false], "no pet yet, so no care");
+  assert.strictEqual(r.state.wallet, 3);
+  assert.strictEqual(r.state.days[day].r, 1);
+  const admin = await call('POST', '/api/admin/login', { body: { password: 'a long admin password' } });
+  const list = await call('GET', '/api/admin/students', { token: admin.token });
+  const me = list.students.find((s) => s.name === 'Sam');
+  assert.strictEqual(me.stickers.n, 1);
+  assert.strictEqual(me.quest.count, 1);
+  assert.strictEqual(me.real.count, 1);
+  assert.strictEqual(me.days[day].st, 3);
+});

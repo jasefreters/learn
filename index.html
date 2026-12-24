@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224125355">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -75,25 +75,34 @@
       <button class="icon-btn small" id="switch" aria-label="Change player">👥</button>
     </header>
     <main class="map" id="map" aria-label="Learning island"></main>
+    <nav class="dock" aria-label="More things to do">
+      <button class="dock-btn" id="quest-btn"><span class="dock-art">📜</span><b>Quest</b><span class="gift" id="quest-badge" hidden></span></button>
+      <a class="dock-btn" id="pet-btn" href="pet.html"><span class="dock-art" id="pet-art">🐾</span><b>My pet</b><span class="gift" id="pet-badge" hidden>!</span></a>
+      <a class="dock-btn" href="stickers.html"><span class="dock-art">📒</span><b>Stickers</b><span class="gift free" id="sticker-badge" hidden></span></a>
+      <a class="dock-btn" href="real.html"><span class="dock-art">🏡</span><b>At home</b><span class="gift" id="real-badge" hidden></span></a>
+      <a class="dock-btn" href="team.html"><span class="dock-art">👭</span><b>Together</b></a>
+      <a class="dock-btn" href="trace.html"><span class="dock-art">✍️</span><b>Writing</b></a>
+    </nav>
     <p class="sync" id="sync" aria-live="polite"></p>
   </section>
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261224125355"></script>
-  <script src="js/rules.js?v=20261224125355"></script>
-  <script src="js/sound.js?v=20261224125355"></script>
-  <script src="js/voice.js?v=20261224125355"></script>
-  <script src="js/avatar.js?v=20261224125355"></script>
-  <script src="js/game.js?v=20261224125355"></script>
-  <script src="js/checkup.js?v=20261224125355"></script>
-  <script src="js/draw.js?v=20261224125355"></script>
-  <script src="js/readings.js?v=20261224125355"></script>
-  <script src="js/skills.js?v=20261224125355"></script>
-  <script src="js/skills-s1.js?v=20261224125355"></script>
-  <script src="js/places.js?v=20261224125355"></script>
-  <script src="js/stories.js?v=20261224125355"></script>
-  <script src="js/words.js?v=20261224125355"></script>
+  <script src="js/config.js?v=20261224132444"></script>
+  <script src="js/rules.js?v=20261224132444"></script>
+  <script src="js/sound.js?v=20261224132444"></script>
+  <script src="js/voice.js?v=20261224132444"></script>
+  <script src="js/avatar.js?v=20261224132444"></script>
+  <script src="js/game.js?v=20261224132444"></script>
+  <script src="js/checkup.js?v=20261224132444"></script>
+  <script src="js/fun.js?v=20261224132444"></script>
+  <script src="js/draw.js?v=20261224132444"></script>
+  <script src="js/readings.js?v=20261224132444"></script>
+  <script src="js/skills.js?v=20261224132444"></script>
+  <script src="js/skills-s1.js?v=20261224132444"></script>
+  <script src="js/places.js?v=20261224132444"></script>
+  <script src="js/stories.js?v=20261224132444"></script>
+  <script src="js/words.js?v=20261224132444"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -199,6 +208,20 @@
       const checkMark = !Checkup.latest(p) ? '!' : Checkup.readyForRecheck(p) ? '✨' : gapsLeft || '';
       $('check-badge').hidden = !checkMark;
       $('check-badge').textContent = checkMark;
+      // The dock: today's quest, her pet, stickers and real-world challenges.
+      const q = Fun.quest(p);
+      $('quest-badge').hidden = q.claimed;
+      $('quest-badge').textContent = q.ready ? '🎁' : `${q.done.length}/${q.steps.length}`;
+      $('quest-btn').classList.toggle('glow', q.ready && !q.claimed);
+      const pet = Fun.petNow(p);
+      $('pet-art').innerHTML = pet ? `<img src="img/items/${pet}.png" alt="">` : '🐾';
+      $('pet-badge').hidden = !Fun.petNeeds(p);
+      const st = p.stickers || {};
+      $('sticker-badge').hidden = !st.n;
+      $('sticker-badge').textContent = st.n || '';
+      const realLeft = Rules.REAL_A_DAY - Fun.realDone(p).length;
+      $('real-badge').hidden = realLeft <= 0;
+      $('real-badge').textContent = realLeft;
       $('free-badge').hidden = !(p.freeItems > 0);
       $('free-badge').innerHTML = `<img src="img/ui/gift.png" alt="">${p.freeItems || 0}`;
       Learn.fillBar();
@@ -215,11 +238,13 @@
           ? `<span class="spot-badge gold"><img src="img/ui/trophy.png" alt="All done"></span>`
           : started ? `<span class="spot-badge"><img src="img/ui/trophy.png" alt="">${done}/${ids.length}</span>`
           : '<span class="spot-badge new" title="New">✨<span class="visually-hidden">New</span></span>';
+        // A finished island shows the decoration she picked (a flag until she picks one).
+        const decoration = done === ids.length ? `<span class="spot-deco" aria-hidden="true">${Fun.deco(p, a.id) || '🚩'}</span>` : '';
         const twoStars = ids.includes(double) ? '<span class="spot-double" title="Double stars today"><img src="img/ui/star.png" alt=""><img src="img/ui/star.png" alt=""><b>×2</b></span>' : '';
         return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
             style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           ${Places.art(a.id, 'spot-img')}
-          <span class="spot-name">${a.title}</span>${badge}${twoStars}</a>`;
+          <span class="spot-name">${a.title}</span>${badge}${twoStars}${decoration}</a>`;
       }).join('');
       // Stand the avatar outside the last place visited.
       const at = SPOTS[localStorage.getItem(LAST_PLACE)];
@@ -240,6 +265,37 @@
       }));
       arrive();
     };
+
+    // ---------- The daily quest ----------
+    // Three steps a day. When they're all done, a mystery prize opens (2 stars and a sticker).
+    const showQuest = () => {
+      const p = Learn.player();
+      const q = Fun.quest(p);
+      const list = `<ol class="quest-list">${q.steps.map((st, i) => `<li class="${q.done.includes(i) ? 'done' : ''}">
+        <span class="quest-mark">${q.done.includes(i) ? '✅' : st.emoji}</span>${Learn.esc(st.text)}</li>`).join('')}</ol>`;
+      if (q.claimed) {
+        Learn.say("You finished today's quest! Come back tomorrow for a new one.");
+        Learn.panel({ icon: `<span class="big-emoji">🏅</span>${list}`, title: 'Quest done!', text: 'A new quest comes tomorrow.', buttons: [{ label: 'OK' }] });
+        return;
+      }
+      if (q.ready) {
+        Learn.say('You did all three! Open your mystery prize!');
+        Learn.panel({ icon: `<span class="big-emoji chest-shake">🎁</span>${list}`, title: 'Mystery prize!', buttons: [{ label: '🎁 Open it!', onClick: openPrize }] });
+        return;
+      }
+      Learn.say(`Today's quest. ${q.steps.map((st) => st.text).join('. ')}. Do all three for a mystery prize!`);
+      Learn.panel({ icon: list, title: "Today's quest", text: 'Do all three for a mystery prize! 🎁', buttons: [{ label: "Let's go!" }] });
+    };
+    const openPrize = () => {
+      const r = Learn.act({ t: 'quest', day: Checkup.today() });
+      if (!r.ok) return;
+      Sound.play('trophy');
+      Learn.confetti(['⭐', '🎁', '✨', '🌈', '🎉'], 50);
+      Learn.say('Two bonus stars, and a sticker!');
+      Learn.panel({ big: true, icon: '<span class="big-emoji prize-pop">⭐⭐</span>', title: 'Two bonus stars!', text: 'And a new sticker for your book.',
+        buttons: [{ label: 'Yay!', onClick: () => Fun.giveSticker('quest') }] });
+    };
+    $('quest-btn').addEventListener('click', () => { Sound.play('tap'); showQuest(); });
 
     // ---------- The living map ----------
     // Below the landmarks: waves sparkling on the sea and a boat. Above: drifting clouds and birds.

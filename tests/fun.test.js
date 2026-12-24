@@ -58,3 +58,10 @@ test('the day-by-day log counts rounds and stars, and keeps only recent days', (
   Rules.apply(s, { t: 'log', day, result: 'team' }, 5);
   assert.ok(Object.keys(s.days).length <= Rules.DAYS_KEPT);
 });
+
+test('a won star says when it made her pet grow a level', () => {
+  const s = withPet();
+  s.pets = { 'pet-dog': { xp: 4 } };
+  assert.strictEqual(Rules.apply(s, { t: 'star', skill: Rules.ES1_SKILLS[0], day }, 5).petGrew, true);
+  assert.strictEqual(Rules.apply(s, { t: 'star', skill: Rules.ES1_SKILLS[1], day }, 5).petGrew, false);
+});

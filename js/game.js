@@ -881,6 +881,7 @@ const Learn = (() => {
       const r = act(double ? { t: 'star', skill: id, double: true, day: C.today() } : { t: 'star', skill: id, ...(C ? { day: C.today() } : {}) });
       const doubled = r.ok && r.gain === 2;
       if (doubled) setTimeout(flyStar, 350);
+      if (r.ok && r.petGrew) setTimeout(() => petPop('I grew! Thank you for learning with me!', 'dance'), 2200);
       const twoNote = doubled ? ' ⭐⭐ Double stars: that filled 2!' : '';
       showStatus();
       if (!r.ok) {

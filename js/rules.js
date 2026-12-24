@@ -382,10 +382,13 @@ const Rules = (() => {
         tally(state, op.day, 'st', gain);
         // The pet she has with her learns too.
         const pet = state.wearing && state.wearing.pet;
+        let petGrew = false;
         if (pet && petOf(state, pet)) {
           const pets = { ...(state.pets || {}) };
-          pets[pet] = { ...(pets[pet] || {}), xp: ((pets[pet] && pets[pet].xp) || 0) + gain };
+          const was = (pets[pet] && pets[pet].xp) || 0;
+          pets[pet] = { ...(pets[pet] || {}), xp: was + gain };
           state.pets = pets;
+          petGrew = petLevel(was + gain) > petLevel(was);
         }
         if (filled >= STARS_PER_ACTIVITY) {
           state.trophies += 1;
@@ -393,11 +396,11 @@ const Rules = (() => {
           // Every 3rd trophy also gives a free item from the shop.
           if (state.trophies % TROPHIES_FOR_FREE_ITEM === 0) {
             state.freeItems = (state.freeItems || 0) + 1;
-            return { ok: true, event: 'trophy', freeItem: true, gain };
+            return { ok: true, event: 'trophy', freeItem: true, gain, petGrew };
           }
-          return { ok: true, event: 'trophy', gain };
+          return { ok: true, event: 'trophy', gain, petGrew };
         }
-        return { ok: true, event: 'star', gain };
+        return { ok: true, event: 'star', gain, petGrew };
       }
       case 'check': {
         // A whole check-up: a score of 0, 1 or 2 for every big idea of the child's stage.

@@ -10,28 +10,28 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224132904">
+  <link rel="stylesheet" href="css/styles.css?v=20261224133230">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="trace-body">
-  <script src="js/config.js?v=20261224132904"></script>
-  <script src="js/rules.js?v=20261224132904"></script>
-  <script src="js/sound.js?v=20261224132904"></script>
-  <script src="js/voice.js?v=20261224132904"></script>
-  <script src="js/avatar.js?v=20261224132904"></script>
-  <script src="js/game.js?v=20261224132904"></script>
-  <script src="js/checkup.js?v=20261224132904"></script>
-  <script src="js/fun.js?v=20261224132904"></script>
-  <script src="js/draw.js?v=20261224132904"></script>
-  <script src="js/readings.js?v=20261224132904"></script>
-  <script src="js/skills.js?v=20261224132904"></script>
-  <script src="js/skills-s1.js?v=20261224132904"></script>
-  <script src="js/places.js?v=20261224132904"></script>
-  <script src="js/stories.js?v=20261224132904"></script>
-  <script src="js/words.js?v=20261224132904"></script>
+  <script src="js/config.js?v=20261224133230"></script>
+  <script src="js/rules.js?v=20261224133230"></script>
+  <script src="js/sound.js?v=20261224133230"></script>
+  <script src="js/voice.js?v=20261224133230"></script>
+  <script src="js/avatar.js?v=20261224133230"></script>
+  <script src="js/game.js?v=20261224133230"></script>
+  <script src="js/checkup.js?v=20261224133230"></script>
+  <script src="js/fun.js?v=20261224133230"></script>
+  <script src="js/draw.js?v=20261224133230"></script>
+  <script src="js/readings.js?v=20261224133230"></script>
+  <script src="js/skills.js?v=20261224133230"></script>
+  <script src="js/skills-s1.js?v=20261224133230"></script>
+  <script src="js/places.js?v=20261224133230"></script>
+  <script src="js/stories.js?v=20261224133230"></script>
+  <script src="js/words.js?v=20261224133230"></script>
   <script>
     // trace.html: trace letters and numbers with a finger. The letter is drawn in the school
     // Foundation font, an outline with numbered arrows showing how to form it. That font is kept on
@@ -82,7 +82,7 @@
             <button class="pill go-pill" id="done">✅ Done</button>
           </div>`;
         const wrap = main.querySelector('.trace-wrap');
-        const size = Math.round(Math.min(wrap.clientWidth, window.innerHeight - 250, 560));
+        const size = Math.round(Math.min(wrap.clientWidth, Math.max(260, window.innerHeight - 250), 560));
         const scale = window.devicePixelRatio || 1;
         const canvases = ['guide', 'ink'].map((id) => {
           const c = document.getElementById(id);

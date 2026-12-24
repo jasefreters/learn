@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224132904">
+  <link rel="stylesheet" href="css/styles.css?v=20261224133230">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -61,19 +61,19 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261224132904"></script>
-  <script src="js/rules.js?v=20261224132904"></script>
-  <script src="js/sound.js?v=20261224132904"></script>
-  <script src="js/voice.js?v=20261224132904"></script>
-  <script src="js/game.js?v=20261224132904"></script>
-  <script src="js/checkup.js?v=20261224132904"></script>
-  <script src="js/fun.js?v=20261224132904"></script>
-  <script src="js/draw.js?v=20261224132904"></script>
-  <script src="js/readings.js?v=20261224132904"></script>
-  <script src="js/skills.js?v=20261224132904"></script>
-  <script src="js/skills-s1.js?v=20261224132904"></script>
-  <script src="js/stories.js?v=20261224132904"></script>
-  <script src="js/words.js?v=20261224132904"></script>
+  <script src="js/config.js?v=20261224133230"></script>
+  <script src="js/rules.js?v=20261224133230"></script>
+  <script src="js/sound.js?v=20261224133230"></script>
+  <script src="js/voice.js?v=20261224133230"></script>
+  <script src="js/game.js?v=20261224133230"></script>
+  <script src="js/checkup.js?v=20261224133230"></script>
+  <script src="js/fun.js?v=20261224133230"></script>
+  <script src="js/draw.js?v=20261224133230"></script>
+  <script src="js/readings.js?v=20261224133230"></script>
+  <script src="js/skills.js?v=20261224133230"></script>
+  <script src="js/skills-s1.js?v=20261224133230"></script>
+  <script src="js/stories.js?v=20261224133230"></script>
+  <script src="js/words.js?v=20261224133230"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -191,8 +191,7 @@
       const log = s.days || {};
       const sum = (k) => days.reduce((n, d) => n + ((log[d] && log[d][k]) || 0), 0);
       const played = [...new Set(days.flatMap((d) => (log[d] && log[d].s) || []))];
-      const p = { ...s, stage: s.stage };
-      const gaps = Checkup.gaps(p);
+      const gaps = Checkup.gaps(s);
       const avoided = gaps.filter((x) => !x.skills.some((k) => played.includes(k)));
       return { days, log, rounds: sum('r'), won: sum('w'), close: sum('c'), stars: sum('st'), played, gaps, avoided,
         daysPlayed: days.filter((d) => log[d] && log[d].r).length };

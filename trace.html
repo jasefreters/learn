@@ -10,185 +10,449 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224133230">
+  <link rel="stylesheet" href="css/styles.css?v=20261224134959">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="trace-body">
-  <script src="js/config.js?v=20261224133230"></script>
-  <script src="js/rules.js?v=20261224133230"></script>
-  <script src="js/sound.js?v=20261224133230"></script>
-  <script src="js/voice.js?v=20261224133230"></script>
-  <script src="js/avatar.js?v=20261224133230"></script>
-  <script src="js/game.js?v=20261224133230"></script>
-  <script src="js/checkup.js?v=20261224133230"></script>
-  <script src="js/fun.js?v=20261224133230"></script>
-  <script src="js/draw.js?v=20261224133230"></script>
-  <script src="js/readings.js?v=20261224133230"></script>
-  <script src="js/skills.js?v=20261224133230"></script>
-  <script src="js/skills-s1.js?v=20261224133230"></script>
-  <script src="js/places.js?v=20261224133230"></script>
-  <script src="js/stories.js?v=20261224133230"></script>
-  <script src="js/words.js?v=20261224133230"></script>
+  <script src="js/config.js?v=20261224134959"></script>
+  <script src="js/rules.js?v=20261224134959"></script>
+  <script src="js/sound.js?v=20261224134959"></script>
+  <script src="js/voice.js?v=20261224134959"></script>
+  <script src="js/avatar.js?v=20261224134959"></script>
+  <script src="js/game.js?v=20261224134959"></script>
+  <script src="js/checkup.js?v=20261224134959"></script>
+  <script src="js/strokes.js?v=20261224134959"></script>
+  <script src="js/fun.js?v=20261224134959"></script>
+  <script src="js/draw.js?v=20261224134959"></script>
+  <script src="js/readings.js?v=20261224134959"></script>
+  <script src="js/skills.js?v=20261224134959"></script>
+  <script src="js/skills-s1.js?v=20261224134959"></script>
+  <script src="js/places.js?v=20261224134959"></script>
+  <script src="js/stories.js?v=20261224134959"></script>
+  <script src="js/words.js?v=20261224134959"></script>
   <script>
-    // trace.html: trace letters and numbers with a finger. The letter is drawn in the school
-    // Foundation font, an outline with numbered arrows showing how to form it. That font is kept on
-    // each device (picked on the grown-ups page: its licence doesn't allow it on the website). Without
-    // it, a plain stand-in font is used. Tracing over most of the letter, without going far outside
-    // it, is a great job.
-    const STAND_IN = "'Andika', 'Comic Sans MS', 'Chalkboard SE', 'Century Gothic', sans-serif";
-    let FONT = STAND_IN;
-    let outline = false; // the school font: letters are outlines with arrows
+    // trace.html: handwriting lessons, made for a finger. Each letter has four steps:
+    //   👀 Watch: her buddy shows how the letter is made, stroke by stroke.
+    //   ✏️ Trace: trace over the letter. Each stroke must start at the green dot and follow the arrow.
+    //   🌫️ Fade: the letter fades away; only the dots and arrows are left.
+    //   🌟 On my own: write it three times on the writing lines.
+    // Every try gets a score out of 100 and stars, for the right movements (formation), size,
+    // sitting on the lines and making them all the same. Strokes and marking are in js/strokes.js.
+    // The letter to copy is shown in the school Foundation font, with its arrows, when that font is
+    // on this device (see the grown-ups page). Stars here are kept on this device.
     const p = Learn.requirePlayer();
-    if (p) Fun.loadWritingFont().then((ok) => {
-      if (ok) { FONT = `'${Fun.FONT_NAME}', ${STAND_IN}`; outline = true; }
-      startTracing();
-    });
-    function startTracing() {
+    if (p) Fun.loadWritingFont().then(startWriting);
+    function startWriting(schoolFont) {
+      const STAND_IN = "'Andika', 'Comic Sans MS', 'Chalkboard SE', 'Century Gothic', sans-serif";
+      const STEPS = [
+        { id: 'watch', icon: '👀', name: 'Watch' },
+        { id: 'trace', icon: '✏️', name: 'Trace' },
+        { id: 'fade', icon: '🌫️', name: 'Fade' },
+        { id: 'write', icon: '🌟', name: 'On my own' },
+      ];
+      const ROW = 3; // letters written on her own
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.title = "Writing · Let's Learn!";
       document.body.style.setProperty('--theme', '#efe4ff');
-      const SETS = [
-        { id: 'abc', label: 'abc', chars: 'abcdefghijklmnopqrstuvwxyz' },
-        ...(p.stage === 'S1' ? [{ id: 'ABC', label: 'ABC', chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' }] : []),
-        { id: '123', label: '123', chars: '0123456789' },
-      ];
-      const KEY = `learn-traced-${p.id}`;
-      const traced = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-      const markTraced = (ch) => { const all = traced(); all[ch] = (all[ch] || 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* full */ } };
-      const sayChar = (ch) => (/[0-9]/.test(ch) ? `the number ${ch}` : /[A-Z]/.test(ch) ? `capital ${ch}` : `the letter ${ch}`);
-      let set = SETS[0];
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('✍️ Writing')}<main class="page trace-page" id="trace-main"></main>`);
-      const main = document.getElementById('trace-main');
+      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('✍️ Writing')}<main class="page write-page" id="write-main"></main>`);
+      const main = document.getElementById('write-main');
       Learn.fillBar();
 
+      // Her best stars for each letter, on this device.
+      const KEY = `learn-write-${p.id}`;
+      const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+      const save = (ch, stars, score) => {
+        const all = saved();
+        const was = all[ch] || { stars: 0, best: 0, times: 0 };
+        all[ch] = { stars: Math.max(was.stars, stars), best: Math.max(was.best, score), times: was.times + 1 };
+        try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* storage full */ }
+        return stars > was.stars;
+      };
+      const sayChar = (ch) => (/[0-9]/.test(ch) ? `the number ${ch}` : /[A-Z]/.test(ch) ? `capital ${ch}` : `the letter ${ch}`);
+      const howTo = (ch) => Strokes.letter(ch).say || 'Start at the green dot, and follow the arrows.';
+      const starRow = (n, of = 3) => [...Array(of)].map((_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
+      const families = Strokes.FAMILIES;
+      const allChars = families.map((f) => f.chars).join('');
+      const say = (text) => Learn.say(text, { asked: true });
+      const pet = Fun.petNow(p);
+      const cheer = (words, mood) => Fun.petPop(words, mood);
+
+      // ---------- Pick a letter ----------
       const pickScreen = () => {
-        const done = traced();
-        main.innerHTML = `<div class="trace-tabs">${SETS.map((s) => `<button class="pill ${s === set ? 'go-pill' : ''}" data-set="${s.id}">${s.label}</button>`).join('')}</div>
-          <div class="trace-grid">${[...set.chars].map((ch) => `<button class="trace-pick ${done[ch] ? 'done' : ''}" data-ch="${ch}" style="font-family:${STAND_IN}">${ch}${done[ch] ? '<i>✅</i>' : ''}</button>`).join('')}</div>`;
-        main.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { set = SETS.find((s) => s.id === b.dataset.set); Sound.play('tap'); pickScreen(); }));
-        main.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', () => { Sound.play('pop'); traceScreen(b.dataset.ch); }));
+        const got = saved();
+        const stars = [...allChars].reduce((n, ch) => n + ((got[ch] && got[ch].stars) || 0), 0);
+        const next = [...allChars].find((ch) => !got[ch]);
+        main.innerHTML = `<div class="write-power" aria-label="${stars} writing stars">
+            <span>✍️ Writing power</span><div class="power-bar"><i style="width:${(stars / (allChars.length * 3)) * 100}%"></i></div><b>⭐ ${stars}</b>
+          </div>
+          ${families.map((f) => `<section class="write-family"><h2>${f.emoji} ${f.name}</h2><div class="write-grid">
+            ${[...f.chars].map((ch) => `<button class="write-pick ${ch === next ? 'next' : ''}" data-ch="${ch}" aria-label="${sayChar(ch)}">
+              <span style="font-family:${STAND_IN}">${ch}</span><small>${starRow((got[ch] && got[ch].stars) || 0)}</small></button>`).join('')}
+          </div></section>`).join('')}`;
+        main.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', () => { Sound.play('pop'); lesson(b.dataset.ch); }));
+        if (Learn.soundReady()) setTimeout(() => say(next ? `Pick a letter to learn. How about ${sayChar(next)}?` : 'Pick a letter to write.'), 400);
       };
 
-      const traceScreen = (ch) => {
-        main.innerHTML = `<div class="trace-wrap">
-            <canvas class="trace-guide" id="guide"></canvas><canvas class="trace-ink" id="ink"></canvas>
-          </div>
-          <div class="trace-foot">
-            <button class="round" id="back-pick" aria-label="All letters">🔤</button>
-            <button class="round" id="hear" aria-label="Hear it">🔊</button>
-            <button class="pill" id="clear">🧽 Clear</button>
-            <button class="pill go-pill" id="done">✅ Done</button>
-          </div>`;
-        const wrap = main.querySelector('.trace-wrap');
-        const size = Math.round(Math.min(wrap.clientWidth, Math.max(260, window.innerHeight - 250), 560));
-        const scale = window.devicePixelRatio || 1;
-        const canvases = ['guide', 'ink'].map((id) => {
-          const c = document.getElementById(id);
-          c.width = size * scale; c.height = size * scale;
-          c.style.width = `${size}px`; c.style.height = `${size}px`;
-          const ctx = c.getContext('2d');
-          ctx.scale(scale, scale);
+      // ---------- A writing board: the coloured writing lines, the letter, and her ink ----------
+      // Sky (tall letters), grass (small letters) and ground (tails), like school writing paper.
+      const makeBoard = (ch, cells) => {
+        const box = Strokes.boxOf(ch);
+        const wide = box.right + Strokes.SLANT * 2 + 0.25; // the letter's width with its lean
+        const cellUnits = Math.max(wide + 0.7, 1.6);
+        const W = Math.min(main.clientWidth - 8, 760);
+        const H = Math.max(260, Math.min(window.innerHeight - 300, 500));
+        const u = Math.min(H / 3.7, W / (cells * cellUnits));
+        const width = cells > 1 ? W : Math.min(W, Math.max(cellUnits * u, 3 * u));
+        const height = 3.7 * u;
+        const y0 = 0.35 * u;
+        const left = (width - cells * cellUnits * u) / 2;
+        const x0s = [...Array(cells)].map((_, i) => left + (i * cellUnits + (cellUnits - wide) / 2 - box.left) * u);
+        const el = document.createElement('div');
+        el.className = 'write-board';
+        el.style.width = `${width}px`; el.style.height = `${height}px`;
+        el.innerHTML = '<canvas class="guide"></canvas><canvas class="ink"></canvas><div class="fx"></div>';
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const [g, k] = [...el.querySelectorAll('canvas')].map((c) => {
+          c.width = width * dpr; c.height = height * dpr; c.style.width = `${width}px`; c.style.height = `${height}px`;
+          const ctx = c.getContext('2d'); ctx.scale(dpr, dpr); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
           return ctx;
         });
-        wrap.style.height = `${size}px`;
-        const [guide, ink] = canvases;
-        // The grey letter, with a writing line under it.
-        // The school font is drawn bigger: its letters are thin outlines, with room left for the arrows.
-        const BASE = outline ? 0.7 : 0.76;
-        const glyph = (ctx, colour) => {
-          ctx.clearRect(0, 0, size, size);
-          ctx.fillStyle = colour;
-          ctx.font = `${Math.round(size * (outline ? 1.05 : 0.78))}px ${FONT}`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'alphabetic';
-          ctx.fillText(ch, size / 2, size * BASE);
+        const fx = el.querySelector('.fx');
+        const board = { el, g, k, fx, u, y0, x0s, width, height, cells, cellUnits, left, ch };
+        el.board = board; // for the tests
+        board.wantOf = (i, cell = 0) => Strokes.strokesOf(ch)[i].map((pt) => Strokes.place(pt, u, x0s[cell], y0));
+        board.lines = () => {
+          g.clearRect(0, 0, width, height);
+          [['#e4f3ff', 0], ['#e5f6dc', 1], ['#f5ebdd', 2]].forEach(([c, n]) => { g.fillStyle = c; g.fillRect(0, y0 + n * u, width, u); });
+          g.lineWidth = 2;
+          [0, 1, 3].forEach((n) => { g.strokeStyle = '#b9b2d8'; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(0, y0 + n * u); g.lineTo(width, y0 + n * u); g.stroke(); });
+          g.setLineDash([]); g.strokeStyle = '#6fae5f'; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(0, y0 + 2 * u); g.lineTo(width, y0 + 2 * u); g.stroke();
+          if (cells > 1) {
+            g.strokeStyle = '#d8d2ee'; g.lineWidth = 2;
+            for (let i = 1; i < cells; i++) { const x = left + i * cellUnits * u; g.beginPath(); g.moveTo(x, y0 - 0.2 * u); g.lineTo(x, y0 + 3.2 * u); g.stroke(); }
+          }
         };
-        const drawGuide = () => {
-          glyph(guide, outline ? '#5b4a99' : '#d9cff2');
-          // Writing lines: the base line, and the top of a small letter like x.
-          const xTop = size * BASE - guide.measureText('x').actualBoundingBoxAscent;
-          guide.strokeStyle = '#b8a9e0'; guide.lineWidth = 2; guide.setLineDash([8, 8]);
-          [size * BASE, xTop].forEach((y) => { guide.beginPath(); guide.moveTo(10, y); guide.lineTo(size - 10, y); guide.stroke(); });
-          guide.setLineDash([]);
+        // The letter to trace: a wide path, the start dots with numbers, and an arrow on the stroke to do now.
+        board.letter = ({ cell = 0, faint = false, now = 0, done = 0, dots = true } = {}) => {
+          const list = Strokes.strokesOf(ch).map((_, i) => board.wantOf(i, cell));
+          list.forEach((pts, i) => {
+            if (faint && i >= done) return;
+            g.strokeStyle = i < done ? '#ffe28a' : '#dcd2f5';
+            g.lineWidth = u * 0.38;
+            path(g, pts);
+            if (!faint) { g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, u * 0.04); g.setLineDash([u * 0.08, u * 0.12]); path(g, pts); g.setLineDash([]); }
+          });
+          if (faint) list.forEach((pts, i) => { if (i >= done) { g.strokeStyle = 'rgba(150, 130, 220, .14)'; g.lineWidth = u * 0.38; path(g, pts); } });
+          if (!dots) return;
+          const spots = [];
+          list.forEach((pts, i) => {
+            let spot = pts[0];
+            if (spots.some((s) => Math.hypot(s[0] - spot[0], s[1] - spot[1]) < u * 0.34)) spot = [spot[0] + u * 0.3, spot[1] - u * 0.28];
+            spots.push(spot);
+            if (i < done || (faint && i !== now)) return;
+            if (i === now) arrows(g, pts, u);
+            startDot(g, spot, i + 1, u, i === now);
+          });
         };
-        drawGuide();
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawGuide);
-        const INK = outline ? 'rgba(123, 44, 191, .55)' : '#7b2cbf'; // see-through over the arrows
-        ink.lineCap = 'round'; ink.lineJoin = 'round'; ink.strokeStyle = INK; ink.lineWidth = size * 0.065;
-        let last = null;
-        const pos = (e) => { const r = ink.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-        ink.canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); ink.canvas.setPointerCapture(e.pointerId); last = pos(e); ink.beginPath(); ink.arc(...last, ink.lineWidth / 2, 0, 7); ink.fillStyle = INK; ink.fill(); });
-        ink.canvas.addEventListener('pointermove', (e) => {
-          if (!last) return;
-          const now = pos(e);
-          ink.beginPath(); ink.moveTo(...last); ink.lineTo(...now); ink.stroke();
-          last = now;
+        board.clearInk = () => k.clearRect(0, 0, width, height);
+        // Her finger: draw rainbow ink with sparkles, and hand each stroke over when the finger lifts.
+        let hue = 270; let drawing = null; let sparkle = 0;
+        board.onStroke = null; board.locked = false;
+        const at = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+        const ink = el.querySelector('.ink');
+        ink.addEventListener('pointerdown', (e) => {
+          if (board.locked || drawing) return;
+          e.preventDefault();
+          ink.setPointerCapture(e.pointerId);
+          drawing = { id: e.pointerId, pts: [at(e)] };
+          k.fillStyle = `hsl(${hue} 80% 55%)`; k.beginPath(); k.arc(...drawing.pts[0], u * 0.11, 0, 7); k.fill();
         });
-        ['pointerup', 'pointercancel'].forEach((ev) => ink.canvas.addEventListener(ev, () => { last = null; }));
-
-        // How well it was traced: on a coarse grid, how much of the letter has ink near it, and how
-        // much of the ink is near the letter.
-        const score = () => {
-          const N = 48;
-          const cells = (ctx) => {
-            const small = document.createElement('canvas');
-            small.width = N; small.height = N;
-            const s = small.getContext('2d');
-            s.drawImage(ctx.canvas, 0, 0, N, N);
-            const d = s.getImageData(0, 0, N, N).data;
-            return [...Array(N * N)].map((_, i) => d[i * 4 + 3] > 40);
-          };
-          const shape = document.createElement('canvas');
-          shape.width = size; shape.height = size;
-          const sctx = shape.getContext('2d');
-          glyph(sctx, '#000');
-          // The school font is an outline: thicken its lines so the letter's inside counts too.
-          const g0 = cells(sctx);
-          const k = cells(ink);
-          const near = (grid, i, r) => {
-            const x = i % N; const y = Math.floor(i / N);
-            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-              const xx = x + dx; const yy = y + dy;
-              if (xx >= 0 && yy >= 0 && xx < N && yy < N && grid[yy * N + xx]) return true;
-            }
-            return false;
-          };
-          const g = outline ? g0.map((v, i) => v || near(g0, i, 1)) : g0;
-          const gCount = g.filter(Boolean).length;
-          const kCount = k.filter(Boolean).length;
-          if (!kCount) return { covered: 0, inside: 0 };
-          const covered = g.filter((v, i) => v && near(k, i, 1)).length / gCount;
-          const inside = k.filter((v, i) => v && near(g, i, 2)).length / kCount;
-          return { covered, inside };
-        };
-        const say = () => Learn.say(outline ? `Trace ${sayChar(ch)}. Start at the dot, and follow the arrows.` : `Trace ${sayChar(ch)}. Go over the grey with your finger.`, { asked: true });
-        document.getElementById('hear').addEventListener('click', say);
-        document.getElementById('back-pick').addEventListener('click', () => { Sound.play('tap'); pickScreen(); });
-        document.getElementById('clear').addEventListener('click', () => { Sound.play('tap'); ink.clearRect(0, 0, size, size); });
-        document.getElementById('done').addEventListener('click', () => {
-          const { covered, inside } = score();
-          const enough = outline ? 0.5 : 0.6; // the arrows are part of the outline, but aren't traced
-          if (covered >= enough && inside >= 0.7) {
-            markTraced(ch);
-            Sound.play('star');
-            Learn.confetti(['✍️', '⭐', '✨', '🌈'], 30);
-            Learn.say(`Beautiful writing! That's ${sayChar(ch)}.`);
-            setTimeout(() => Fun.giveSticker('trace'), 900);
-            const i = set.chars.indexOf(ch);
-            const nextCh = set.chars[(i + 1) % set.chars.length];
-            Learn.panel({ icon: `<span class="big-emoji" style="font-family:${FONT}">${ch}</span>`, title: 'Beautiful writing!',
-              buttons: [{ label: `Next: ${nextCh} ▶`, onClick: () => traceScreen(nextCh) }, { label: 'Again', plain: true, onClick: () => traceScreen(ch) }, { label: 'All letters', plain: true, onClick: pickScreen }] });
-          } else {
-            Sound.play('wrong');
-            Learn.say(covered < enough ? 'Nearly! Trace over all of the letter.' : 'Nearly! Try to stay inside the letter.');
+        ink.addEventListener('pointermove', (e) => {
+          if (!drawing || e.pointerId !== drawing.id) return;
+          const pt = at(e); const last = drawing.pts[drawing.pts.length - 1];
+          if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 2) return;
+          drawing.pts.push(pt);
+          hue = (hue + 3) % 360;
+          k.strokeStyle = `hsl(${hue} 80% 55%)`; k.lineWidth = u * 0.22;
+          k.beginPath(); k.moveTo(...last); k.lineTo(...pt); k.stroke();
+          if (!calm && (sparkle += 1) % 7 === 0 && fx.childElementCount < 14) {
+            const s = document.createElement('span'); s.textContent = Learn.pick(['✨', '⭐', '💫']);
+            s.style.left = `${pt[0]}px`; s.style.top = `${pt[1]}px`;
+            fx.append(s); setTimeout(() => s.remove(), 700);
           }
         });
-        setTimeout(say, 300);
+        const lift = (e) => {
+          if (!drawing || e.pointerId !== drawing.id) return;
+          const pts = drawing.pts; drawing = null;
+          if (board.onStroke) board.onStroke(pts);
+        };
+        ink.addEventListener('pointerup', lift);
+        ink.addEventListener('pointercancel', lift);
+        // Paint strokes she has already got right (after a wrong one is wiped away).
+        board.repaint = (list) => {
+          board.clearInk();
+          k.strokeStyle = '#8f4ad9'; k.lineWidth = u * 0.22;
+          list.forEach((pts) => { if (pts.length === 1) { k.fillStyle = '#8f4ad9'; k.beginPath(); k.arc(...pts[0], u * 0.11, 0, 7); k.fill(); } else path(k, pts); });
+        };
+        // The buddy draws a stroke, slowly enough to follow.
+        board.show = (i, cell = 0) => new Promise((resolve) => {
+          const pts = Strokes.resample(board.wantOf(i, cell), 80);
+          const buddy = document.createElement('span');
+          buddy.className = 'write-buddy';
+          buddy.innerHTML = pet ? `<img src="img/items/${pet}.png" alt="">` : '⭐';
+          buddy.style.left = `${pts[0][0]}px`; buddy.style.top = `${pts[0][1]}px`;
+          fx.append(buddy);
+          const long = Strokes.length(pts) / u;
+          const ms = calm ? 300 : Math.max(700, long * 650);
+          const t0 = performance.now();
+          k.strokeStyle = '#ff7a59'; k.lineWidth = u * 0.2;
+          let drawn = 0;
+          const tick = (t) => {
+            const upTo = Math.max(0, Math.min(pts.length - 1, Math.round(((t - t0) / ms) * (pts.length - 1))));
+            for (; drawn < upTo; drawn++) { k.beginPath(); k.moveTo(...pts[drawn]); k.lineTo(...pts[drawn + 1]); k.stroke(); }
+            buddy.style.left = `${pts[upTo][0]}px`; buddy.style.top = `${pts[upTo][1]}px`;
+            if (upTo < pts.length - 1) requestAnimationFrame(tick);
+            else {
+              if (pts.length && Strokes.strokesOf(ch)[i].length === 1) { k.fillStyle = '#ff7a59'; k.beginPath(); k.arc(...pts[0], u * 0.14, 0, 7); k.fill(); }
+              setTimeout(() => { buddy.remove(); resolve(); }, 250);
+            }
+          };
+          requestAnimationFrame(tick);
+        });
+        return board;
+      };
+      const path = (ctx, pts) => {
+        if (pts.length === 1) { ctx.beginPath(); ctx.arc(...pts[0], ctx.lineWidth / 2, 0, 7); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); return; }
+        ctx.beginPath(); pts.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt))); ctx.stroke();
+      };
+      const startDot = (ctx, pt, n, u, now) => {
+        ctx.fillStyle = now ? '#22a45d' : '#9bd3b0';
+        ctx.beginPath(); ctx.arc(...pt, u * 0.17, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(u * 0.22)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(n), pt[0], pt[1] + 1);
+      };
+      // Arrowheads along a stroke, pointing the way to go.
+      const arrows = (ctx, pts, u) => {
+        if (pts.length < 2) return;
+        const even = Strokes.resample(pts, 40);
+        const long = Strokes.length(pts) / u;
+        const marks = long > 1.6 ? [0.3, 0.62, 0.92] : long > 0.7 ? [0.45, 0.92] : [0.8];
+        ctx.fillStyle = '#ff7a59';
+        marks.forEach((f) => {
+          const i = Math.min(even.length - 2, Math.max(1, Math.round(f * (even.length - 1))));
+          const [x, y] = even[i]; const [a, b] = even[i - 1]; const [c, d] = even[i + 1];
+          const ang = Math.atan2(d - b, c - a); const s = u * 0.16;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(ang) * s, y + Math.sin(ang) * s);
+          ctx.lineTo(x + Math.cos(ang + 2.4) * s, y + Math.sin(ang + 2.4) * s);
+          ctx.lineTo(x + Math.cos(ang - 2.4) * s, y + Math.sin(ang - 2.4) * s);
+          ctx.fill();
+        });
+      };
+
+      // ---------- A score, as a meter that fills up, stars and words ----------
+      const meterHtml = (label, score, id) => `<div class="score-meter" ${id ? `id="${id}"` : ''}><span>${label}</span><div class="meter"><i style="--to:${score}%"></i></div><b>${score}%</b></div>`;
+      const fillMeters = (el) => requestAnimationFrame(() => el.querySelectorAll('.meter i').forEach((i) => { i.style.width = i.style.getPropertyValue('--to'); }));
+
+      // ---------- A lesson ----------
+      const lesson = (ch, startAt = 0) => {
+        const scores = {};
+        const strokes = Strokes.strokesOf(ch);
+        main.innerHTML = `<div class="write-top">
+            <button class="round" id="all" aria-label="All letters">🔤</button>
+            <div class="write-steps">${STEPS.map((s, i) => `<button class="write-step" data-step="${i}"><span>${s.icon}</span><small>${s.name}</small></button>`).join('')}</div>
+            <button class="round" id="hear" aria-label="Hear how">🔊</button>
+          </div>
+          <div class="write-stage">
+            <div class="write-model" aria-hidden="true">${schoolFont ? `<span class="school" style="font-family:'${Fun.FONT_NAME}'">${ch}</span>` : `<span style="font-family:${STAND_IN}">${ch}</span>`}</div>
+            <div class="write-area" id="area"></div>
+          </div>
+          <p class="write-tip" id="tip"></p>
+          <div class="write-foot" id="foot"></div>`;
+        const area = document.getElementById('area'); const tip = document.getElementById('tip'); const foot = document.getElementById('foot');
+        document.getElementById('all').addEventListener('click', () => { Sound.play('tap'); Learn.hush(); pickScreen(); });
+        document.getElementById('hear').addEventListener('click', () => say(`${sayChar(ch)}. ${howTo(ch)}`));
+        main.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { Sound.play('tap'); go(Number(b.dataset.step)); }));
+        let run = 0; // which step is showing (so an old step's timers stop)
+        const go = (n) => {
+          run += 1;
+          Learn.hush();
+          main.querySelectorAll('[data-step]').forEach((b, i) => { b.classList.toggle('now', i === n); b.classList.toggle('done', scores[STEPS[i].id] != null); });
+          area.innerHTML = ''; foot.innerHTML = ''; tip.textContent = '';
+          [watch, trace, trace, write][n](n, run);
+        };
+        const live = (r) => r === run;
+
+        // A step is finished: show its score, then go on.
+        const stepDone = (n, score) => {
+          scores[STEPS[n].id] = score;
+          const r = Strokes.rate(score);
+          Sound.play(r.stars === 3 ? 'star' : 'right');
+          const words = `${r.emoji} ${r.words}`;
+          const el = document.createElement('div');
+          el.className = 'step-score';
+          el.innerHTML = `<div class="step-stars">${starRow(r.stars)}</div>${meterHtml('🎯 Accuracy', score)}<p>${words}</p>`;
+          area.append(el);
+          fillMeters(el);
+          cheer(Learn.pick(r.stars === 3 ? ['Wow, perfect writing!', 'You are a writing star!'] : ['Great job!', 'You did it!', 'Good writing!']), 'dance');
+          say(`${r.words} ${score} percent.`);
+          const last = n === STEPS.length - 1;
+          foot.innerHTML = `<button class="pill" id="again">↺ Again</button><button class="pill go-pill" id="next">${last ? 'Finish 🎉' : 'Next ▶'}</button>`;
+          foot.querySelector('#again').addEventListener('click', () => { Sound.play('tap'); go(n); });
+          foot.querySelector('#next').addEventListener('click', () => { Sound.play('tap'); if (last) finish(); else go(n + 1); });
+        };
+
+        // 👀 Watch: the buddy shows each stroke.
+        const watch = async (n, r) => {
+          const b = makeBoard(ch, 1); area.append(b.el); b.locked = true;
+          b.lines(); b.letter({ now: -1 });
+          tip.textContent = howTo(ch);
+          foot.innerHTML = `<button class="pill" id="replay">👀 Watch again</button><button class="pill go-pill" id="mine">My turn ▶</button>`;
+          foot.querySelector('#replay').addEventListener('click', () => { Sound.play('tap'); go(n); });
+          foot.querySelector('#mine').addEventListener('click', () => { Sound.play('tap'); scores.watch = 100; go(n + 1); });
+          say(`Watch how to write ${sayChar(ch)}. ${howTo(ch)}`);
+          await new Promise((ok) => setTimeout(ok, 700));
+          for (let i = 0; i < strokes.length; i++) {
+            if (!live(r)) return;
+            b.lines(); b.letter({ now: i, done: i });
+            await b.show(i);
+          }
+          if (live(r)) { b.lines(); b.letter({ now: -1, done: strokes.length }); cheer('Now you try!'); }
+        };
+
+        // ✏️ Trace and 🌫️ Fade: one stroke at a time, each marked when her finger lifts.
+        const WHY = {
+          start: 'Start at the green dot!',
+          backwards: 'Oops! Go the way the arrow points.',
+          short: 'Keep going, all the way to the end!',
+          shape: 'Stay on the path, nice and slow.',
+          dot: 'Just tap to make the dot.',
+        };
+        const trace = (n, r) => {
+          const faint = STEPS[n].id === 'fade';
+          const b = makeBoard(ch, 1); area.append(b.el);
+          let now = 0; let fails = 0; let triesHere = 0;
+          const got = []; const marks = [];
+          const draw = () => { b.lines(); b.letter({ faint, now, done: now }); };
+          draw();
+          tip.textContent = faint ? 'The letter is hiding! Follow the dots and arrows.' : 'Start at the green dot and follow the arrows.';
+          say(faint ? `Now the letter is hiding. Write ${sayChar(ch)}. Start at the green dot.` : `Trace ${sayChar(ch)}. Start at the green dot, and follow the arrows.`);
+          b.onStroke = async (pts) => {
+            const m = Strokes.markStroke(pts, b.wantOf(now), b.u);
+            if (!m.ok && triesHere < 3) {
+              fails += 1; triesHere += 1;
+              Sound.play('wrong');
+              b.locked = true;
+              b.el.classList.add('wobble');
+              setTimeout(() => b.el.classList.remove('wobble'), 400);
+              tip.textContent = WHY[m.why] || WHY.shape;
+              say(WHY[m.why] || WHY.shape);
+              await new Promise((ok) => setTimeout(ok, 350));
+              if (!live(r)) return;
+              b.repaint(got);
+              if (triesHere === 2) { // show her again how this one goes
+                cheer('Watch me!');
+                await b.show(now);
+                if (!live(r)) return;
+                b.repaint(got);
+              }
+              b.locked = false;
+              return;
+            }
+            // Good (or she's tried a lot: keep going, and never get stuck).
+            got.push(pts); marks.push(m.ok ? m.score : Math.max(35, m.score));
+            Sound.play('pop');
+            const pop = document.createElement('span'); pop.className = 'stroke-pop';
+            pop.textContent = m.score >= 85 ? 'Wow!' : m.score >= 65 ? 'Nice!' : 'OK!';
+            const end = pts[pts.length - 1]; pop.style.left = `${end[0]}px`; pop.style.top = `${end[1]}px`;
+            b.fx.append(pop); setTimeout(() => pop.remove(), 900);
+            now += 1; triesHere = 0;
+            tip.textContent = '';
+            if (now < strokes.length) { draw(); b.repaint(got); return; }
+            b.locked = true; b.lines(); b.letter({ now: -1, done: strokes.length, dots: false }); b.repaint(got);
+            const mean = marks.reduce((a, c) => a + c, 0) / marks.length;
+            stepDone(n, Math.max(20, Math.min(100, Math.round(mean - fails * 4))));
+          };
+        };
+
+        // 🌟 On my own: write it three times. Marked for shape, size, the lines and being the same.
+        const write = (n, r) => {
+          const b = makeBoard(ch, ROW); area.append(b.el);
+          b.lines();
+          const cellOf = (pt) => Math.max(0, Math.min(ROW - 1, Math.floor((pt[0] - b.left) / (b.cellUnits * b.u))));
+          let list = []; // [{ cell, pts }]
+          tip.textContent = `Write ${ch} three times, on your own. Look at the letter to help you.`;
+          say(`Now write ${sayChar(ch)} three times, all by yourself. Make them all the same.`);
+          const ready = () => new Set(list.map((s) => s.cell)).size === ROW;
+          const done = foot.appendChild(Object.assign(document.createElement('button'), { className: 'pill go-pill', id: 'mark', textContent: '✅ Done' }));
+          const clear = foot.insertBefore(Object.assign(document.createElement('button'), { className: 'pill', textContent: '🧽 Clear' }), done);
+          const undo = foot.insertBefore(Object.assign(document.createElement('button'), { className: 'pill', textContent: '↩️ Undo' }), done);
+          const sync = () => { done.disabled = !ready(); undo.disabled = !list.length; };
+          sync();
+          const repaint = () => { b.repaint(list.map((s) => s.pts)); sync(); };
+          b.onStroke = (pts) => { list.push({ cell: cellOf(pts[0]), pts }); Sound.play('step'); sync(); };
+          clear.addEventListener('click', () => { Sound.play('tap'); list = []; repaint(); });
+          undo.addEventListener('click', () => { Sound.play('tap'); list.pop(); repaint(); });
+          done.addEventListener('click', () => {
+            Sound.play('tap');
+            b.locked = true;
+            tip.textContent = '';
+            const marks = [...Array(ROW)].map((_, c) => Strokes.markLetter(ch, list.filter((s) => s.cell === c).map((s) => s.pts), b.u, b.y0));
+            const avg = (k) => Math.round(marks.reduce((a, m) => a + (m ? m[k] : 0), 0) / ROW);
+            const same = Strokes.markRow(marks);
+            const parts = { shape: avg('shape'), size: avg('size'), lines: avg('lines'), same };
+            const score = Math.round(parts.shape * 0.4 + parts.size * 0.2 + parts.lines * 0.2 + parts.same * 0.2);
+            // Stars over each letter she wrote.
+            marks.forEach((m, c) => {
+              if (!m) return;
+              const one = Strokes.rate(Math.round(m.shape * 0.5 + m.size * 0.25 + m.lines * 0.25));
+              const tag = document.createElement('span'); tag.className = 'cell-stars';
+              tag.innerHTML = starRow(one.stars);
+              tag.style.left = `${b.left + (c + 0.5) * b.cellUnits * b.u}px`;
+              b.fx.append(tag);
+            });
+            const tips = {
+              shape: 'Tip: start at the dot and follow the arrows, like the letter shows.',
+              size: /[a-z]/.test(ch) && Strokes.boxOf(ch).top >= 1 ? 'Tip: small letters fill the green grass.' : 'Tip: tall letters reach up into the blue sky.',
+              lines: 'Tip: sit your letters on the green grass line.',
+              same: 'Tip: try to make them all the same size.',
+            };
+            const weakest = Object.keys(parts).sort((a, c) => parts[a] - parts[c])[0];
+            foot.innerHTML = '';
+            const el = document.createElement('div');
+            el.className = 'write-marks';
+            el.innerHTML = `${meterHtml('🔤 Shape', parts.shape)}${meterHtml('📏 Size', parts.size)}${meterHtml('➖ On the lines', parts.lines)}${meterHtml('👯 Same each time', parts.same)}
+              ${parts[weakest] < 85 ? `<p class="write-tip">${tips[weakest]}</p>` : ''}`;
+            area.append(el);
+            fillMeters(el);
+            setTimeout(() => { if (live(r)) { stepDone(n, score); if (parts[weakest] < 85) setTimeout(() => say(tips[weakest].replace('Tip: ', '')), 2600); } }, 700);
+          });
+        };
+
+        // The whole lesson: stars for the letter (best kept), a sticker and confetti.
+        const finish = () => {
+          // Writing on her own counts most. Steps she skipped don't count.
+          const weights = { trace: 0.25, fade: 0.25, write: 0.5 };
+          const used = Object.keys(weights).filter((k) => scores[k] != null);
+          const total = Math.round(used.reduce((n, k) => n + scores[k] * weights[k], 0) / used.reduce((n, k) => n + weights[k], 0));
+          const r = Strokes.rate(total);
+          const better = save(ch, r.stars, total);
+          Sound.play('trophy');
+          Learn.confetti(['✍️', '⭐', '✨', '🌈'], 34);
+          setTimeout(() => Fun.giveSticker('trace'), 900);
+          const i = allChars.indexOf(ch); const next = allChars[(i + 1) % allChars.length];
+          const art = `<span class="big-emoji ${schoolFont ? 'school-letter' : ''}" style="font-family:${schoolFont ? `'${Fun.FONT_NAME}'` : STAND_IN}">${ch}</span><div class="step-stars big">${starRow(r.stars)}</div>`;
+          Learn.panel({ icon: art, title: `${r.words} ${total}%`, text: better ? 'A new best for this letter!' : `You can write ${ch}!`,
+            buttons: [{ label: `Next: ${next} ▶`, onClick: () => lesson(next) }, { label: '↺ Again', plain: true, onClick: () => lesson(ch) }, { label: 'All letters', plain: true, onClick: pickScreen }] });
+          say(`${r.words} You can write ${sayChar(ch)}!`);
+        };
+        go(startAt);
       };
       pickScreen();
-      setTimeout(() => { if (Learn.soundReady()) Learn.say('Pick a letter to trace.'); }, 400);
     }
   </script>
 </body>

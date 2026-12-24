@@ -114,7 +114,7 @@ The dock under the map holds these:
 - **My pet** (`pet.html`): feed, play, sleep, wash or a treat (1 star). Looking after it when it needs it, and winning stars while wearing it, help it grow through 5 levels. Nothing bad ever happens to a pet that isn't looked after.
 - **At home** (`real.html`): three things to do away from the screen each day. A grown-up holds the tick; each gives a star and a sticker.
 - **Together** (`team.html`): two players on one device take turns, each at their own level, with a team score. A team win gives each a sticker.
-- **Writing** (`trace.html`): trace letters and numbers with a finger.
+- **Writing** (`trace.html`): handwriting lessons made for a finger, letter by letter in families (round letters, tall sticks, bridges, cups, zig-zags, numbers, capitals). Each lesson has four steps: 👀 watch her pet show the strokes, ✏️ trace (start at the green dot and follow the arrows, stroke by stroke), 🌫️ fade (only the dots and arrows), and 🌟 write it three times on her own on sky, grass and ground writing lines. Every step gets an accuracy score and stars; writing on her own is marked for shape (the right movements in the right order), size, sitting on the lines and making them all the same, with a tip for the weakest one. How each letter is formed, and the marking, is in `js/strokes.js` (tested in `tests/strokes.test.js`). Stars for each letter are kept on the device.
 - In games, her pet cheers after a mistake and dances when she fixes it, and a game she's learning starts with 2 easy warm-up questions.
 - A finished island gets a decoration on the map, picked on the island page.
 - The grown-ups page has **This week**: days played, rounds, stars, games, what she avoided, and a summary to copy or email.

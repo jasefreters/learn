@@ -649,23 +649,7 @@ const Learn = (() => {
     const level = () => steps[stepNow()].level;
     // Her pet pops up to cheer her on (nothing shows if she has no pet).
     const FUN = typeof Fun !== 'undefined' ? Fun : null;
-    const petPop = (words, mood = 'cheer') => {
-      const pet = FUN && FUN.petNow(player());
-      if (!pet) return false;
-      let el = document.getElementById('pet-pop');
-      if (!el) {
-        el = document.createElement('div');
-        el.id = 'pet-pop';
-        el.className = 'pet-pop';
-        el.setAttribute('aria-hidden', 'true');
-        document.body.append(el);
-      }
-      el.innerHTML = `<img src="img/items/${pet}.png" alt=""><span class="pet-words">${esc(words)}</span>`;
-      el.className = `pet-pop show ${mood}`;
-      clearTimeout(el.hideTimer);
-      el.hideTimer = setTimeout(() => { el.className = 'pet-pop'; }, 2600);
-      return true;
-    };
+    const petPop = (words, mood) => Boolean(FUN && FUN.petPop(words, mood));
     let fixedSticker = false; // one "fixed it" sticker a round
     const showMeter = (how) => {
       const el = $('meter');

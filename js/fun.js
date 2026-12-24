@@ -62,6 +62,24 @@ const Fun = (() => {
   };
 
   // ---------- Pets ----------
+  // Her pet pops up in the corner and says something (mood: cheer or dance). False with no pet.
+  const petPop = (words, mood = 'cheer') => {
+    const p = Learn.player();
+    const pet = p && petNow(p);
+    if (!pet) return false;
+    let el = document.getElementById('pet-pop');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pet-pop';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.append(el);
+    }
+    el.innerHTML = `<img src="img/items/${pet}.png" alt=""><span class="pet-words">${Learn.esc(words)}</span>`;
+    el.className = `pet-pop show ${mood}`;
+    clearTimeout(el.hideTimer);
+    el.hideTimer = setTimeout(() => { el.className = 'pet-pop'; }, 2600);
+    return true;
+  };
   const petItems = (p) => Rules.ITEMS.filter((it) => it.slot === 'pet' && Rules.has(p, it.id));
   const petNow = (p) => (p.wearing && p.wearing.pet && Rules.has(p, p.wearing.pet) ? p.wearing.pet : (petItems(p)[0] || {}).id || null);
   const NEEDS = ['feed', 'play', 'sleep', 'wash'];
@@ -191,7 +209,7 @@ const Fun = (() => {
 
   return {
     FONT_NAME, loadWritingFont, saveWritingFont, clearWritingFont,
-    toast, giveSticker, quest, questMark, petItems, petNow, meters, petNeeds, petXp, petTitle, NEEDS,
+    toast, giveSticker, petPop, quest, questMark, petItems, petNow, meters, petNeeds, petXp, petTitle, NEEDS,
     DECOS, areaGames, areaFull, deco, setDeco, REAL, realToday, realDone,
   };
 })();

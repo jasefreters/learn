@@ -193,6 +193,26 @@ const Topics = (() => {
 
   const hiding = (level) => {
     const [e, name] = pick(THINGS);
+    if (isTricky(level)) {
+      // Numbers only (no things to count), and a "which doesn't" question.
+      const total = rand(5, 10);
+      if (Math.random() < 0.4) {
+        const pairs = distinct(2, 0, Math.floor(total / 2)).map((a) => (Math.random() < 0.5 ? [a, total - a] : [total - a, a]));
+        let bad;
+        do { const x = rand(1, 9); bad = [x, total - x + pick([1, -1])]; } while (bad[1] < 0 || pairs.some(([a, b]) => a === bad[0] && b === bad[1]));
+        return {
+          prompt: `Which two numbers do NOT make ${total}?`, say: `Which two numbers do not make ${total}?`, answer: `${bad[0]}+${bad[1]}`, words: true,
+          choices: shuffle([bad, ...pairs]).map(([x, y]) => opt(`${x}+${y}`, `${x} + ${y}`, `${x} and ${y}`)),
+        };
+      }
+      const out = rand(1, total - 1);
+      return {
+        prompt: `${total} altogether. ${out} ${out === 1 ? 'is' : 'are'} out. How many are hiding?`,
+        say: `There are ${total} ${name} altogether. ${out} ${out === 1 ? 'is' : 'are'} out. How many are hiding in the box?`,
+        show: `<div class="things"><span class="out-count">${out} ${e}</span><span class="box">📦</span></div>`,
+        answer: total - out, choices: numOpts(total - out, 1, total),
+      };
+    }
     const total = isBig(level) ? rand(4, 10) : rand(2, 5);
     if (isBig(level) && Math.random() < 0.4) {
       const a = rand(0, total);
@@ -218,6 +238,35 @@ const Topics = (() => {
 
   const moreOrLess = (level) => {
     const [e, name] = pick(THINGS);
+    if (isTricky(level)) {
+      // Close groups, counting on from a number, numbers with no picture, and "fewer than".
+      const kind = pick(['close', 'count-on', 'numbers', 'fewer']);
+      if (kind === 'close') {
+        const start = rand(5, 8);
+        const counts = shuffle([start, start + 1, start + 2]);
+        const more = Math.random() < 0.5;
+        return { prompt: more ? 'Which has more?' : 'Which has fewer?', answer: more ? start + 2 : start, choices: counts.map((c) => opt(c, Draw.cluster(e, c), `${c} ${name}`)) };
+      }
+      if (kind === 'count-on') {
+        const a = rand(4, 7); const b = rand(1, 10 - a);
+        return {
+          prompt: `${a} in the bag and ${b} more. How many altogether?`, say: `There are ${a} ${name} in the bag, and ${b} more. How many altogether?`,
+          show: `<div class="things"><span class="bag">👜<b>${a}</b></span><span class="plus">+</span>${`<span>${e}</span>`.repeat(b)}</div>`,
+          answer: a + b, choices: numOpts(a + b, 2, 10),
+        };
+      }
+      if (kind === 'numbers') {
+        const n = rand(5, 10); const x = rand(1, n - 1);
+        return { prompt: `${n} take away ${x} = ?`, say: `What is ${n} take away ${x}?`, answer: n - x, choices: numOpts(n - x, 0, 10) };
+      }
+      const [[e1, n1], [e2, n2]] = shuffle(THINGS).slice(0, 2);
+      const b = rand(4, 9); const a = b - rand(1, 3);
+      return {
+        prompt: `How many fewer ${n1} than ${n2}?`,
+        show: `<div class="compare-rows"><div>${e1.repeat(a)}</div><div>${e2.repeat(b)}</div></div>`,
+        answer: b - a, choices: numOpts(b - a, 1, 7),
+      };
+    }
     const kind = isBig(level) ? pick(['compare', 'altogether', 'takeaway', 'howmanymore']) : 'compare';
     if (kind === 'compare') {
       const counts = distinct(isBig(level) ? 3 : 2, 1, isBig(level) ? 9 : 6);
@@ -830,8 +879,8 @@ const Topics = (() => {
     'quick-look':      { title: 'Quick Look',         emoji: '👀', make: quickLook, levels: ['little', 'big', 'tricky'],      goal: 'Instantly name the number of objects within small collections' },
     'counting-on':     { title: 'What Comes Next?',   emoji: '🔢', make: countingOn, levels: ['little', 'big', 'tricky'],     goal: 'Use the counting sequence of ones flexibly' },
     'number-pictures': { title: 'Dice & Fingers',     emoji: '🎲', make: numberPictures, levels: ['little', 'big', 'tricky'], goal: 'Recognise number patterns' },
-    'hiding':          { title: 'Hide & Seek',        emoji: '📦', make: hiding,         goal: 'Identify part-whole relationships in numbers up to 10' },
-    'more-or-less':    { title: 'More or Less',       emoji: '⚖️', make: moreOrLess,     goal: 'Model additive relations and compare quantities' },
+    'hiding':          { title: 'Hide & Seek',        emoji: '📦', make: hiding, levels: ['little', 'big', 'tricky'],         goal: 'Identify part-whole relationships in numbers up to 10' },
+    'more-or-less':    { title: 'More or Less',       emoji: '⚖️', make: moreOrLess, levels: ['little', 'big', 'tricky'],     goal: 'Model additive relations and compare quantities' },
     'patterns':        { title: 'Pattern Train',      emoji: '🚂', make: patterns,       goal: 'Copy, continue and create patterns' },
     'fair-share':      { title: 'Fair Shares',        emoji: '🍪', make: fairShare,      goal: 'Investigate and form equal groups by sharing' },
     'equal-groups':    { title: 'Equal Groups',       emoji: '🧺', make: equalGroups,    goal: 'Record grouping and sharing' },

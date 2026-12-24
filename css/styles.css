@@ -1162,3 +1162,8 @@ html.trip-in { --enter: .35s; }
 /* Double Double (Easy): four dice in a square, two doubled twice. */
 .pieces.two-by-two { display: inline-grid; grid-template-columns: repeat(2, auto); gap: 8px; }
 .pieces.two-by-two svg { width: min(16vw, 110px); height: auto; }
+
+/* More or Less (Tricky): a bag with a number on it, to count on from. */
+.things .bag { position: relative; display: inline-block; font-size: 1.3em; }
+.things .bag b { position: absolute; inset: 38% 0 auto; text-align: center; font-size: .5em; color: #2d2a4a; background: #fff; border-radius: 999px; width: 1.6em; margin: 0 auto; box-shadow: 0 0 0 3px #2d2a4a; }
+.things .out-count { font-weight: 800; font-size: 1em; margin-right: .3em; }

@@ -23,11 +23,14 @@ const HINTS = {
     'Look for the pattern. Can you see groups of two or three inside it? Count them together.'],
   // Put Together & Take Apart
   'hiding': [
+    ['NOT', 'Check each pair. Put the two numbers together. One pair makes a different number: that is the odd one out.'],
     ['Which two', 'Put the two numbers together, like counting on your fingers. Do they make the number you need?'],
     'How many altogether? How many can you see? Count up from the ones you can see.'],
   'more-or-less': [
     ['take away', 'Show the first number on your fingers. Fold down the ones taken away. Count what is left.'],
     ['How many more', 'Match them up, one from each row. Count the ones that have no partner.'],
+    ['fewer .* than', 'Match them up, one from each row. Count the ones in the longer row that have no partner.'],
+    ['in the bag', 'Keep the number in the bag in your head. Then count on, one for each one you can see.'],
     'Count each group, or match them up one to one. Which group has some left over?'],
   // Patterns & Sharing
   'patterns': [

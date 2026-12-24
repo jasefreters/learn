@@ -10,7 +10,9 @@ const Topics = (() => {
   const opt = (key, html, label = String(key)) => ({ key, html, label });
   const numOpts = (n, min, max, count = 3) => numbersNear(n, min, max, count).map((x) => opt(x, String(x)));
   const wordOpts = (correct, others) => shuffle([correct, ...others]).map((w) => opt(w, w));
-  const isBig = (level) => level === 'big';
+  // Levels: 'little' (Easy), 'big' (Just right) and, in some games, 'tricky' (Tricky), which is also big.
+  const isBig = (level) => level !== 'little';
+  const isTricky = (level) => level === 'tricky';
   const distinct = (count, min, max) => shuffle([...Array(max - min + 1)].map((_, i) => min + i)).slice(0, count);
   const pictureOpt = (key, emoji, caption) => opt(key, `<span class="emo">${emoji}</span><small class="cap">${caption}</small>`, caption);
 
@@ -23,7 +25,27 @@ const Topics = (() => {
   // How Many?  (Representing whole numbers)
   // =====================================================================
 
+  // Dots in no pattern at all (harder than a dice): a jumbled grid, so none overlap.
+  const messy = (n, colour = Draw.COLOURS.blue) => {
+    const spots = shuffle([...Array(20)].map((_, i) => i)).slice(0, n)
+      .map((i) => [14 + (i % 5) * 23 + rand(-3, 3), 14 + Math.floor(i / 5) * 24 + rand(-3, 3)]);
+    return `<svg viewBox="0 0 120 100" class="pic" aria-hidden="true">${spots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${colour}" stroke="#2d2a4a" stroke-width="2"/>`).join('')}</svg>`;
+  };
+
   const countMatch = (level) => {
+    if (isTricky(level)) {
+      // Bigger numbers, and groups that are only one or two apart.
+      const [e, name] = pick(THINGS);
+      if (Math.random() < 0.5) {
+        const n = rand(9, 20);
+        return { prompt: `How many ${name}?`, show: Draw.row(e, n), answer: n, choices: numOpts(n, 1, 20) };
+      }
+      const n = rand(6, 10);
+      return {
+        prompt: `Which has ${n}?`, say: `Which group has ${n} ${name}?`, show: `<div class="numeral">${n}</div>`, answer: n,
+        choices: shuffle([n, n + 1, n - 1]).map((x) => opt(x, Draw.cluster(e, x), `${x} ${name}`)),
+      };
+    }
     const max = isBig(level) ? 10 : 5;
     const [e, name] = pick(THINGS);
     const n = rand(1, max);
@@ -38,6 +60,20 @@ const Topics = (() => {
   };
 
   const quickLook = (level) => {
+    if (isTricky(level)) {
+      // No dice pattern to lean on, two groups to put together, or a full ten and some more.
+      const kind = pick(['messy', 'messy', 'two-dice', 'ten-and']);
+      if (kind === 'messy') {
+        const n = rand(4, 8);
+        return { prompt: 'Quick look! How many dots?', show: messy(n), flash: 1500, answer: n, choices: numOpts(n, 1, 10) };
+      }
+      if (kind === 'two-dice') {
+        const a = rand(1, 5); const b = rand(1, 5);
+        return { prompt: 'Quick look! How many dots altogether?', show: `<div class="pieces">${Draw.dice(a)}${Draw.dice(b)}</div>`, flash: 2000, answer: a + b, choices: numOpts(a + b, 2, 10) };
+      }
+      const n = rand(11, 20);
+      return { prompt: 'Quick look! How many dots?', show: `<div class="pieces">${Draw.tenFrame(10)}${Draw.tenFrame(n - 10)}</div>`, flash: 2500, answer: n, choices: numOpts(n, 10, 20) };
+    }
     if (isBig(level) && Math.random() < 0.5) {
       const n = rand(1, 10);
       return { prompt: 'Quick look! How many dots?', show: Draw.tenFrame(n), flash: 2500, answer: n, choices: numOpts(n, 1, 10) };
@@ -47,6 +83,28 @@ const Topics = (() => {
   };
 
   const countingOn = (level) => {
+    if (isTricky(level)) {
+      // Up to 30, across the tens (19, 20, 21), and counting back from the teens.
+      const kind = pick(['across', 'before', 'missing', 'back']);
+      if (kind === 'across') {
+        const n = pick([9, 19, 29, 18, 28]);
+        return { prompt: `What comes after ${n}?`, show: Draw.track([n - 1, n, '?']), answer: n + 1, choices: numOpts(n + 1, 1, 30) };
+      }
+      if (kind === 'before') {
+        const n = pick([11, 20, 21, 30, rand(12, 29)]);
+        return { prompt: `What comes before ${n}?`, show: Draw.track(['?', n, n + 1]), answer: n - 1, choices: numOpts(n - 1, 1, 31) };
+      }
+      if (kind === 'missing') {
+        const a = rand(10, 26);
+        const seq = [a, a + 1, a + 2, a + 3];
+        const gap = rand(1, 2);
+        const answer = seq[gap];
+        seq[gap] = '?';
+        return { prompt: 'Which number is missing?', say: `Which number is missing? ${seq.map((x) => (x === '?' ? 'blank' : x)).join(', ')}`, show: Draw.track(seq), answer, choices: numOpts(answer, 1, 30) };
+      }
+      const a = rand(12, 20);
+      return { prompt: 'Counting back! What comes next?', say: `Counting back. ${a}, ${a - 1}, ${a - 2}. What comes next?`, show: Draw.track([a, a - 1, a - 2, '?']), answer: a - 3, choices: numOpts(a - 3, 0, 20) };
+    }
     if (!isBig(level)) {
       const n = rand(1, 9);
       return { prompt: `What comes after ${n}?`, show: Draw.track([n, '?']), answer: n + 1, choices: numOpts(n + 1, 1, 10) };
@@ -80,6 +138,25 @@ const Topics = (() => {
   };
 
   const numberPictures = (level) => {
+    if (isTricky(level)) {
+      // Two hands, adding up a domino, and comparing groups that are only one apart.
+      const kind = pick(['fingers', 'domino-total', 'close', 'close']);
+      if (kind === 'fingers') {
+        const n = rand(6, 10);
+        return { prompt: 'How many fingers?', show: `<div class="hands-show">${Draw.fingers(n)}</div>`, answer: n, choices: numOpts(n, 1, 10) };
+      }
+      if (kind === 'domino-total') {
+        const a = rand(1, 6); const b = rand(1, Math.min(6, 10 - a));
+        return { prompt: 'How many dots on the domino altogether?', show: Draw.domino(a, b), answer: a + b, choices: numOpts(a + b, 2, 10) };
+      }
+      const start = rand(3, 7);
+      const values = shuffle([start, start + 1, start + 2]);
+      const most = Math.random() < 0.5;
+      return {
+        prompt: most ? 'Which shows the most dots?' : 'Which shows the fewest dots?',
+        answer: most ? start + 2 : start, choices: values.map((v) => opt(v, Draw.scatter(v), `${v} dots`)),
+      };
+    }
     const kind = pick(isBig(level) ? ['dice', 'domino', 'fingers', 'most', 'fewest'] : ['dice', 'fingers', 'most']);
     if (kind === 'dice') {
       const n = rand(1, isBig(level) ? 6 : 5);
@@ -749,10 +826,10 @@ const Topics = (() => {
   // =====================================================================
 
   const SKILLS = {
-    'count-match':     { title: 'Count & Match',      emoji: '🍎', make: countMatch,     goal: 'Connect counting and numerals to quantities' },
-    'quick-look':      { title: 'Quick Look',         emoji: '👀', make: quickLook,      goal: 'Instantly name the number of objects within small collections' },
-    'counting-on':     { title: 'What Comes Next?',   emoji: '🔢', make: countingOn,     goal: 'Use the counting sequence of ones flexibly' },
-    'number-pictures': { title: 'Dice & Fingers',     emoji: '🎲', make: numberPictures, goal: 'Recognise number patterns' },
+    'count-match':     { title: 'Count & Match',      emoji: '🍎', make: countMatch, levels: ['little', 'big', 'tricky'],     goal: 'Connect counting and numerals to quantities' },
+    'quick-look':      { title: 'Quick Look',         emoji: '👀', make: quickLook, levels: ['little', 'big', 'tricky'],      goal: 'Instantly name the number of objects within small collections' },
+    'counting-on':     { title: 'What Comes Next?',   emoji: '🔢', make: countingOn, levels: ['little', 'big', 'tricky'],     goal: 'Use the counting sequence of ones flexibly' },
+    'number-pictures': { title: 'Dice & Fingers',     emoji: '🎲', make: numberPictures, levels: ['little', 'big', 'tricky'], goal: 'Recognise number patterns' },
     'hiding':          { title: 'Hide & Seek',        emoji: '📦', make: hiding,         goal: 'Identify part-whole relationships in numbers up to 10' },
     'more-or-less':    { title: 'More or Less',       emoji: '⚖️', make: moreOrLess,     goal: 'Model additive relations and compare quantities' },
     'patterns':        { title: 'Pattern Train',      emoji: '🚂', make: patterns,       goal: 'Copy, continue and create patterns' },

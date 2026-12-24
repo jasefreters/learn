@@ -1243,6 +1243,82 @@
     return { prompt: `${a} + ${b} = ?`, say: `What is ${a} plus ${b}?`, show, answer, choices: nums(threeOf(answer, [n * 2, answer + 2, answer - 2])) };
   };
 
+  // Friends of 20: two numbers that make 20 (Easy: friends of 10; Tricky: tens that make 100).
+  const twentyFrame = (n) => `<div class="pieces">${Draw.tenFrame(Math.min(n, 10))}${Draw.tenFrame(Math.max(n - 10, 0), C.blue)}</div>`;
+  const friends20 = (level) => {
+    if (level === 'little') {
+      const n = rand(1, 9);
+      return { prompt: 'How many more to make 10?', say: `There are ${n}. How many more make 10?`, show: Draw.tenFrame(n), answer: 10 - n, choices: nums(threeOf(10 - n, [10 - n + 1, n])) };
+    }
+    if (level === 'tricky') {
+      if (Math.random() < 0.5) {
+        const t = rand(1, 9) * 10;
+        return { prompt: `${t} + ? = 100`, say: `${t} plus what makes 100?`, answer: 100 - t, choices: nums(threeOf(100 - t, [100 - t + 10, 10 - t / 10, 100 - t - 10])) };
+      }
+      const a = rand(2, 18);
+      return { prompt: `20 − ${a} = ?`, say: `20 take away ${a}`, answer: 20 - a, choices: nums(threeOf(20 - a, [20 - a + 1, 10 - (a % 10), 20 - a - 1])) };
+    }
+    const a = rand(1, 19);
+    if (Math.random() < 0.35) {
+      const right = `${a} + ${20 - a}`;
+      return { prompt: 'Which two numbers make 20?', words: true, answer: right, choices: words(threeOf(right, [`${a} + ${19 - a}`, `${a} + ${21 - a}`, `${a} + ${Math.abs(10 - a)}`])) };
+    }
+    return { prompt: `${a} + ? = 20`, say: `${a} plus what makes 20?`, show: Math.random() < 0.5 ? twentyFrame(a) : '', answer: 20 - a,
+      choices: nums(threeOf(20 - a, [20 - a + 1, 20 - a - 1, 10 - (a % 10)])) };
+  };
+
+  // Ten more, ten less: only the tens change.
+  const tenMoreLess = (level) => {
+    const more = Math.random() < 0.5;
+    const n = level === 'little' ? (more ? rand(1, 9) : rand(11, 19)) : level === 'big' ? rand(11, 89) : rand(101, 989);
+    if (level === 'tricky' && Math.random() < 0.35) {
+      // A hundred more or less.
+      const m = more ? n : n + 100;
+      const answer = more ? m + 100 : m - 100;
+      return { prompt: `What is 100 ${more ? 'more' : 'less'} than ${m}?`, answer, choices: nums(threeOf(answer, [more ? m + 10 : m - 10, more ? m + 1 : m - 1])) };
+    }
+    const answer = more ? n + 10 : n - 10;
+    const show = level === 'little' ? tensSticks(Math.floor(n / 10), n % 10) : '';
+    return { prompt: `What is 10 ${more ? 'more' : 'less'} than ${n}?`, say: `What is ten ${more ? 'more' : 'less'} than ${n}?`, show, answer,
+      choices: nums(threeOf(answer, [more ? n + 1 : n - 1, more ? n : n + 10, more ? answer + 1 : answer - 1])) };
+  };
+
+  // Halves: share into two equal parts.
+  const HALF_THINGS = ['🍓', '🍪', '🧁', '⭐', '🐟', '🎈'];
+  const halving = (level) => {
+    if (level === 'little') {
+      const n = rand(1, 5) * 2;
+      return { prompt: 'Share between 2. How many each?', say: `Share ${n} between two. How many does each one get?`, show: Draw.row(pick(HALF_THINGS), n), answer: n / 2, choices: nums(threeOf(n / 2, [n, n / 2 + 1])) };
+    }
+    if (level === 'tricky') {
+      // Half of a tens number, or a two-digit number with even tens and ones.
+      const n = Math.random() < 0.5 ? rand(1, 10) * 10 * 2 : rand(1, 4) * 20 + rand(1, 4) * 2;
+      const answer = n / 2;
+      return { prompt: `Half of ${n} = ?`, say: `What is half of ${n}?`, answer, choices: nums(threeOf(answer, [answer + 10, answer + 1, n - 2])) };
+    }
+    const n = rand(2, 10) * 2;
+    if (Math.random() < 0.3) return { prompt: `Half of what is ${n / 2}?`, say: `${n / 2} is half of what number?`, answer: n, choices: nums(threeOf(n, [n / 2 + 1, n + 2, n - 2])) };
+    return { prompt: `Half of ${n} = ?`, say: `What is half of ${n}?`, answer: n / 2, choices: nums(threeOf(n / 2, [n / 2 + 1, n / 2 - 1, n - 2])) };
+  };
+
+  // The add 9 trick: add 10, then take 1 away.
+  const addNine = (level) => {
+    if (level === 'little') {
+      const n = rand(1, 9);
+      return { prompt: `9 + ${n} = ?`, say: `9 plus ${n}. Fill the ten first!`, show: `<div class="pieces">${Draw.tenFrame(9)}${Draw.tenFrame(n, C.blue)}</div>`, answer: 9 + n,
+        choices: nums(threeOf(9 + n, [10 + n, 8 + n])) };
+    }
+    if (level === 'big' && Math.random() < 0.3) {
+      const n = rand(2, 9);
+      return { prompt: `${n} + 9 is the same as ${n} + 10 − ?`, say: `${n} plus 9 is the same as ${n} plus 10, take away what?`, answer: 1, choices: nums([0, 1, 2]) };
+    }
+    const nine = level === 'tricky' ? pick([9, 19, 29]) : 9;
+    const n = level === 'tricky' ? rand(12, 59) : rand(2, 9);
+    const [a, b] = Math.random() < 0.5 ? [nine, n] : [n, nine];
+    const answer = a + b;
+    return { prompt: `${a} + ${b} = ?`, say: `What is ${a} plus ${b}?`, answer, choices: nums(threeOf(answer, [answer + 1, answer - 1, answer + 10])) };
+  };
+
   // =====================================================================
   // Add them to the groups
   // =====================================================================
@@ -1263,6 +1339,10 @@
     'near-doubles':    { title: 'Nearly Doubles',      emoji: '🤝', make: nearDoubles,  levels: ['little', 'big', 'tricky'], goal: 'Use doubles to add numbers that are one apart' },
     'double-double':   { title: 'Double Double',       emoji: '🔁', make: doubleDouble, levels: ['little', 'big', 'tricky'], goal: 'Double a doubled number (the same as times 4)' },
     'square-numbers':  { title: 'Make a Square',       emoji: '🟪', make: squareNumbers, levels: ['little', 'big', 'tricky'], goal: 'Find square numbers using square arrays (a challenge beyond Stage 1)' },
+    'friends-20':      { title: 'Friends of 20',       emoji: '🤗', make: friends20,    levels: ['little', 'big', 'tricky'], goal: 'Recall number bonds to 20 (and tens that make 100)' },
+    'ten-more-less':   { title: 'Ten More, Ten Less',  emoji: '🪜', make: tenMoreLess,  levels: ['little', 'big', 'tricky'], goal: 'Find ten more and ten less than a number' },
+    'halving':         { title: 'Halves',              emoji: '✂️', make: halving,      levels: ['little', 'big', 'tricky'], goal: 'Halve numbers to 20 and beyond as quick number facts' },
+    'add-nine':        { title: 'The Add 9 Trick',     emoji: '9️⃣', make: addNine,      levels: ['little', 'big', 'tricky'], goal: 'Add 9 by adding 10 and taking 1 away' },
     'data-s1':         { title: 'Tally & Graph',       emoji: '📊', make: dataS1,       goal: 'Ask questions and gather data · Create displays of data and interpret them · Represent data with objects and drawings' },
     'chance-s1':       { title: 'Will It Happen?',     emoji: '🎲', make: chanceS1,     goal: 'Identify and describe activities that involve chance · Identify and describe possible outcomes' },
     'measure-units':   { title: 'Measure with Blocks', emoji: '🟧', make: measureUnits, goal: 'Measure the lengths of objects using uniform informal units · Compare lengths using uniform informal units' },
@@ -1293,7 +1373,7 @@
   });
 
   Topics.area('how-many').s1 = ['big-numbers', 'tens-ones', 'number-line', 'skip-counting'];
-  Topics.area('put-together').s1 = ['number-bonds', 'add-subtract', 'tens-jumps', 'equality', 'doubles', 'near-doubles', 'double-double', 'square-numbers'];
+  Topics.area('put-together').s1 = ['number-bonds', 'add-subtract', 'tens-jumps', 'equality', 'doubles', 'near-doubles', 'double-double', 'square-numbers', 'friends-20', 'ten-more-less', 'halving', 'add-nine'];
   Topics.area('patterns-sharing').s1 = ['multiply-groups', 'share-divide', 'double-half'];
   Topics.area('graphs-guessing').s1 = ['data-s1', 'chance-s1'];
   Topics.area('long-short').s1 =['measure-units', 'order-lengths', 'ruler', 'halves-quarters', 'eighths', 'find-the-way'];

@@ -113,6 +113,17 @@ const HINTS = {
   'doubles': [
     ['Double what', 'Try each answer: add it to itself. Which one makes the number?'],
     'Double means the same number two times. Add the number to itself. For a big number, double the tens, then double the ones.'],
+  'friends-20': [
+    ['100', 'Count on in tens from the number you have, until you reach 100. Count the jumps.'],
+    ['−', 'Count back from 20 on your fingers, or think: what goes with this number to make 20?'],
+    'Make 10 first, then add one more ten. Count on from the number you have to 20.'],
+  'ten-more-less': 'Only the tens change. Ten more: the tens go up by one. Ten less: the tens go down by one. The ones stay the same.',
+  'halving': [
+    ['Half of what', 'Half is one of two equal parts. Double the half to find the whole.'],
+    'Share it into two equal groups, one at a time. For a big number, halve the tens, then halve the ones.'],
+  'add-nine': [
+    ['the same as', 'Nine is one less than ten. Adding nine is like adding ten, then taking one away.'],
+    'Nine is one less than ten. Add ten, then take one away.'],
   'near-doubles': 'The two numbers are next-door neighbours. Double the smaller one, then add one more.',
   'double-double': [
     ['start with', 'Go backwards: halve the number, then halve it again.'],

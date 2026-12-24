@@ -10,19 +10,19 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224105835">
+  <link rel="stylesheet" href="css/styles.css?v=20261224114805">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body>
-  <script src="js/config.js?v=20261224105835"></script>
-  <script src="js/rules.js?v=20261224105835"></script>
-  <script src="js/sound.js?v=20261224105835"></script>
-  <script src="js/voice.js?v=20261224105835"></script>
-  <script src="js/avatar.js?v=20261224105835"></script>
-  <script src="js/game.js?v=20261224105835"></script>
+  <script src="js/config.js?v=20261224114805"></script>
+  <script src="js/rules.js?v=20261224114805"></script>
+  <script src="js/sound.js?v=20261224114805"></script>
+  <script src="js/voice.js?v=20261224114805"></script>
+  <script src="js/avatar.js?v=20261224114805"></script>
+  <script src="js/game.js?v=20261224114805"></script>
   <script>
     const first = Learn.requirePlayer();
     if (first) {

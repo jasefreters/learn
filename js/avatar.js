@@ -147,12 +147,12 @@ const Avatar = (() => {
     cape: [22, 86, 96, 104, 'none'],
     backpack: [82, 94, 40, 46, 'xMidYMid meet'],
     'xmas-tree': [74, 58, 70, 144, 'xMidYMax meet'],
-    'unicorn-horn': [36, -10, 68, 52, 'xMidYMax meet'],
+    'unicorn-horn': [36, -6, 68, 52, 'xMidYMax meet'],
     'witch-hat': [28, -6, 84, 50, 'xMidYMax meet'],
     'santa-hat': [32, 0, 78, 44, 'xMidYMax meet'],
-    antlers: [22, -12, 96, 56, 'xMidYMax meet'],
-    'bunny-ears': [38, -8, 64, 50, 'xMidYMax meet'],
-    'rainbow-flowers': [32, 14, 76, 30, 'xMidYMax meet'],
+    antlers: [22, -8, 96, 56, 'xMidYMax meet'],
+    'bunny-ears': [38, -4, 64, 50, 'xMidYMax meet'],
+    'rainbow-flowers': [30, 16, 80, 32, 'xMidYMax meet'],
     'candy-cane': [82, 76, 36, 70, 'xMidYMax meet'],
     'rainbow-bouquet': [79, 78, 42, 68, 'xMidYMax meet'],
     'swim-ring': [71, 111, 57, 57, 'xMidYMid meet'],
@@ -169,6 +169,11 @@ const Avatar = (() => {
     <path d="M43 60 Q42 24 70 24 Q98 24 97 60" fill="none" stroke="#ff70a6" stroke-width="4" stroke-linecap="round"/>
     <rect x="35" y="49" width="13" height="22" rx="6" fill="#ff70a6" stroke="#2d2a4a" stroke-width="2"/>
     <rect x="92" y="49" width="13" height="22" rx="6" fill="#ff70a6" stroke="#2d2a4a" stroke-width="2"/>`;
+  // Headband pictures are narrower than the head, so a band in the same colour is drawn
+  // from ear to ear underneath, and the picture's own band sits on top of it.
+  const HEADBAND = { 'unicorn-horn': '#e0a8f0', antlers: '#d63a2f', 'bunny-ears': '#f4bcd0' };
+  const headband = (c) => `<path d="M42 58 Q40 27 70 27 Q100 27 98 58" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M42 58 Q40 27 70 27 Q100 27 98 58" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
   const picture = (it) => {
     const [x, y, w, h, fit] = ITEM_PLACE[it.id] || PLACE[it.slot];
     return `<image href="img/items/${it.id}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${fit}"/>`;
@@ -245,6 +250,7 @@ const Avatar = (() => {
       <g fill="${L.hairColour}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${hair.front}</g>
       ${hair.ties ? '<circle cx="46" cy="60" r="3" fill="#ff5d8f"/><circle cx="94" cy="60" r="3" fill="#ff5d8f"/>' : ''}
       ${glasses ? picture(glasses) : ''}
+      ${hat && HEADBAND[hat.id] ? headband(HEADBAND[hat.id]) : ''}
       ${hat && hat.id === 'headphones' ? HEADPHONES : hat ? picture(hat) : ''}
       ${hold ? `${picture(hold)}<g class="arm arm-r"><circle cx="100" cy="140" r="6" fill="${skin}" stroke="${INK}" stroke-width="2"/></g>` : ''}`;
 

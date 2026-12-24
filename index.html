@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224114805">
+  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -65,6 +65,8 @@
       <span class="hud-stat" title="Stars to spend"><img class="ui-icon" src="img/ui/star-jar.png" alt="Stars"><b id="my-stars"></b></span>
       <span class="hud-stat" title="Trophies"><img class="ui-icon" src="img/ui/trophy.png" alt="Trophies"><b id="my-trophies"></b></span>
       <span class="hud-space"></span>
+      <a class="icon-btn double-btn" id="double-btn" href="index.html" aria-label="Double stars today" title="Double stars today" hidden><span class="two-stars"><img src="img/ui/star.png" alt=""><img src="img/ui/star.png" alt=""></span></a>
+      <a class="icon-btn check-btn" id="check-btn" href="check.html" aria-label="My Check-up" title="My Check-up">🧠<span class="gift check" id="check-badge" hidden></span></a>
       <a class="icon-btn tricky-btn" id="tricky-btn" href="play.html?skill=tricky" aria-label="Practise my tricky ones" title="Practise my tricky ones" hidden>🎯<span class="gift tricky" id="tricky-badge"></span></a>
       <a class="icon-btn" href="me.html" aria-label="My avatar and wardrobe"><img src="img/ui/wardrobe.png" alt=""><span class="gift" id="reward-badge" hidden></span></a>
       <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""><span class="gift free" id="free-badge" hidden></span></a>
@@ -78,19 +80,20 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261224114805"></script>
-  <script src="js/rules.js?v=20261224114805"></script>
-  <script src="js/sound.js?v=20261224114805"></script>
-  <script src="js/voice.js?v=20261224114805"></script>
-  <script src="js/avatar.js?v=20261224114805"></script>
-  <script src="js/game.js?v=20261224114805"></script>
-  <script src="js/draw.js?v=20261224114805"></script>
-  <script src="js/readings.js?v=20261224114805"></script>
-  <script src="js/skills.js?v=20261224114805"></script>
-  <script src="js/skills-s1.js?v=20261224114805"></script>
-  <script src="js/places.js?v=20261224114805"></script>
-  <script src="js/stories.js?v=20261224114805"></script>
-  <script src="js/words.js?v=20261224114805"></script>
+  <script src="js/config.js?v=20261224124458"></script>
+  <script src="js/rules.js?v=20261224124458"></script>
+  <script src="js/sound.js?v=20261224124458"></script>
+  <script src="js/voice.js?v=20261224124458"></script>
+  <script src="js/avatar.js?v=20261224124458"></script>
+  <script src="js/game.js?v=20261224124458"></script>
+  <script src="js/checkup.js?v=20261224124458"></script>
+  <script src="js/draw.js?v=20261224124458"></script>
+  <script src="js/readings.js?v=20261224124458"></script>
+  <script src="js/skills.js?v=20261224124458"></script>
+  <script src="js/skills-s1.js?v=20261224124458"></script>
+  <script src="js/places.js?v=20261224124458"></script>
+  <script src="js/stories.js?v=20261224124458"></script>
+  <script src="js/words.js?v=20261224124458"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -183,6 +186,19 @@
       const tricky = Learn.trickyCount();
       $('tricky-btn').hidden = tricky === 0;
       $('tricky-badge').textContent = tricky;
+      // Double Stars today: a shortcut in the bar, and a badge on its place.
+      const double = Checkup.doubleToday(p);
+      $('double-btn').hidden = !double;
+      if (double) {
+        $('double-btn').href = `play.html?skill=${double}`;
+        $('double-btn').setAttribute('aria-label', `Double stars today: ${Topics.SKILLS[double].title}`);
+        $('double-btn').title = `Double stars today: ${Topics.SKILLS[double].title}`;
+      }
+      // The Check-up: ! when there isn't one yet, the number of ideas to work on, or ✨ when it's time for another.
+      const gapsLeft = Checkup.gaps(p).length;
+      const checkMark = !Checkup.latest(p) ? '!' : Checkup.readyForRecheck(p) ? '✨' : gapsLeft || '';
+      $('check-badge').hidden = !checkMark;
+      $('check-badge').textContent = checkMark;
       $('free-badge').hidden = !(p.freeItems > 0);
       $('free-badge').innerHTML = `<img src="img/ui/gift.png" alt="">${p.freeItems || 0}`;
       Learn.fillBar();
@@ -199,10 +215,11 @@
           ? `<span class="spot-badge gold"><img src="img/ui/trophy.png" alt="All done"></span>`
           : started ? `<span class="spot-badge"><img src="img/ui/trophy.png" alt="">${done}/${ids.length}</span>`
           : '<span class="spot-badge new" title="New">✨<span class="visually-hidden">New</span></span>';
+        const twoStars = ids.includes(double) ? '<span class="spot-double" title="Double stars today"><img src="img/ui/star.png" alt=""><img src="img/ui/star.png" alt=""><b>×2</b></span>' : '';
         return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
             style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           ${Places.art(a.id, 'spot-img')}
-          <span class="spot-name">${a.title}</span>${badge}</a>`;
+          <span class="spot-name">${a.title}</span>${badge}${twoStars}</a>`;
       }).join('');
       // Stand the avatar outside the last place visited.
       const at = SPOTS[localStorage.getItem(LAST_PLACE)];

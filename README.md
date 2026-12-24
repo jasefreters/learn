@@ -97,6 +97,14 @@ Transformers.js (`js/listen.js`); the ~40 MB model downloads once and audio neve
 Each reading saves words right, time and words-correct-per-minute; the grown-ups page charts it.
 A round is 3 readings; read 2 well (70% of words for age 4, 80% otherwise) to fill a star.
 
+## Check-up, lessons, Double Stars and brave hearts
+
+- **Check-up** (`check.html`, `js/checkup.js`): two questions for each big idea of her stage (`Rules.IDEAS`), one easier and one harder, scored 0, 1 or 2. It gives a learning age: Early Stage 1 runs from 4 to 6 and Stage 1 from 6 to 8, in half years. The brain map shows each idea as known, to learn or learnt. Once every idea to learn has been practised, it offers the full Check-up again.
+- **New Knowledge lessons** (`lesson.html`, `js/lessons.js`): a short spoken, animated lesson for each big idea, taught by her pet (or Ollie the Owl). Watching one again gives a bonus star, once.
+- **Double Stars**: one game a day gives two stars for one round. It picks ideas to learn first, then games never tried, then games ended on "So close", and goes through them all before repeating.
+- **Brave hearts**: a "So close" on a game she's learning fills a heart. Three hearts in a day give a bonus star.
+- The grown-ups page shows all of this and can start the check-ups again.
+
 ## Tests
 
 `node --test tests/*.test.js` checks that every game makes questions that can be answered (Node 22 and Playwright with

@@ -223,7 +223,9 @@ const students = async (req, env) => {
     students: results.map((r) => {
       const s = stateOf(r);
       return { id: r.id, name: r.name, age: r.age, stage: Rules.stageForAge(r.age), wallet: s.wallet, totalStars: s.totalStars,
-        trophies: s.trophies, activityStars: s.activityStars, readings: (s.readings || []).slice(-60), locked: r.locked_until > Date.now() };
+        trophies: s.trophies, activityStars: s.activityStars, readings: (s.readings || []).slice(-60), locked: r.locked_until > Date.now(),
+        checks: s.checks || [], learnt: s.learnt || {}, lessons: s.lessons || {}, doubles: s.doubles || 0, doubleDay: s.doubleDay || '',
+        brave: s.brave || null };
     }),
   });
 };
@@ -272,6 +274,14 @@ const adminAge = async (req, env) => {
   return json(req, { ok: true });
 };
 
+// Start the check-ups again: the next visit to the Check-up asks every question afresh.
+const adminResetChecks = async (req, env) => {
+  if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
+  const { userId } = await body(req);
+  const ok = await editStudent(env, Number(userId), (state) => { state.checks = []; state.learnt = {}; });
+  return ok ? json(req, { ok: true }) : fail(req, 404, 'Student not found');
+};
+
 // Delete a student for good: their account, saved progress and sign-ins.
 const adminDelete = async (req, env) => {
   if (!(await requireAdmin(req, env))) return fail(req, 401, 'Admin sign-in needed.');
@@ -296,6 +306,7 @@ const ROUTES = {
   'POST /api/admin/passcode': adminPasscode,
   'POST /api/admin/age': adminAge,
   'POST /api/admin/delete': adminDelete,
+  'POST /api/admin/reset-checks': adminResetChecks,
 };
 
 export default {

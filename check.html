@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Let's Learn!</title>
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
+</head>
+<body class="check-page">
+  <script src="js/config.js?v=20261224124458"></script>
+  <script src="js/rules.js?v=20261224124458"></script>
+  <script src="js/sound.js?v=20261224124458"></script>
+  <script src="js/voice.js?v=20261224124458"></script>
+  <script src="js/avatar.js?v=20261224124458"></script>
+  <script src="js/game.js?v=20261224124458"></script>
+  <script src="js/checkup.js?v=20261224124458"></script>
+  <script src="js/draw.js?v=20261224124458"></script>
+  <script src="js/readings.js?v=20261224124458"></script>
+  <script src="js/skills.js?v=20261224124458"></script>
+  <script src="js/skills-s1.js?v=20261224124458"></script>
+  <script src="js/places.js?v=20261224124458"></script>
+  <script src="js/stories.js?v=20261224124458"></script>
+  <script src="js/words.js?v=20261224124458"></script>
+  <script src="js/hints.js?v=20261224124458"></script>
+  <script>
+    // check.html            the brain map: what I know, what to learn next, and my learning age
+    // check.html?go=1       start (or carry on) a whole check-up
+    // check.html?mini=count a quick check of one idea, after learning and practising it
+    // check.html?done=1     straight after a check-up: celebrate
+    const q = new URLSearchParams(location.search);
+    const me = Learn.requirePlayer();
+    const C = Checkup;
+    const levels = () => Rules.checkLevels(Learn.player().stage);
+    const STRAND_OF = (skill) => Topics.STRANDS.find((st) => st.areas.some((a) => a.skills.includes(skill) || (a.s1 || []).includes(skill)));
+    const firstGame = (p, x) => x.skills.find((id) => !Rules.isDone(p, id)) || x.skills[0];
+    const make = (skill, level) => {
+      // Check-up questions are ones with answers to tap (not put-in-order ones).
+      for (let i = 0; i < 20; i++) { const one = Topics.SKILLS[skill].make(level); if (one && one.choices && !one.order) return { ...one, _skill: skill }; }
+      return { ...Topics.SKILLS[skill].make(level), _skill: skill };
+    };
+
+    // ---------- A whole check-up ----------
+    // Each idea: one question at the easier level (a wrong one gets a second go, in case it was a slip),
+    // then one at the harder level. Scores 0, 1 or 2. Saved after every answer, so it can carry on later.
+    const runCheck = () => {
+      const p = Learn.player();
+      const ideas = Rules.ideasFor(p.stage);
+      let run = C.savedRun(p);
+      if (!run || q.has('again')) run = { stage: p.stage, at: Date.now(), i: 0, phase: 'low', scores: {} };
+      C.saveRun(p, run);
+      const resumed = run.i > 0;
+      Learn.start({
+        id: 'checkup', title: 'Check-up', emoji: '🧠', theme: '#e8e3ff', back: 'check.html', noStars: true,
+        steps: [{ level: 'big' }],
+        intro: resumed ? "Welcome back! Let's carry on with your check-up." : "Let's find out what you already know! There are no hints this time. Just do your best, and if you're not sure, have a guess.",
+        makeQuestion: () => make(ideas[run.i].check, run.phase === 'high' ? levels()[1] : levels()[0]),
+        check: {
+          progress: () => [run.i, ideas.length],
+          answered: (right) => {
+            const x = ideas[run.i];
+            if (run.phase === 'low') run.phase = right ? 'high' : 'low2';
+            else if (run.phase === 'low2') { if (right) run.phase = 'high'; else { run.scores[x.id] = 0; run.i += 1; run.phase = 'low'; } }
+            else { run.scores[x.id] = right ? 2 : 1; run.i += 1; run.phase = 'low'; }
+            if (run.i < ideas.length) { C.saveRun(p, run); return true; }
+            Learn.act({ t: 'check', scores: run.scores, at: run.at });
+            C.clearRun(p);
+            Learn.flush();
+            location.href = 'check.html?done=1';
+            return false;
+          },
+        },
+      });
+    };
+
+    // ---------- A quick check of one idea ----------
+    // Two questions at the level that counts as knowing it. Both right: learnt!
+    const runMini = (x) => {
+      const p = Learn.player();
+      const level = Rules.knownScore(p.stage) === 2 ? levels()[1] : levels()[0];
+      let n = 0;
+      let right = 0;
+      Learn.start({
+        id: `mini-${x.id}`, title: `Check: ${x.name}`, emoji: x.emoji, theme: '#e8e3ff', back: 'check.html', noStars: true,
+        steps: [{ level }],
+        intro: `You've been learning ${x.name.toLowerCase()}. Let's see if you've got it! Two questions.`,
+        makeQuestion: () => make(x.check, level),
+        check: {
+          progress: () => [n, 2],
+          answered: (ok) => {
+            n += 1;
+            if (ok) right += 1;
+            if (n < 2) return true;
+            if (right === 2) {
+              Learn.act({ t: 'learnt', idea: x.id, at: Date.now() });
+              Sound.play('trophy');
+              Learn.confetti(['🌟', '🧠', '⭐', '🎉', '✨'], 60);
+              Learn.say(`You learnt it! You know ${x.name.toLowerCase()} now. Your brain grew!`);
+              Learn.panel({ big: true, icon: `<span class="big-emoji grow">${x.emoji}</span>`, title: 'You learnt it! 🌟',
+                text: `You know ${x.name.toLowerCase()} now. Your brain grew!`,
+                buttons: [{ label: '🧠 See my brain map', href: `check.html?learnt=${x.id}` }] });
+            } else {
+              Sound.play('pop');
+              Learn.say('Nearly there! A bit more practice and you will have it.');
+              Learn.panel({ icon: `<span class="big-emoji">${x.emoji}</span>`, title: 'Nearly there!',
+                text: `You got ${right} of 2. A bit more practice and you'll have it!`,
+                buttons: [{ label: '🎮 Practise', href: `play.html?skill=${firstGame(p, x)}&easy=1` },
+                          { label: '📺 Watch the lesson', plain: true, href: `lesson.html?idea=${x.id}` },
+                          { label: '🧠 Brain map', plain: true, href: 'check.html' }] });
+            }
+            return false;
+          },
+        },
+      });
+    };
+
+    // ---------- The brain map ----------
+    const stateOf = (p, x, c) => {
+      if (!c) return 'none';
+      if (c.scores[x.id] >= Rules.knownScore(p.stage)) return 'known';
+      if (p.learnt && p.learnt[x.id] >= c.at) return 'learnt';
+      return C.practised(p, x.id) ? 'practised' : 'gap';
+    };
+    const LABEL = { known: '✅ I know this', learnt: '⭐ Learnt!', practised: '✔ Check again!', gap: '🌱 Learn this' };
+
+    // The learning age as a growing bar, from the start of the stage to the end of it.
+    const ageCard = (p) => {
+      const now = C.ageNow(p);
+      const all = C.earlier(p);
+      const firstAge = all.length ? Rules.learningAge(p.stage, all[0].scores) : null;
+      const [lo, hi] = p.stage === 'ES1' ? [4, 6] : [6, 8];
+      const at = (a) => Math.round(((a - lo) / (hi - lo)) * 100);
+      const ticks = [];
+      for (let a = lo; a <= hi; a += 0.5) ticks.push(`<span style="left:${at(a)}%">${a % 1 ? '' : a}</span>`);
+      const grew = firstAge != null && now > firstAge ? `<p class="grew">⬆ Up ${C.ageWords(now - firstAge)} ${now - firstAge === 1 ? 'year' : 'years'} since your first check-up!</p>` : '';
+      return `<section class="age-card">
+          <div class="age-big"><small>My learning age</small><b>${C.ageWords(now)}</b></div>
+          <div class="age-track"><div class="age-fill" style="width:${at(now)}%"></div>
+            ${firstAge != null && firstAge < now ? `<i class="age-was" style="left:${at(firstAge)}%" title="First check-up: ${C.ageWords(firstAge)}"></i>` : ''}
+            <i class="age-now" style="left:${at(now)}%">${Learn.face(p)}</i>
+            <div class="age-ticks">${ticks.join('')}</div></div>
+          ${grew}
+        </section>`;
+    };
+
+    // Phones: no room for a ring, so each group is a branch going down, with its ideas in a grid.
+    const listMap = (p, groups, c) => `<section class="brain-list" aria-label="My brain map">
+        <div class="brain-me">${Avatar.of(p, { cls: 'avatar-svg', withPet: false, faceOnly: true })}<b>${Learn.esc(p.name)}</b></div>
+        ${groups.map((g) => `<div class="branch-list"><span class="hub" style="--c:${g.st.colour}">${g.st.emoji}<b>${g.st.title}</b></span>
+          <div class="branch-ideas">${g.ideas.map((x, i) => {
+            const st = stateOf(p, x, c);
+            return `<button class="idea ${st}" data-idea="${x.id}" style="--i:${i}" aria-label="${Learn.esc(x.name)}: ${LABEL[st]}">
+              <span class="idea-emoji">${x.emoji}</span><span class="idea-name">${Learn.esc(x.name)}</span><span class="idea-state">${LABEL[st]}</span></button>`;
+          }).join('')}</div></div>`).join('')}
+      </section>`;
+
+    const brainMap = (p) => {
+      const c = C.latest(p);
+      const ideas = Rules.ideasFor(p.stage);
+      // Every idea sits on a ring around me, in groups (Numbers, Measuring & Shapes, Reading).
+      const groups = [];
+      ideas.forEach((x) => {
+        const st = STRAND_OF(x.check);
+        let g = groups.find((gg) => gg.st === st);
+        if (!g) groups.push((g = { st, ideas: [] }));
+        g.ideas.push(x);
+      });
+      if (innerWidth < 700) return listMap(p, groups, c);
+      const n = ideas.length;
+      const gap = 0.6; // a little space between the groups
+      const slots = n + gap * groups.length;
+      let k = gap / 2;
+      const nodes = [];
+      const hubs = [];
+      const wide = innerWidth > innerHeight * 0.9;
+      const [rx, ry] = wide ? [41, 40] : [36, 41];
+      // Places along the ring are spaced by distance round it (not by angle), so ideas at the
+      // sides don't bunch up. The box is wider than it is tall, so distances are measured in its shape.
+      const shape = wide ? 1.5 : 0.72;
+      const ringAt = (() => {
+        const N = 720;
+        const pts = [...Array(N + 1)].map((_, i) => (i / N) * 2 * Math.PI);
+        const len = [0];
+        for (let i = 1; i <= N; i++) {
+          const dx = rx * shape * (Math.sin(pts[i]) - Math.sin(pts[i - 1]));
+          const dy = ry * (Math.cos(pts[i]) - Math.cos(pts[i - 1]));
+          len.push(len[i - 1] + Math.hypot(dx, dy));
+        }
+        return (frac) => { const want = frac * len[N]; let i = len.findIndex((l) => l >= want); if (i < 0) i = N; return pts[i]; };
+      })();
+      const pos = (t, f = 1) => [50 + rx * f * Math.sin(t), 50 - ry * f * Math.cos(t)];
+      groups.forEach((g) => {
+        const start = k;
+        g.ideas.forEach((x) => { nodes.push({ x, t: ringAt((k + 0.5) / slots) }); k += 1; });
+        hubs.push({ g, t: ringAt(((start + k) / 2) / slots), ideas: nodes.slice(-g.ideas.length) });
+        k += gap;
+      });
+      const lines = hubs.map((h) => {
+        const [hx, hy] = pos(h.t, 0.5);
+        return `<line x1="50" y1="50" x2="${hx}" y2="${hy}" class="trunk"/>${h.ideas.map((nd) => {
+          const [x, y] = pos(nd.t);
+          return `<path d="M${hx} ${hy} Q${(hx + x) / 2 + (y - hy) * 0.08} ${(hy + y) / 2 - (x - hx) * 0.08} ${x} ${y}" class="branch ${stateOf(p, nd.x, c)}"/>`;
+        }).join('')}`;
+      }).join('');
+      const hubHtml = hubs.map((h) => {
+        const [x, y] = pos(h.t, 0.5);
+        return `<span class="hub" style="left:${x}%;top:${y}%;--c:${h.g.st.colour}">${h.g.st.emoji}<b>${h.g.st.title}</b></span>`;
+      }).join('');
+      const nodeHtml = nodes.map((nd, i) => {
+        const [x, y] = pos(nd.t);
+        const st = stateOf(p, nd.x, c);
+        return `<button class="idea ${st}" data-idea="${nd.x.id}" style="left:${x}%;top:${y}%;--i:${i}" aria-label="${Learn.esc(nd.x.name)}: ${LABEL[st]}">
+            <span class="idea-emoji">${nd.x.emoji}</span><span class="idea-name">${Learn.esc(nd.x.name)}</span><span class="idea-state">${LABEL[st]}</span></button>`;
+      }).join('');
+      return `<section class="brain ${wide ? 'wide' : 'tall'}" aria-label="My brain map">
+          <svg class="brain-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+          ${hubHtml}
+          <div class="brain-me">${Avatar.of(p, { cls: 'avatar-svg', withPet: false, faceOnly: true })}<b>${Learn.esc(p.name)}</b></div>
+          ${nodeHtml}
+        </section>`;
+    };
+
+    const showMap = () => {
+      const p = Learn.player();
+      const c = C.latest(p);
+      document.title = "My Check-up · Let's Learn!";
+      document.body.style.setProperty('--theme', '#e8e3ff');
+      if (!c) {
+        const run = C.savedRun(p);
+        document.body.innerHTML = `${Learn.bar('🧠 My Check-up')}
+          <main class="page check-start">
+            <div class="start-card">
+              <span class="big-emoji">🧠</span>
+              <h2>Check-up time!</h2>
+              <p>Let's find out what you already know. Then your brain map shows what to learn next.</p>
+              <a class="pill go-pill huge" href="check.html?go=1">${run ? '▶ Carry on' : '▶ Start'}</a>
+            </div>
+          </main>`;
+        Learn.fillBar();
+        return;
+      }
+      const gaps = C.gaps(p);
+      const ready = C.readyForRecheck(p);
+      const all = C.earlier(p);
+      const tip = ready ? (gaps.length || C.learnt(p).length ? "You've practised everything! Time for a new check-up." : 'You know all of these! Do a new check-up any time.')
+        : `Tap a 🌱 to learn it!`;
+      document.body.innerHTML = `${Learn.bar('🧠 My Check-up')}
+        <main class="page check-map">
+          ${ageCard(p)}
+          <p class="check-tip">${tip}</p>
+          ${ready ? '<a class="pill go-pill huge again-btn" href="check.html?go=1&again=1">✨ Do the Check-up again</a>' : ''}
+          ${brainMap(p)}
+          ${all.length > 1 ? `<p class="history">${all.map((h, i) => `<span>Check-up ${i + 1}: <b>${C.ageWords(Rules.learningAge(p.stage, h.scores))}</b></span>`).join('')}</p>` : ''}
+        </main>`;
+      Learn.fillBar();
+      document.querySelectorAll('.idea').forEach((el) => el.addEventListener('click', () => tapIdea(el)));
+      celebrate(p);
+    };
+
+    const tapIdea = (el) => {
+      const p = Learn.player();
+      const x = Rules.idea(el.dataset.idea);
+      const st = stateOf(p, x, C.latest(p));
+      const game = firstGame(p, x);
+      const lesson = (p.lessons || {})[x.id] || { views: 0, starred: false };
+      Sound.play('tap');
+      if (st === 'known' || st === 'learnt') {
+        Learn.say(`You know ${x.name.toLowerCase()}! Well done.`);
+        Learn.panel({ icon: `<span class="big-emoji">${x.emoji}</span>`, title: st === 'known' ? 'You know this! ✅' : 'You learnt this! ⭐',
+          text: `${x.name}. Play it any time to keep it strong.`,
+          buttons: [{ label: `🎮 Play ${Topics.SKILLS[game].title}`, href: `play.html?skill=${game}` }, { label: 'Back', plain: true }] });
+        return;
+      }
+      // First time: straight into the New Knowledge lesson.
+      if (!lesson.views) { Learn.sayThenGo(el, `Let's learn ${x.name.toLowerCase()}!`, `lesson.html?idea=${x.id}`); return; }
+      const buttons = [];
+      if (st === 'practised') buttons.push({ label: '✅ Check again', href: `check.html?mini=${x.id}` });
+      buttons.push({ label: `🎮 Practise ${Topics.SKILLS[game].title}`, href: `play.html?skill=${game}&easy=1`, plain: st === 'practised' });
+      buttons.push({ label: lesson.starred ? '📺 Watch the lesson again' : '📺 Watch again (+1 ⭐)', plain: true, href: `lesson.html?idea=${x.id}` });
+      buttons.push({ label: 'Back', plain: true });
+      Learn.say(st === 'practised' ? `You practised ${x.name.toLowerCase()}! Are you ready to check again?` : `Let's practise ${x.name.toLowerCase()}!`);
+      Learn.panel({ icon: `<span class="big-emoji">${x.emoji}</span>`, title: x.name,
+        text: st === 'practised' ? "You've practised this. Ready to show what you know?" : 'Practise it in a game, or watch the lesson again.', buttons });
+    };
+
+    // Celebrations when arriving: a finished check-up (and a higher learning age), or an idea just learnt.
+    const celebrate = (p) => {
+      const all = C.earlier(p);
+      if (q.has('done')) {
+        history.replaceState(null, '', 'check.html');
+        const now = Rules.learningAge(p.stage, all[all.length - 1].scores);
+        const before = all.length > 1 ? Rules.learningAge(p.stage, all[all.length - 2].scores) : null;
+        const gaps = C.gaps(p).length;
+        if (before != null && now > before) {
+          Sound.play('trophy');
+          Learn.confetti(['🎉', '🧠', '⭐', '🌟', '🏆', '✨'], 70);
+          Learn.say(`Wow! Your learning age grew from ${C.ageWords(before)} to ${C.ageWords(now)}! All that practice worked!`);
+          Learn.panel({ big: true, icon: '<span class="big-emoji grow">🧠</span>', title: 'Your brain grew! 🎉',
+            text: `Your learning age went from ${C.ageWords(before)} to ${C.ageWords(now)}. All that practice worked!`, buttons: [{ label: '🧠 See my brain map' }] });
+        } else {
+          Sound.play('star');
+          Learn.confetti(['🎉', '⭐', '✨']);
+          Learn.say(`Check-up done! Your learning age is ${C.ageWords(now)}. ${gaps ? 'Tap a little plant to learn something new!' : 'You know everything here!'}`);
+          Learn.panel({ icon: '<span class="big-emoji">🧠</span>', title: 'Check-up done! 🎉',
+            text: `Your learning age is ${C.ageWords(now)}. ${gaps ? `There ${gaps === 1 ? 'is 1 thing' : `are ${gaps} things`} to learn next: tap a 🌱 to start.` : 'You know everything here. Amazing!'}`,
+            buttons: [{ label: '🧠 See my brain map' }] });
+        }
+      } else if (q.has('learnt')) {
+        history.replaceState(null, '', 'check.html');
+        const el = document.querySelector(`.idea[data-idea="${q.get('learnt')}"]`);
+        if (el) el.classList.add('just-learnt');
+      }
+    };
+
+    if (me) {
+      const mini = Rules.idea(q.get('mini'));
+      if (mini && mini.stage === me.stage) runMini(mini);
+      else if (q.has('go')) runCheck();
+      else {
+        showMap();
+        window.addEventListener('learn:update', () => { if (!document.querySelector('.cover')) showMap(); });
+      }
+    }
+  </script>
+</body>
+</html>

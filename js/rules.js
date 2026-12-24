@@ -33,6 +33,60 @@ const Rules = (() => {
     'detective-s1', 'same-s1', 'rhyme-s1', 'builder-s1', 'badge-s1', 'beats-s1', 'better-s1',
   ];
   const READINGS_KEPT = 300; // reading-rate records kept per child
+
+  // ---------- The Check-up: the big ideas of each stage ----------
+  // Each idea is checked with questions from one game (check), and practised in its games (skills).
+  // In a check-up each idea scores 0, 1 or 2: one question at the easier level, then one at the
+  // harder level (a wrong easier one gets a second go, in case it was a slip).
+  //   Early Stage 1: easier = 'little', harder = 'big' (the end of Kindergarten). Known = 2.
+  //   Stage 1:       easier = 'big' (Stage 1), harder = 'tricky' (the end of Stage 1). Known = 1 or 2.
+  const IDEAS = [
+    { id: 'count', stage: 'ES1', name: 'Counting', emoji: '🍎', check: 'count-match', skills: ['count-match', 'quick-look'] },
+    { id: 'count-on', stage: 'ES1', name: 'What comes next', emoji: '🔢', check: 'counting-on', skills: ['counting-on', 'number-pictures'] },
+    { id: 'parts', stage: 'ES1', name: 'Hiding numbers', emoji: '📦', check: 'hiding', skills: ['hiding'] },
+    { id: 'more-less', stage: 'ES1', name: 'More and less', emoji: '⚖️', check: 'more-or-less', skills: ['more-or-less'] },
+    { id: 'patterns', stage: 'ES1', name: 'Patterns', emoji: '🚂', check: 'patterns', skills: ['patterns'] },
+    { id: 'sharing', stage: 'ES1', name: 'Fair shares', emoji: '🍪', check: 'fair-share', skills: ['fair-share', 'equal-groups'] },
+    { id: 'length', stage: 'ES1', name: 'Long and short', emoji: '✏️', check: 'longer', skills: ['longer', 'halfway'] },
+    { id: 'shapes', stage: 'ES1', name: 'Shapes', emoji: '🔺', check: 'name-shape', skills: ['name-shape', 'shape-spotting'] },
+    { id: 'clock', stage: 'ES1', name: "O'clock", emoji: '🕐', check: 'oclock', skills: ['oclock', 'days'] },
+    { id: 'sounds', stage: 'ES1', name: 'Letter sounds', emoji: '🔤', check: 'letters', skills: ['letters', 'build-word'] },
+    { id: 'rhyme', stage: 'ES1', name: 'Rhyming words', emoji: '🎵', check: 'rhyme', skills: ['rhyme'] },
+    { id: 'sentence', stage: 'ES1', name: 'Sentences', emoji: '✍️', check: 'fix-sentence', skills: ['fix-sentence', 'picture-match'] },
+    { id: 'tens-ones', stage: 'S1', name: 'Tens and ones', emoji: '🧮', check: 'tens-ones', skills: ['tens-ones', 'big-numbers'] },
+    { id: 'skip', stage: 'S1', name: 'Skip counting', emoji: '🦘', check: 'skip-counting', skills: ['skip-counting', 'number-line'] },
+    { id: 'bonds', stage: 'S1', name: 'Make ten', emoji: '🔟', check: 'number-bonds', skills: ['number-bonds', 'friends-20'] },
+    { id: 'add-sub', stage: 'S1', name: 'Add and take away', emoji: '➕', check: 'add-subtract', skills: ['add-subtract', 'ten-more-less', 'tens-jumps'] },
+    { id: 'doubles', stage: 'S1', name: 'Doubles', emoji: '🦋', check: 'doubles', skills: ['doubles', 'near-doubles', 'halving'] },
+    { id: 'equals', stage: 'S1', name: 'Same both sides', emoji: '🟰', check: 'equality', skills: ['equality'] },
+    { id: 'groups', stage: 'S1', name: 'Equal groups', emoji: '🧺', check: 'multiply-groups', skills: ['multiply-groups', 'share-divide'] },
+    { id: 'fractions', stage: 'S1', name: 'Halves and quarters', emoji: '🍕', check: 'halves-quarters', skills: ['halves-quarters', 'double-half'] },
+    { id: 'measure', stage: 'S1', name: 'Measuring', emoji: '📏', check: 'ruler', skills: ['ruler', 'measure-units'] },
+    { id: 'shapes-s1', stage: 'S1', name: 'Shape features', emoji: '🔷', check: 'shape-sorter', skills: ['shape-sorter', 'turns'] },
+    { id: 'half-past', stage: 'S1', name: 'Half past', emoji: '🕧', check: 'half-past', skills: ['half-past', 'quarter-past'] },
+    { id: 'word-types', stage: 'S1', name: 'Kinds of words', emoji: '🔎', check: 'detective-s1', skills: ['detective-s1', 'same-s1'] },
+    { id: 'punctuation', stage: 'S1', name: 'Question marks', emoji: '❓', check: 'fix-sentence-s1', skills: ['fix-sentence-s1', 'better-s1'] },
+  ];
+  const CHECKS_KEPT = 12;
+  const ideasFor = (stage) => IDEAS.filter((x) => x.stage === stage);
+  const idea = (id) => IDEAS.find((x) => x.id === id);
+  const checkLevels = (stage) => (stage === 'ES1' ? ['little', 'big'] : ['big', 'tricky']);
+  const knownScore = (stage) => (stage === 'ES1' ? 2 : 1);
+  // A learning age from a check-up: Early Stage 1 runs from 4 (starting) to 6 (all of Kindergarten),
+  // Stage 1 from 6 to 8 (all of Stage 1). Rounded down to the half year, so the top age means everything is known.
+  const learningAge = (stage, scores) => {
+    const ideas = ideasFor(stage);
+    const got = ideas.reduce((sum, x) => sum + (Number(scores[x.id]) || 0), 0);
+    const exact = (stage === 'ES1' ? 4 : 6) + (2 * got) / (2 * ideas.length);
+    return Math.floor(exact * 2 + 1e-9) / 2;
+  };
+  // Days are the device's own date, 'YYYY-MM-DD'. One that is more than two days from now is refused.
+  const goodDay = (day) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) return false;
+    const t = Date.parse(`${day}T12:00:00Z`);
+    return Number.isFinite(t) && Math.abs(t - Date.now()) < 2.5 * 86400000;
+  };
+  const BRAVE_HEARTS = 3; // brave tries for a bonus star (one bonus star a day)
   const AGES = [4, 5, 6, 7];
   const stageForAge = (age) => (age <= 5 ? 'ES1' : 'S1');
   // Within ES1, 4-year-olds get the gentler version of each game.
@@ -244,6 +298,12 @@ const Rules = (() => {
     wearing: { top: 'tee-white', bottom: 'pants-blue', shoes: 'shoes-basic' },
     background: 'sunny',
     readings: [],
+    checks: [], // check-ups: { at, stage, scores: { idea: 0-2 } }, newest last
+    learnt: {}, // idea -> when its quick check was passed
+    lessons: {}, // idea -> { views, starred }
+    doubleDay: '', // the day the Double Stars were used
+    doubles: 0,
+    brave: { day: '', hearts: 0, stars: 0 },
     ops: [],
   });
   const has = (state, id) => {
@@ -259,21 +319,71 @@ const Rules = (() => {
       case 'star': {
         if (!skillsForAge(age).includes(op.skill)) return { ok: false, reason: 'not-your-stage' };
         if (isDone(state, op.skill)) return { ok: false, reason: 'already-done' };
-        const filled = (state.activityStars[op.skill] || 0) + 1;
+        // Double Stars: once a day, a round fills two stars (never more than the game holds).
+        const before = state.activityStars[op.skill] || 0;
+        let gain = 1;
+        // If the double can't be given (already used today, or sent days late), it's still a star.
+        if (op.double && goodDay(op.day) && state.doubleDay !== op.day) {
+          state.doubleDay = op.day;
+          state.doubles = (state.doubles || 0) + 1;
+          gain = Math.min(2, STARS_PER_ACTIVITY - before);
+        }
+        const filled = before + gain;
         state.activityStars[op.skill] = filled;
-        state.wallet += 1;
-        state.totalStars += 1;
+        state.wallet += gain;
+        state.totalStars += gain;
         if (filled >= STARS_PER_ACTIVITY) {
           state.trophies += 1;
           state.rewardsToPick += 1;
           // Every 3rd trophy also gives a free item from the shop.
           if (state.trophies % TROPHIES_FOR_FREE_ITEM === 0) {
             state.freeItems = (state.freeItems || 0) + 1;
-            return { ok: true, event: 'trophy', freeItem: true };
+            return { ok: true, event: 'trophy', freeItem: true, gain };
           }
-          return { ok: true, event: 'trophy' };
+          return { ok: true, event: 'trophy', gain };
         }
-        return { ok: true, event: 'star' };
+        return { ok: true, event: 'star', gain };
+      }
+      case 'check': {
+        // A whole check-up: a score of 0, 1 or 2 for every big idea of the child's stage.
+        const stage = stageForAge(age);
+        const scores = {};
+        for (const x of ideasFor(stage)) {
+          const n = Number(op.scores && op.scores[x.id]);
+          if (![0, 1, 2].includes(n)) return { ok: false, reason: 'bad-check' };
+          scores[x.id] = n;
+        }
+        state.checks = [...(state.checks || []), { at: Number(op.at) || 0, stage, scores }].slice(-CHECKS_KEPT);
+        return { ok: true, age: learningAge(stage, scores) };
+      }
+      case 'learnt': {
+        // A quick check of one idea was passed after practising it.
+        if (!idea(op.idea) || idea(op.idea).stage !== stageForAge(age)) return { ok: false, reason: 'bad-idea' };
+        state.learnt = { ...(state.learnt || {}), [op.idea]: Number(op.at) || 0 };
+        return { ok: true };
+      }
+      case 'lesson': {
+        // A New Knowledge lesson was watched. Watching one again gives a star, once per lesson.
+        if (!idea(op.idea)) return { ok: false, reason: 'bad-idea' };
+        const was = (state.lessons || {})[op.idea] || { views: 0, starred: false };
+        const now = { views: was.views + 1, starred: was.starred };
+        let star = false;
+        if (now.views >= 2 && !now.starred) { now.starred = true; star = true; state.wallet += 1; state.totalStars += 1; }
+        state.lessons = { ...(state.lessons || {}), [op.idea]: now };
+        return { ok: true, event: star ? 'bonus-star' : 'watched' };
+      }
+      case 'brave': {
+        // A brave try: a round of a hard game that didn't fill a star yet. 3 fill the brave meter
+        // and give a bonus star, once a day.
+        if (!skillsForAge(age).includes(op.skill)) return { ok: false, reason: 'not-your-stage' };
+        if (!goodDay(op.day)) return { ok: false, reason: 'bad-day' };
+        const b = state.brave && state.brave.day === op.day ? { ...state.brave } : { day: op.day, hearts: 0, stars: (state.brave && state.brave.stars) || 0 };
+        if (b.hearts >= BRAVE_HEARTS) return { ok: true, event: 'full', hearts: b.hearts };
+        b.hearts += 1;
+        let star = false;
+        if (b.hearts === BRAVE_HEARTS) { star = true; b.stars += 1; state.wallet += 1; state.totalStars += 1; }
+        state.brave = b;
+        return { ok: true, event: star ? 'bonus-star' : 'heart', hearts: b.hearts };
       }
       case 'buy': {
         const it = item(op.item);
@@ -347,6 +457,7 @@ const Rules = (() => {
   };
 
   return {
+    IDEAS, ideasFor, idea, checkLevels, knownScore, learningAge, goodDay, BRAVE_HEARTS,
     STARS_PER_ACTIVITY, TROPHIES_FOR_FREE_ITEM, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
     stageForAge, levelForAge, skillsForAge, item, pricesFor, priceFor, newState, has, hasBackground, isDone, apply,
   };

@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224114805">
+  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -51,17 +51,18 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261224114805"></script>
-  <script src="js/rules.js?v=20261224114805"></script>
-  <script src="js/sound.js?v=20261224114805"></script>
-  <script src="js/voice.js?v=20261224114805"></script>
-  <script src="js/game.js?v=20261224114805"></script>
-  <script src="js/draw.js?v=20261224114805"></script>
-  <script src="js/readings.js?v=20261224114805"></script>
-  <script src="js/skills.js?v=20261224114805"></script>
-  <script src="js/skills-s1.js?v=20261224114805"></script>
-  <script src="js/stories.js?v=20261224114805"></script>
-  <script src="js/words.js?v=20261224114805"></script>
+  <script src="js/config.js?v=20261224124458"></script>
+  <script src="js/rules.js?v=20261224124458"></script>
+  <script src="js/sound.js?v=20261224124458"></script>
+  <script src="js/voice.js?v=20261224124458"></script>
+  <script src="js/game.js?v=20261224124458"></script>
+  <script src="js/checkup.js?v=20261224124458"></script>
+  <script src="js/draw.js?v=20261224124458"></script>
+  <script src="js/readings.js?v=20261224124458"></script>
+  <script src="js/skills.js?v=20261224124458"></script>
+  <script src="js/skills-s1.js?v=20261224124458"></script>
+  <script src="js/stories.js?v=20261224124458"></script>
+  <script src="js/words.js?v=20261224124458"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -121,6 +122,55 @@
           <polyline points="${line}" fill="none" stroke="#3a86ff" stroke-width="3"/>${dots}</svg>`;
     };
 
+    // The Check-up: learning age over time, each big idea, lessons watched, brave tries and Double Stars.
+    const dots = (n, max = 2) => `<span class="score-dots" title="${n} of ${max}">${'●'.repeat(n)}${'○'.repeat(max - n)}</span>`;
+    const dateOf = (at) => (at > 1e11 ? new Date(at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '');
+    const checkHtml = (s) => {
+      const p = { ...s, stage: s.stage };
+      const all = Checkup.earlier(p);
+      const lessons = s.lessons || {};
+      const watched = Object.keys(lessons).filter((k) => lessons[k].views > 0 && Rules.idea(k) && Rules.idea(k).stage === s.stage);
+      const brave = s.brave || { hearts: 0, stars: 0, day: '' };
+      const extras = `<div class="admin-chips">
+          <span>📺 ${watched.length} lesson${watched.length === 1 ? '' : 's'} watched</span>
+          <span>❤️ ${brave.stars || 0} brave star${brave.stars === 1 ? '' : 's'}${brave.day === Checkup.today() ? ` · ${brave.hearts} of ${Rules.BRAVE_HEARTS} hearts today` : ''}</span>
+          <span>⭐⭐ Double Stars used ${s.doubles || 0} time${s.doubles === 1 ? '' : 's'}${s.doubleDay ? ` · last ${s.doubleDay.split('-').reverse().join('/')}` : ''}</span></div>`;
+      if (!all.length) return `<div class="check-admin"><b>🧠 Check-up</b> <span class="admin-note">Not done yet. It's the 🧠 button on the map.</span>${extras}</div>`;
+      const first = all[0];
+      const last = all[all.length - 1];
+      const ageNow = Checkup.ageNow(p);
+      const gaps = Checkup.gaps(p);
+      const learnt = Checkup.learnt(p);
+      const known = Rules.knownScore(s.stage);
+      const [lo, hi] = s.stage === 'ES1' ? [4, 6] : [6, 8];
+      // Learning age at each check-up, then now (with ideas learnt since the last one).
+      const points = [...all.map((c) => ({ label: dateOf(c.at) || 'check-up', age: Rules.learningAge(s.stage, c.scores) })), { label: 'now', age: ageNow }];
+      const bars = points.map((pt, i) => `<div class="age-col ${i === points.length - 1 ? 'now' : ''}"><b>${Checkup.ageWords(pt.age)}</b><i style="height:${Math.max(6, ((pt.age - lo) / (hi - lo)) * 100)}%"></i><small>${pt.label}</small></div>`).join('');
+      const next = gaps[0];
+      const nextStep = Checkup.readyForRecheck(p) ? '✨ Everything suggested has been practised: the Check-up is offering a new full check.'
+        : next ? `Next: <b>${next.emoji} ${next.name}</b>. Watch its lesson, then play <b>${Learn.esc(title(next.skills[0]))}</b>.` : '';
+      const rows = Rules.ideasFor(s.stage).map((x) => {
+        const was = first.scores[x.id]; const now = last.scores[x.id];
+        const isLearnt = learnt.some((y) => y.id === x.id);
+        const status = now >= known ? '✅ knows it' : isLearnt ? '⭐ learnt since' : '🌱 to learn';
+        const l = lessons[x.id];
+        const stars = x.skills.map((k) => `${Learn.esc(title(k))} ${'★'.repeat(s.activityStars[k] || 0)}${'☆'.repeat(Rules.STARS_PER_ACTIVITY - (s.activityStars[k] || 0))}`).join('<br>');
+        return `<tr class="${now >= known || isLearnt ? '' : 'gap-row'}"><td>${x.emoji} ${x.name}</td><td>${dots(was)}</td><td>${dots(now)}${now > was ? ' ⬆' : ''}</td><td>${status}</td>
+          <td>${l ? `📺 ${l.views}${l.starred ? ' ⭐' : ''}` : '–'}</td><td class="small">${stars}</td></tr>`;
+      }).join('');
+      return `<details class="check-admin" open><summary><b>🧠 Check-up</b> · learning age <b>${Checkup.ageWords(ageNow)}</b>
+          ${all.length > 1 || learnt.length ? `(first ${Checkup.ageWords(Rules.learningAge(s.stage, first.scores))})` : ''} · ${all.length} check-up${all.length === 1 ? '' : 's'}
+          · ${gaps.length} to learn · ${learnt.length} learnt since</summary>
+        <p class="admin-note">Learning age runs from ${lo} (starting ${s.stage === 'ES1' ? 'Early Stage 1' : 'Stage 1'}) to ${hi} (all of it), in half years. Each idea gets one easier and one harder question: ● ● is both right.
+          ${s.stage === 'ES1' ? 'In Early Stage 1 an idea counts as known with both.' : 'In Stage 1 an idea counts as known with the first (Stage 1) question; the second is the end of Stage 1.'}</p>
+        <div class="age-chart">${bars}</div>
+        ${nextStep ? `<p class="next-step">${nextStep}</p>` : ''}
+        ${extras}
+        <table class="check-table"><thead><tr><th>Big idea</th><th>First</th><th>Latest</th><th>Now</th><th>Lesson</th><th>Games</th></tr></thead><tbody>${rows}</tbody></table>
+        <button class="pill small" data-reset-checks="${s.id}">Start the check-ups again</button>
+      </details>`;
+    };
+
     const load = async () => {
       let data;
       try {
@@ -147,6 +197,7 @@
               : '<tr><td colspan="3">No games started yet.</td></tr>'}</tbody>
           </table>
           ${readingHtml(s.readings || [])}
+          ${checkHtml(s)}
           <div class="admin-actions">
             <button class="pill small" data-reset="${s.id}" data-skill="">Reset all games</button>
             <button class="pill small" data-passcode="${s.id}">New passcode</button>
@@ -161,6 +212,12 @@
         const what = b.dataset.skill ? `"${title(b.dataset.skill)}"` : 'ALL games';
         if (!(await ask(`Reset ${what}?`, `${name} can then redo it and earn its stars again.`, 'Reset'))) return;
         await call('POST', '/api/admin/reset', { userId: Number(b.dataset.reset), skill: b.dataset.skill || null });
+        load();
+      }));
+      document.querySelectorAll('[data-reset-checks]').forEach((b) => b.addEventListener('click', async () => {
+        const name = b.closest('.student').querySelector('b').textContent;
+        if (!(await ask(`Start ${name}'s check-ups again?`, 'Their check-up results and learning age are cleared, and the next visit to the Check-up starts fresh. Stars and trophies stay.', 'Start again'))) return;
+        try { await call('POST', '/api/admin/reset-checks', { userId: Number(b.dataset.resetChecks) }); } catch (error) { tell("Couldn't reset", error.message || "Can't reach the server."); return; }
         load();
       }));
       document.querySelectorAll('[data-passcode]').forEach((b) => b.addEventListener('click', async () => {

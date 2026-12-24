@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
+import Rules from '../../js/rules.js';
 
 const world = () => {
   const db = new DatabaseSync(':memory:');
@@ -112,4 +113,26 @@ test('one address can only make so many new players in a row', async () => {
   for (let i = 0; i < 31; i++) r.push((await call('POST', '/api/signup', { body: { ...sam, name: 'P' + i } })).status);
   assert.deepStrictEqual([r[28], r[30]], [200, 429]);
   assert.strictEqual((await call('POST', '/api/signup', { body: { ...sam, name: 'Other' }, ip: '2.2.2.2' })).status, 200);
+});
+
+test('double stars once a day, brave hearts, lesson stars and check-ups', async () => {
+  const { call } = world();
+  const { token } = await call('POST', '/api/signup', { body: sam });
+  const day = new Date().toISOString().slice(0, 10);
+  const send = async (ops) => (await call('POST', '/api/ops', { token, body: { ops: ops.map((o, i) => ({ id: `t-${Math.random()}-${i}`, ...o })) } }));
+  let r = await send([{ t: 'star', skill: 'count-match', double: true, day }, { t: 'star', skill: 'hiding', double: true, day }]);
+  assert.deepStrictEqual(r.results.map((x) => x.gain), [2, 1]);
+  assert.strictEqual(r.state.activityStars['count-match'], 2);
+  r = await send([{ t: 'star', skill: 'count-match', double: true, day: '2001-01-01' }]);
+  assert.strictEqual(r.results[0].gain, 1, 'a late double is still a star');
+  const brave = await send([1, 2, 3, 4].map(() => ({ t: 'brave', skill: 'patterns', day })));
+  assert.deepStrictEqual(brave.results.map((x) => x.event), ['heart', 'heart', 'bonus-star', 'full']);
+  const lessons = await send([1, 2, 3].map(() => ({ t: 'lesson', idea: 'count' })));
+  assert.deepStrictEqual(lessons.results.map((x) => x.event), ['watched', 'bonus-star', 'watched']);
+  assert.strictEqual((await send([{ t: 'check', scores: { count: 2 } }])).results[0].ok, false, 'every idea needs a score');
+  const scores = Object.fromEntries(Rules.ideasFor('ES1').map((x) => [x.id, 2]));
+  const check = await send([{ t: 'check', scores, at: 5 }, { t: 'learnt', idea: 'count', at: 6 }, { t: 'learnt', idea: 'tens-ones', at: 6 }]);
+  assert.deepStrictEqual(check.results.map((x) => x.ok), [true, true, false]);
+  assert.strictEqual(check.results[0].age, 6);
+  assert.strictEqual(check.state.wallet, 3 + 1 + 1 + 1);
 });

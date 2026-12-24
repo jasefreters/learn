@@ -438,7 +438,7 @@ const Learn = (() => {
   // Small fingers pinch by accident, so games and reading don't zoom. Every other page does, for anyone who
   // needs bigger text. iPads ignore "user-scalable=no", so pinches are stopped here (double-tap zoom is
   // stopped by touch-action in the CSS).
-  if (/\/(play|read)\.html$/.test(location.pathname)) {
+  if (/\/(play|read|check|lesson)\.html$/.test(location.pathname)) {
     ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
     document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
     document.addEventListener('touchend', (e) => { if (e.touches.length > 0) e.preventDefault(); }, { passive: false });
@@ -603,6 +603,7 @@ const Learn = (() => {
             <div class="meter" id="meter" role="img" hidden></div>
             <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
           </div>
+          <div class="check-bar" id="check-bar" hidden><i></i></div>
           <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
           <div class="ask">
             <p class="prompt" id="prompt"></p>
@@ -629,7 +630,7 @@ const Learn = (() => {
     // How tricky: which step this child is on in this game (see the top of this file).
     const steps = activity.steps || [{ level: p.level }];
     const startStep = p.level === 'little' ? 0 : Math.min(1, steps.length - 1);
-    let step = Math.min(steps.length - 1, Math.max(0, savedStep(p.id, id) ?? startStep));
+    let step = activity.easyStart ? 0 : Math.min(steps.length - 1, Math.max(0, savedStep(p.id, id) ?? startStep));
     let rightRun = 0;
     let missRun = 0;
     let moved = 0; // +1 or -1 when the step just changed, for the voice
@@ -668,6 +669,17 @@ const Learn = (() => {
     const showStatus = () => {
       p = player();
       if (!p) return;
+      if (activity.check) {
+        // A check-up: no stars or stepping stones, just how far through it is.
+        const [done, total] = activity.check.progress();
+        $('check-bar').hidden = false;
+        $('check-bar').firstChild.style.width = `${Math.round((100 * done) / Math.max(1, total))}%`;
+        $('path').hidden = true;
+        $('slots').hidden = true;
+        $('help').hidden = true;
+        fillBar();
+        return;
+      }
       $('slots').innerHTML = activity.noStars ? '' : starSlots(p.activityStars[id] || 0);
       $('practice').hidden = activity.noStars || (!Rules.isDone(p, id) && allowed);
       if (!allowed) $('practice').textContent = '🎯 Practice mode: this game is for a different age.';
@@ -720,9 +732,9 @@ const Learn = (() => {
       const gone = pick(wrong);
       return { ...q, choices: q.choices.filter((c) => c !== gone), flash: q.flash && Math.round(q.flash * 1.5) };
     };
-    let upcoming = makeOne();
+    let upcoming = activity.check ? null : makeOne(); // a check-up makes each question after the last answer
     const getReady = (question) => { if (typeof Voice !== 'undefined') Voice.prefetch([speechOf(question)], { soon: true }); };
-    getReady(upcoming);
+    if (upcoming) getReady(upcoming);
 
     let flashTimer = null;
     const hideAfter = (ms) => {
@@ -743,9 +755,12 @@ const Learn = (() => {
       $('help').disabled = false;
       clearTimeout(flashTimer);
       buddy(null);
-      current = upcoming;
-      upcoming = makeOne();
-      getReady(upcoming);
+      if (activity.check) current = makeOne();
+      else {
+        current = upcoming;
+        upcoming = makeOne();
+        getReady(upcoming);
+      }
       $('prompt').textContent = current.prompt;
       $('show').innerHTML = current.show || '';
       // Optional extras a question can ask for:
@@ -788,8 +803,25 @@ const Learn = (() => {
       trickyRight = [];
       p = player();
       if (activity.onEnd) { showStatus(); activity.onEnd({ rightFirstTime, next, buddy }); return; }
+      const C = typeof Checkup !== 'undefined' ? Checkup : null;
       if (rightFirstTime < needed(p.level)) {
+        if (C) C.markTried(p, id, 'close');
+        // A brave try on a hard game (an idea to work on, or today's Double Stars) fills a heart.
+        const brave = C && allowed && !Rules.isDone(p, id) && C.braveGame(p, id) ? act({ t: 'brave', skill: id, day: C.today() }) : null;
         showStatus();
+        if (brave && brave.ok && brave.event !== 'full') {
+          const star = brave.event === 'bonus-star';
+          buddy(star ? 'dance' : 'cheer');
+          Sound.play(star ? 'star' : 'pop');
+          confetti(star ? ['💖', '❤️', '⭐', '✨'] : ['❤️', '💖'], star ? 40 : 12);
+          if (star) setTimeout(flyStar, 600);
+          say(star ? 'Three brave tries! You get a bonus star for being brave!' : "That was a brave try! Brave tries fill your hearts. Let's try again.");
+          panel({ big: star, icon: C.heartsArt(brave.hearts, true), title: star ? 'Brave star! ⭐' : 'Brave try! ❤️',
+            text: star ? `You kept trying when it was tricky. That's how brains grow! Here's a bonus star.${trickyNote}`
+              : `You got ${rightFirstTime} right first time.${trickyNote} Get ${needed(p.level)} to fill a star. ${Rules.BRAVE_HEARTS - brave.hearts} more brave ${Rules.BRAVE_HEARTS - brave.hearts === 1 ? 'try' : 'tries'} for a bonus star!`,
+            buttons: [{ label: 'Try again', onClick: next }, { label: 'Pick another game', plain: true, href: activity.back }] });
+          return;
+        }
         buddy('oops');
         say("So close! Let's try again.");
         panel({ icon: icon('star', ''), title: 'So close!',
@@ -797,9 +829,15 @@ const Learn = (() => {
           buttons: [{ label: 'Try again', onClick: next }] });
         return;
       }
-      const r = act({ t: 'star', skill: id });
+      if (C) { C.markTried(p, id, 'won'); C.markPractised(p, id); }
+      const double = C && allowed && C.doubleToday(p) === id;
+      const r = act(double ? { t: 'star', skill: id, double: true, day: C.today() } : { t: 'star', skill: id });
+      const doubled = r.ok && r.gain === 2;
+      if (doubled) setTimeout(flyStar, 350);
+      const twoNote = doubled ? ' ⭐⭐ Double stars: that filled 2!' : '';
       showStatus();
       if (!r.ok) {
+        if (C) C.markPractised(p, id);
         buddy('cheer');
         Sound.play('right');
         say('Great practice!');
@@ -827,7 +865,7 @@ const Learn = (() => {
         const toGo = Rules.TROPHIES_FOR_FREE_ITEM - (player().trophies % Rules.TROPHIES_FOR_FREE_ITEM);
         say('You won a trophy! You can unlock a special reward!');
         panel({ big: true, icon: trophyArt,
-          title: 'You won a trophy!', text: `Pick a special reward to unlock. ${toGo === 1 ? 'One more trophy' : `${toGo} more trophies`} and you get a free present from the shop!`,
+          title: 'You won a trophy!', text: `${twoNote ? `${twoNote.trim()} ` : ''}Pick a special reward to unlock. ${toGo === 1 ? 'One more trophy' : `${toGo} more trophies`} and you get a free present from the shop!`,
           buttons: [{ label: '🎁 Unlock a reward', href: 'me.html#rewards' },
                     { label: 'Pick another game', plain: true, href: activity.back }] });
         return;
@@ -836,8 +874,10 @@ const Learn = (() => {
       buddy('dance');
       Sound.play('star');
       confetti(['⭐', '✨', '🌟']);
-      say(tricky ? 'You earned a star, with tricky ones too!' : 'You earned a star!');
-      panel({ icon: icon('star', ''), title: 'You earned a star!', text: `${trickyNote.trim() ? `${trickyNote.trim()} ` : ''}${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
+      if (doubled) confetti(['⭐', '🌟', '⭐', '✨'], 40);
+      say(doubled ? 'Double stars! You earned two stars!' : tricky ? 'You earned a star, with tricky ones too!' : 'You earned a star!');
+      panel({ icon: doubled ? `<span class="two-stars">${icon('star', '')}${icon('star', '')}</span>` : icon('star', ''), title: doubled ? 'Double stars!' : 'You earned a star!',
+        text: `${trickyNote.trim() ? `${trickyNote.trim()} ` : ''}${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
         buttons: [{ label: 'Keep going', onClick: next }] });
     };
 
@@ -922,6 +962,19 @@ const Learn = (() => {
 
     const answer = (button, choice) => {
       if (busy || button.disabled) return;
+      if (activity.check) {
+        // A check-up: the first tap is the answer. Every answer gets the same cheerful "thanks",
+        // so it never feels like getting it wrong.
+        busy = true;
+        hush();
+        clearTimeout(flashTimer);
+        button.classList.add('picked');
+        Sound.play('pop');
+        buddy('cheer');
+        say(pick(['Thank you!', 'Okay!', 'Got it!', 'Thanks!']));
+        setTimeout(() => { if (activity.check.answered(String(choice.key) === String(current.answer))) next(); }, 1000);
+        return;
+      }
       if (choice.key !== current.answer) {
         missed = true;
         button.classList.add('wrong');
@@ -989,7 +1042,9 @@ const Learn = (() => {
     showMeter();
     // Browsers only allow speech and sound after a tap, so the first question waits for "Play!".
     panel({ icon: `<span class="panel-avatar">${Avatar.of(p)}</span>`, title: `Hi ${p.name}!`,
-      text: activity.intro || (Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!' : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`),
+      text: activity.intro || (Rules.isDone(p, id) ? 'You already won the trophy here. Play for practice!'
+        : typeof Checkup !== 'undefined' && allowed && Checkup.doubleToday(p) === id ? '⭐⭐ Double stars today! Your next star here counts as two.'
+        : `Fill the ${Rules.STARS_PER_ACTIVITY} stars to win a trophy!`),
       buttons: [{ label: '▶ Play!', onClick: next }] });
   };
 

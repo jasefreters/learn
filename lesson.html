@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Let's Learn!</title>
+  <meta name="theme-color" content="#46c6ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Let's Learn">
+  <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
+  <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
+       can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
+       count it as an error. -->
+  <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
+</head>
+<body class="lesson-page">
+  <script src="js/config.js?v=20261224124458"></script>
+  <script src="js/rules.js?v=20261224124458"></script>
+  <script src="js/sound.js?v=20261224124458"></script>
+  <script src="js/voice.js?v=20261224124458"></script>
+  <script src="js/avatar.js?v=20261224124458"></script>
+  <script src="js/game.js?v=20261224124458"></script>
+  <script src="js/checkup.js?v=20261224124458"></script>
+  <script src="js/draw.js?v=20261224124458"></script>
+  <script src="js/readings.js?v=20261224124458"></script>
+  <script src="js/skills.js?v=20261224124458"></script>
+  <script src="js/skills-s1.js?v=20261224124458"></script>
+  <script src="js/places.js?v=20261224124458"></script>
+  <script src="js/stories.js?v=20261224124458"></script>
+  <script src="js/words.js?v=20261224124458"></script>
+  <script src="js/lessons.js?v=20261224124458"></script>
+  <script>
+    // lesson.html?idea=count : a New Knowledge mini lesson. A few short animated scenes, read aloud by
+    // the player's pet (or Ollie the Owl). The only thing to tap is Next, so the child can just watch and listen.
+    // Watching a lesson a second time gives a star, once (see 'lesson' in js/rules.js).
+    const p = Learn.requirePlayer();
+    const x = Rules.idea(new URLSearchParams(location.search).get('idea'));
+    const lesson = x && LESSONS[x.id];
+    if (p && (!x || !lesson)) location.replace('check.html');
+    else if (p) {
+      const pet = p.wearing.pet ? Rules.item(p.wearing.pet) : null;
+      const teacher = pet ? { name: pet.name.replace(/^(The|A) /, ''), img: `img/items/${pet.id}.png` } : { name: 'Ollie the Owl', img: 'img/items/pet-owl.png' };
+      const game = x.skills.find((id) => !Rules.isDone(p, id)) || x.skills[0];
+      const scenes = lesson.scenes;
+      document.title = `${x.name} · New Knowledge · Let's Learn!`;
+      document.body.style.setProperty('--theme', '#d8f3ff');
+      document.body.innerHTML = `${Learn.bar(`📺 ${Learn.esc(x.name)}`, 'check.html')}
+        <main class="lesson">
+          <aside class="teacher" id="teacher"><img src="${teacher.img}" alt="${Learn.esc(teacher.name)}"><b>${Learn.esc(teacher.name)}</b></aside>
+          <section class="lesson-card">
+            <p class="lesson-say" id="bubble" aria-live="polite"></p>
+            <div class="stage" id="stage"></div>
+            <div class="lesson-foot">
+              <button class="round" id="hear" aria-label="Hear it again">🔊</button>
+              <ol class="dots" id="dots" aria-label="Lesson progress">${scenes.map(() => '<li></li>').join('')}</ol>
+              <button class="pill go-pill next-btn" id="next">Next ▶</button>
+            </div>
+          </section>
+        </main>`;
+      Learn.fillBar();
+      const $ = (id) => document.getElementById(id);
+      // Get every line ready for the AI voice while the first one plays.
+      if (typeof Voice !== 'undefined') Voice.prefetch(scenes.map((sc) => sc.say));
+      let at = -1;
+      let ready = null;
+      let talking = null;
+      const show = (i) => {
+        at = i;
+        const sc = scenes[i];
+        clearTimeout(ready);
+        clearTimeout(talking);
+        $('stage').innerHTML = `<svg class="ls" viewBox="0 0 320 200" role="img" aria-label="${Learn.esc(sc.say)}">${sc.art}</svg>`;
+        if (sc.go) sc.go($('stage').firstChild);
+        $('bubble').textContent = sc.say;
+        $('bubble').classList.remove('pop-in'); void $('bubble').offsetWidth; $('bubble').classList.add('pop-in');
+        [...$('dots').children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; });
+        $('next').textContent = i === scenes.length - 1 ? 'Finish ✔' : 'Next ▶';
+        $('next').classList.remove('ready');
+        Learn.say(sc.say);
+        // The pet bobs while it talks; Next starts to glow about when the talking and pictures are done.
+        const secs = Math.max(sc.secs || 0, sc.say.split(/\s+/).length * 0.42 + 1.2);
+        $('teacher').classList.add('talking');
+        talking = setTimeout(() => $('teacher').classList.remove('talking'), secs * 1000);
+        ready = setTimeout(() => $('next').classList.add('ready'), secs * 1000);
+      };
+      const finish = () => {
+        const r = Learn.act({ t: 'lesson', idea: x.id });
+        const star = r && r.event === 'bonus-star';
+        Learn.hush();
+        Sound.play(star ? 'star' : 'pop');
+        Learn.confetti(star ? ['⭐', '🌟', '✨', '🧠'] : ['✨', '🧠', '💡'], star ? 40 : 18);
+        const again = (Learn.player().lessons[x.id] || {}).starred ? '📺 Watch again' : '📺 Watch again (+1 ⭐)';
+        Learn.say(star ? `You watched it again, so you get a bonus star! Now let's practise ${x.name.toLowerCase()}!` : `Well done! Now you try. Let's practise ${x.name.toLowerCase()}!`);
+        Learn.panel({ big: star, icon: star ? Learn.icon('star', '') : `<span class="big-emoji">${x.emoji}</span>`,
+          title: star ? 'Bonus star! ⭐' : 'Now you try!',
+          text: star ? 'For watching the lesson again. Now try it in a game!' : `Let's practise ${x.name.toLowerCase()} in ${Topics.SKILLS[game].title}.`,
+          buttons: [{ label: "🎮 Let's practise!", href: `play.html?skill=${game}&easy=1` },
+                    { label: again, plain: true, onClick: () => show(0) },
+                    { label: '🧠 My brain map', plain: true, href: 'check.html' }] });
+      };
+      $('next').addEventListener('click', () => { Sound.play('tap'); if (at < scenes.length - 1) show(at + 1); else finish(); });
+      $('hear').addEventListener('click', () => { Sound.play('tap'); Learn.say(scenes[at].say, { asked: true }); });
+      // Talking needs a tap first, so the lesson starts from a panel.
+      const watched = ((p.lessons || {})[x.id] || {}).views || 0;
+      Learn.panel({ icon: `<span class="teacher-hi"><img src="${teacher.img}" alt=""></span>`, title: '💡 New Knowledge!',
+        text: `${teacher.name} is going to show you ${x.name.toLowerCase()}. Watch and listen!${watched === 1 ? ' Watch it again for a bonus star!' : ''}`,
+        buttons: [{ label: '▶ Watch', onClick: () => show(0) }, { label: 'Not now', plain: true, href: 'check.html' }] });
+    }
+  </script>
+</body>
+</html>

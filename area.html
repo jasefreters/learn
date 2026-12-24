@@ -10,26 +10,27 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224114805">
+  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="area-page">
-  <script src="js/config.js?v=20261224114805"></script>
-  <script src="js/rules.js?v=20261224114805"></script>
-  <script src="js/sound.js?v=20261224114805"></script>
-  <script src="js/voice.js?v=20261224114805"></script>
-  <script src="js/avatar.js?v=20261224114805"></script>
-  <script src="js/game.js?v=20261224114805"></script>
-  <script src="js/draw.js?v=20261224114805"></script>
-  <script src="js/readings.js?v=20261224114805"></script>
-  <script src="js/skills.js?v=20261224114805"></script>
-  <script src="js/skills-s1.js?v=20261224114805"></script>
-  <script src="js/places.js?v=20261224114805"></script>
-  <script src="js/stories.js?v=20261224114805"></script>
-  <script src="js/words.js?v=20261224114805"></script>
+  <script src="js/config.js?v=20261224124458"></script>
+  <script src="js/rules.js?v=20261224124458"></script>
+  <script src="js/sound.js?v=20261224124458"></script>
+  <script src="js/voice.js?v=20261224124458"></script>
+  <script src="js/avatar.js?v=20261224124458"></script>
+  <script src="js/game.js?v=20261224124458"></script>
+  <script src="js/checkup.js?v=20261224124458"></script>
+  <script src="js/draw.js?v=20261224124458"></script>
+  <script src="js/readings.js?v=20261224124458"></script>
+  <script src="js/skills.js?v=20261224124458"></script>
+  <script src="js/skills-s1.js?v=20261224124458"></script>
+  <script src="js/places.js?v=20261224124458"></script>
+  <script src="js/stories.js?v=20261224124458"></script>
+  <script src="js/words.js?v=20261224124458"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
@@ -63,13 +64,17 @@
         if (!p) return;
         Learn.fillBar();
         const ids = p.stage === 'S1' ? area.s1 || [] : area.skills;
+        const double = Checkup.doubleToday(p);
         const html = ids.map((id) => {
           const s = Topics.SKILLS[id];
           const stars = p.activityStars[id] || 0;
           const done = Rules.isDone(p, id);
           const state = done ? 'done' : stars ? 'started' : 'new';
-          const ribbon = done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>` : stars ? '' : '<span class="ribbon new">✨ New</span>';
-          return `<a class="game-card ${state}" href="${s.page || 'play.html'}?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
+          const gap = !done && Checkup.isGapSkill(p, id);
+          const ribbon = id === double ? `<span class="ribbon double"><span class="two-stars">${Learn.icon('star', '')}${Learn.icon('star', '')}</span> Double stars!</span>`
+            : done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>`
+            : gap ? '<span class="ribbon learn">🌱 Learn this</span>' : stars ? '' : '<span class="ribbon new">✨ New</span>';
+          return `<a class="game-card ${state} ${id === double ? 'is-double' : ''}" href="${s.page || 'play.html'}?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
             ${ribbon}
             <span class="sticker">${s.emoji}</span>
             <span class="game-name">${Learn.esc(s.title)}</span>

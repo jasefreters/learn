@@ -125,7 +125,7 @@ const Avatar = (() => {
 
   // walk: true draws each arm and leg as its own part, so they can swing (see "Walking" in the CSS).
   let walkId = 0;
-  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false } = {}) => {
+  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false, faceOnly = false } = {}) => {
     const L = { ...Rules.DEFAULT_LOOK, ...look };
     const get = (slot) => (wearing && wearing[slot] ? Rules.item(wearing[slot]) : null);
     const top = get('top') || Rules.item('tee-white');
@@ -191,7 +191,12 @@ const Avatar = (() => {
 
     const scale = HEIGHTS[L.height] || 1;
     const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}` : '';
-    return `<svg viewBox="-12 0 152 205" class="${cls}" aria-hidden="true">
+    // faceOnly: a square around the head (it's drawn at 70,58 and the body is scaled from the feet),
+    // so a round face button shows the face in the middle whatever the avatar's height.
+    const headY = 200 - 142 * scale;
+    const box = 96 * scale;
+    const view = faceOnly ? `${70 - box / 2} ${headY - 50 * scale} ${box} ${box}` : '-12 0 152 205';
+    return `<svg viewBox="${view}" class="${cls}" aria-hidden="true">
       ${play ? picture(play) : ''}
       <ellipse cx="70" cy="198" rx="34" ry="5" fill="#2d2a4a" opacity=".12"/>
       <g transform="translate(70 200) scale(${scale}) translate(-70 -200)">${figure}</g>${petSvg}</svg>`;

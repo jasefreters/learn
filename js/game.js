@@ -236,7 +236,7 @@ const Learn = (() => {
   // Filled stars ★ and empty stars ☆ (different shapes, not just colours).
   const starSlots = (filled) =>
     [...Array(Rules.STARS_PER_ACTIVITY)].map((_, i) => (i < filled ? '<span class="on">★</span>' : '<span>☆</span>')).join('');
-  const face = (p) => `<span class="face">${Avatar.of(p, { cls: 'avatar-svg mini', withPet: false })}</span>`;
+  const face = (p) => `<span class="face">${Avatar.of(p, { cls: 'avatar-svg mini', withPet: false, faceOnly: true })}</span>`;
   const icon = (name, alt = '') => `<img class="ui-icon" src="img/ui/${name}.png" alt="${alt}">`;
 
   // Moving between pages. Newer browsers (iPadOS 18.2+, Chrome) blend one page into the next:

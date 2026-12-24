@@ -26,9 +26,12 @@ const Avatar = (() => {
 
   const TORSO = 'M49 97 Q70 89 91 97 L94 142 L46 142 Z';
   const DRESS = 'M49 97 Q70 89 91 97 L106 174 L34 174 Z';
+  // Swimmers and leotards: a one-piece that stops at the top of the legs.
+  const SWIM = 'M53 97 Q70 93 87 97 L93 140 Q81 147 70 142 Q59 147 47 140 Z';
   const pattern = (it, outline) => {
     const clip = `<clipPath id="clip-${it.id}"><path d="${outline}"/></clipPath>`;
     const inClip = (body) => `${clip}<g clip-path="url(#clip-${it.id})">${body}</g>`;
+    if (it.swim) return inClip(`<path d="M40 120 Q70 100 100 112 L100 126 Q70 116 40 136 Z" fill="${it.band}"/>`);
     if (it.pattern === 'stripes') return inClip([0, 1, 2, 3, 4].map((i) => `<rect x="30" y="${102 + i * 10}" width="80" height="4" fill="#fff" opacity=".85"/>`).join(''));
     if (it.pattern === 'dots') return inClip([...Array(14)].map((_, i) => `<circle cx="${44 + (i % 5) * 13 + (Math.floor(i / 5) % 2) * 6}" cy="${106 + Math.floor(i / 5) * 18}" r="3" fill="#fff"/>`).join(''));
     if (it.pattern === 'rainbow') return inClip(['#e63946', '#fb8500', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'].map((c, i) => `<rect x="30" y="${92 + i * 9}" width="80" height="9" fill="${c}"/>`).join(''));
@@ -59,6 +62,17 @@ const Avatar = (() => {
       return foot(58, 'l') + foot(82, 'r');
     }
     const c = it.colour;
+    // Ballet shoes: soft slippers with ribbons criss-crossing up the leg.
+    if (it.style === 'ballet') {
+      const ribbon = (x) => `<path d="M${x - 6} 190 L${x + 6} 180 M${x + 6} 190 L${x - 6} 180" stroke="${c}" stroke-width="2.4" fill="none"/>`;
+      return `${ribbon(59)}${ribbon(81)}<ellipse cx="58" cy="193" rx="10" ry="5.5" fill="${c}"/><ellipse cx="82" cy="193" rx="10" ry="5.5" fill="${c}"/>`;
+    }
+    // Thongs: bare feet on flat soles, with a Y strap.
+    if (it.style === 'thongs') {
+      const foot = (x) => `<ellipse cx="${x}" cy="196" rx="12" ry="3.5" fill="${c}"/><ellipse cx="${x}" cy="191" rx="8" ry="5" fill="${it.skin || '#f5c9a0'}"/>`
+        + `<path d="M${x - 7} 192 L${x} 187 L${x + 7} 192" stroke="#1f6fb2" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+      return foot(58) + foot(82);
+    }
     if (it.tall) return `<rect x="51" y="172" width="16" height="22" rx="4" fill="${c}"/><rect x="73" y="172" width="16" height="22" rx="4" fill="${c}"/>`;
     const sparkle = it.sparkle ? '<text x="59" y="196" font-size="8">✨</text><text x="77" y="196" font-size="8">✨</text>' : '';
     return `<ellipse cx="58" cy="193" rx="11" ry="6" fill="${c}"/><ellipse cx="82" cy="193" rx="11" ry="6" fill="${c}"/>${sparkle}`;
@@ -112,6 +126,9 @@ const Avatar = (() => {
     'rainbow-flowers': [32, 14, 76, 30, 'xMidYMax meet'],
     'candy-cane': [94, 96, 30, 58, 'xMidYMax meet'],
     'rainbow-bouquet': [92, 100, 36, 54, 'xMidYMax meet'],
+    'swim-ring': [84, 104, 50, 50, 'xMidYMax meet'],
+    'dance-fan': [88, 100, 48, 40, 'xMidYMax meet'],
+    goggles: [43, 46, 54, 24, 'xMidYMid meet'],
   };
   const picture = (it) => {
     const [x, y, w, h, fit] = ITEM_PLACE[it.id] || PLACE[it.slot];
@@ -142,15 +159,17 @@ const Avatar = (() => {
     const hair = HAIR[L.hair] || HAIR.short;
     const skin = L.skin;
     const shade = darker(skin, 0.9);
-    const outline = top.dress ? DRESS : TORSO;
-    const sleeve = top.dress ? top.colour : top.colour;
+    const outline = top.dress ? DRESS : top.swim ? SWIM : TORSO;
+    const sleeve = top.swim ? skin : top.colour; // a one-piece has bare shoulders
 
     // Legs: bare legs, then trousers or shorts, then shoes. Walking splits them down the middle into a
     // left and a right leg that swing from the hip. A skirt or dress stays still over the top.
     const skirted = top.dress || ['skirt', 'tutu'].includes(bottom.style);
+    // A one-piece covers pants and shorts, but a skirt or tutu goes over it.
+    const noBottom = top.dress || (top.swim && !skirted);
     const legParts = `<rect x="53" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
       <rect x="75" y="138" width="12" height="54" rx="5" fill="${skin}" stroke="${INK}" stroke-width="2"/>
-      <g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${skirted && walk ? '' : top.dress ? '' : bottomSvg(bottom)}${shoeSvg(shoes)}</g>`;
+      <g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${skirted && walk ? '' : noBottom ? '' : bottomSvg(bottom)}${shoeSvg(shoes.style === 'thongs' ? { ...shoes, skin } : shoes)}</g>`;
     let legs = legParts;
     if (walk) {
       walkId += 1;

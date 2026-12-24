@@ -65,6 +65,9 @@ const Rules = (() => {
     { id: 'xmas-jumper', slot: 'top', name: 'Christmas jumper', price: 12, colour: '#d62839', pattern: 'xmas' },
     { id: 'hero-suit', slot: 'top', name: 'Superhero suit', price: 20, colour: '#e63946', pattern: 'hero' },
     { id: 'rainbow-top', slot: 'top', name: 'Rainbow top', trophy: true, colour: '#ffd60a', pattern: 'rainbow' },
+    // One-pieces: bare arms and legs (a skirt or tutu can still go over the top)
+    { id: 'swimmers', slot: 'top', name: 'Swimmers', price: 12, colour: '#1f9bd6', band: '#16b3a6', swim: true },
+    { id: 'leotard', slot: 'top', name: 'Ballet leotard', price: 12, colour: '#ff3d8b', band: '#c2185b', swim: true },
     // Bottoms
     { id: 'pants-blue', slot: 'bottom', name: 'Blue pants', free: true, colour: '#3d5a80', style: 'pants' },
     { id: 'shorts', slot: 'bottom', name: 'Shorts', price: 5, colour: '#2a9d8f', style: 'shorts' },
@@ -77,6 +80,8 @@ const Rules = (() => {
     { id: 'shoes-red', slot: 'shoes', name: 'Red shoes', price: 5, colour: '#e63946' },
     { id: 'gumboots', slot: 'shoes', name: 'Gumboots', price: 8, colour: '#ffd60a', tall: true },
     { id: 'sparkle-shoes', slot: 'shoes', name: 'Sparkly shoes', price: 10, colour: '#c77dff', sparkle: true },
+    { id: 'ballet-shoes', slot: 'shoes', name: 'Ballet shoes', price: 10, colour: '#f4b6a6', style: 'ballet' },
+    { id: 'thongs', slot: 'shoes', name: 'Thongs', price: 6, colour: '#7fd6d0', style: 'thongs' },
     // Hats and hair things
     { id: 'bow', slot: 'hat', name: 'Bow', price: 5, emoji: '🎀' },
     { id: 'cap', slot: 'hat', name: 'Cap', price: 8, emoji: '🧢' },
@@ -93,6 +98,7 @@ const Rules = (() => {
     // Glasses
     { id: 'glasses', slot: 'glasses', name: 'Glasses', price: 8, emoji: '👓' },
     { id: 'sunnies', slot: 'glasses', name: 'Sunglasses', price: 10, emoji: '🕶️' },
+    { id: 'goggles', slot: 'glasses', name: 'Swim goggles', price: 8, emoji: '🥽' },
     // On the back
     { id: 'backpack', slot: 'back', name: 'Backpack', price: 10, colour: '#f4a261', style: 'backpack' },
     { id: 'cape', slot: 'back', name: 'Cape', price: 15, colour: '#e63946', style: 'cape' },
@@ -110,10 +116,27 @@ const Rules = (() => {
     { id: 'snowman', slot: 'hold', name: 'Snowman toy', price: 10, emoji: '⛄' },
     { id: 'easter-basket', slot: 'hold', name: 'Easter egg basket', price: 10, emoji: '🧺' },
     { id: 'pumpkin-bucket', slot: 'hold', name: 'Pumpkin bucket', price: 8, emoji: '🎃' },
+    // Swimming, dancing and chocolate
+    { id: 'swim-ring', slot: 'hold', name: 'Swim ring', price: 8, emoji: '🛟' },
+    { id: 'dolphin-toy', slot: 'hold', name: 'Dolphin toy', price: 10, emoji: '🐬' },
+    { id: 'disco-ball', slot: 'hold', name: 'Disco ball', price: 12, emoji: '🪩' },
+    { id: 'microphone', slot: 'hold', name: 'Microphone', price: 10, emoji: '🎤' },
+    { id: 'dance-fan', slot: 'hold', name: 'Dance fan', price: 8, emoji: '🪭' },
+    { id: 'choc-bar', slot: 'hold', name: 'Chocolate bar', price: 6, emoji: '🍫' },
+    { id: 'choc-donut', slot: 'hold', name: 'Chocolate donut', price: 6, emoji: '🍩' },
+    { id: 'hot-choc', slot: 'hold', name: 'Hot chocolate', price: 6, emoji: '☕' },
+    { id: 'choc-cookie', slot: 'hold', name: 'Choc chip cookie', price: 5, emoji: '🍪' },
     // Press-on nails (drawn on the avatar's fingers)
     { id: 'nails-pink', slot: 'nails', name: 'Pink heart nails', price: 6, nails: ['#ff8fc7'] },
     { id: 'nails-rainbow', slot: 'nails', name: 'Rainbow nails', price: 8, nails: ['#e63946', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'] },
     { id: 'nails-glitter', slot: 'nails', name: 'Glitter nails', price: 8, nails: ['#b388ff'], glitter: true },
+    { id: 'nails-blue', slot: 'nails', name: 'Blue nails', price: 6, nails: ['#3fb8f0'] },
+    { id: 'nails-purple', slot: 'nails', name: 'Purple nails', price: 6, nails: ['#9d4edd'] },
+    { id: 'nails-red', slot: 'nails', name: 'Red nails', price: 6, nails: ['#e63946'] },
+    { id: 'nails-mint', slot: 'nails', name: 'Mint nails', price: 6, nails: ['#3fd6a0'] },
+    { id: 'nails-choc', slot: 'nails', name: 'Chocolate nails', price: 6, nails: ['#7b4a2a'] },
+    { id: 'nails-gold', slot: 'nails', name: 'Gold sparkle nails', price: 8, nails: ['#f5b700'], glitter: true },
+    { id: 'nails-mermaid', slot: 'nails', name: 'Mermaid nails', price: 8, nails: ['#3fb8f0', '#3fd6a0', '#9d4edd'], glitter: true },
     // Big things to play with, standing behind the avatar
     { id: 'monkey-bars', slot: 'play', name: 'Monkey bars', price: 25, emoji: '🛝' },
     { id: 'xmas-tree', slot: 'play', name: 'Christmas tree', price: 20, emoji: '🎄' },

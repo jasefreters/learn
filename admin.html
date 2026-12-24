@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
+  <link rel="stylesheet" href="css/styles.css?v=20261224125355">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -48,21 +48,22 @@
     <section id="panel" hidden>
       <p class="hint">Reset a game so a student can redo it and earn its stars again. Stars and trophies they already won stay.</p>
       <div id="students"></div>
+      <details class="check-admin" id="syllabus-list"><summary><b>🗺️ Islands and the NSW syllabus</b></summary><div id="syllabus-rows"></div></details>
     </section>
   </main>
 
-  <script src="js/config.js?v=20261224124458"></script>
-  <script src="js/rules.js?v=20261224124458"></script>
-  <script src="js/sound.js?v=20261224124458"></script>
-  <script src="js/voice.js?v=20261224124458"></script>
-  <script src="js/game.js?v=20261224124458"></script>
-  <script src="js/checkup.js?v=20261224124458"></script>
-  <script src="js/draw.js?v=20261224124458"></script>
-  <script src="js/readings.js?v=20261224124458"></script>
-  <script src="js/skills.js?v=20261224124458"></script>
-  <script src="js/skills-s1.js?v=20261224124458"></script>
-  <script src="js/stories.js?v=20261224124458"></script>
-  <script src="js/words.js?v=20261224124458"></script>
+  <script src="js/config.js?v=20261224125355"></script>
+  <script src="js/rules.js?v=20261224125355"></script>
+  <script src="js/sound.js?v=20261224125355"></script>
+  <script src="js/voice.js?v=20261224125355"></script>
+  <script src="js/game.js?v=20261224125355"></script>
+  <script src="js/checkup.js?v=20261224125355"></script>
+  <script src="js/draw.js?v=20261224125355"></script>
+  <script src="js/readings.js?v=20261224125355"></script>
+  <script src="js/skills.js?v=20261224125355"></script>
+  <script src="js/skills-s1.js?v=20261224125355"></script>
+  <script src="js/stories.js?v=20261224125355"></script>
+  <script src="js/words.js?v=20261224125355"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -170,6 +171,8 @@
         <button class="pill small" data-reset-checks="${s.id}">Start the check-ups again</button>
       </details>`;
     };
+
+    $('syllabus-rows').innerHTML = Topics.STRANDS.map((st) => `<p class="admin-note"><b>${st.emoji} ${Learn.esc(st.title)}</b><br>${st.areas.map((ar) => `${ar.emoji} ${Learn.esc(ar.title)}: ${Learn.esc(ar.syllabus)}`).join('<br>')}</p>`).join('');
 
     const load = async () => {
       let data;

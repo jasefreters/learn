@@ -10,43 +10,67 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224124458">
+  <link rel="stylesheet" href="css/styles.css?v=20261224125355">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="area-page">
-  <script src="js/config.js?v=20261224124458"></script>
-  <script src="js/rules.js?v=20261224124458"></script>
-  <script src="js/sound.js?v=20261224124458"></script>
-  <script src="js/voice.js?v=20261224124458"></script>
-  <script src="js/avatar.js?v=20261224124458"></script>
-  <script src="js/game.js?v=20261224124458"></script>
-  <script src="js/checkup.js?v=20261224124458"></script>
-  <script src="js/draw.js?v=20261224124458"></script>
-  <script src="js/readings.js?v=20261224124458"></script>
-  <script src="js/skills.js?v=20261224124458"></script>
-  <script src="js/skills-s1.js?v=20261224124458"></script>
-  <script src="js/places.js?v=20261224124458"></script>
-  <script src="js/stories.js?v=20261224124458"></script>
-  <script src="js/words.js?v=20261224124458"></script>
+  <script src="js/config.js?v=20261224125355"></script>
+  <script src="js/rules.js?v=20261224125355"></script>
+  <script src="js/sound.js?v=20261224125355"></script>
+  <script src="js/voice.js?v=20261224125355"></script>
+  <script src="js/avatar.js?v=20261224125355"></script>
+  <script src="js/game.js?v=20261224125355"></script>
+  <script src="js/checkup.js?v=20261224125355"></script>
+  <script src="js/draw.js?v=20261224125355"></script>
+  <script src="js/readings.js?v=20261224125355"></script>
+  <script src="js/skills.js?v=20261224125355"></script>
+  <script src="js/skills-s1.js?v=20261224125355"></script>
+  <script src="js/places.js?v=20261224125355"></script>
+  <script src="js/stories.js?v=20261224125355"></script>
+  <script src="js/words.js?v=20261224125355"></script>
   <script>
     // area.html?id=how-many lists the games in that group for this player's age.
     const area = Topics.area(new URLSearchParams(location.search).get('id'));
     const first = Learn.requirePlayer();
+    // A soft scene behind each island: hills, and a few things that belong there, drifting gently.
+    const SCENES = {
+      'how-many': { ground: ['#8fd16a', '#6fbf4a'], things: ['🍎', '🌳', '🐞', '🍏', '🌳'] },
+      'put-together': { ground: ['#ffe29a', '#f6cf6b'], things: ['🐚', '🦀', '🌊', '⭐', '🐚'] },
+      'patterns-sharing': { ground: ['#b9e58c', '#94d067'], things: ['🧺', '🦋', '🍪', '🌼', '🦋'] },
+      'long-short': { ground: ['#9fd8f5', '#7cc4ea'], things: ['🐌', '🌻', '🐛', '☁️', '🌻'] },
+      'flat-shapes': { ground: ['#8fd16a', '#6fbf4a'], things: ['🌸', '🦋', '🌷', '🐝', '🌸'] },
+      'solid-shapes': { ground: ['#f5d76e', '#e8c14a'], things: ['🎲', '🎈', '🧸', '🧱', '🪀'] },
+      'heavy-time': { ground: ['#ffb7c9', '#f79ab3'], things: ['🪶', '🐘', '🕰️', '☁️', '⏰'] },
+      'graphs-guessing': { ground: ['#8fe0a0', '#6ccb80'], things: ['🎡', '🎈', '🎪', '🪁', '🎈'] },
+      'letters-sounds': { ground: ['#c9a7f2', '#b18ae6'], things: ['📚', '🐝', '🌼', '✏️', '🔤'] },
+      'story-library': { ground: ['#ffb3ba', '#f6959e'], things: ['🏰', '🐉', '✨', '🧚', '⭐'] },
+    };
+    const sceneHtml = (id) => {
+      const sc = SCENES[id] || SCENES['how-many'];
+      const spots = [[6, 22], [86, 16], [18, 62], [92, 58], [48, 8]];
+      return `<div class="area-scene" aria-hidden="true">
+        ${sc.things.map((t, i) => `<span class="drift" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--i:${i}">${t}</span>`).join('')}
+        <svg class="hills" viewBox="0 0 1200 200" preserveAspectRatio="none">
+          <path d="M0 120 Q200 40 420 100 T820 90 T1200 70 V200 H0 Z" fill="${sc.ground[0]}"/>
+          <path d="M0 160 Q260 100 560 150 T1200 130 V200 H0 Z" fill="${sc.ground[1]}"/>
+        </svg></div>`;
+    };
     if (!area) location.replace('index.html');
     else if (first) {
       document.title = `${area.title} · Let's Learn!`;
       document.body.style.setProperty('--theme', area.colour);
-      document.body.insertAdjacentHTML('afterbegin', `${Learn.bar(Learn.esc(area.title))}
+      document.body.insertAdjacentHTML('afterbegin', `${sceneHtml(area.id)}${Learn.bar(Learn.esc(area.title))}
         <main class="page">
           <div class="place-hero">
             ${Places.art(area.id, 'place-img')}
-            <div>
+            <div class="hero-words">
               <h2 class="place-title">${Learn.esc(area.title)}</h2>
-              <p class="syllabus">NSW syllabus: ${area.syllabus}</p>
+              <div class="island-stars" id="island-stars"></div>
             </div>
+            <button class="area-me" id="area-me" aria-label="Say hello"></button>
           </div>
           <div class="cards games" id="games"></div>
         </main>`);
@@ -58,13 +82,50 @@
       };
       Learn.doorAt(...doorOf());
       let lastGames = '';
-      let burst = document.documentElement.classList.contains('trip-in');
+      // The cards bounce in every time, except when coming back from a game (that card closes up instead).
+      let burst = !/(play|read)\.html/.test(document.referrer);
+      const me = document.getElementById('area-me');
+      const hello = () => {
+        me.classList.remove('wave'); void me.offsetWidth; me.classList.add('wave');
+        Learn.say(`${area.title}! Tap a game to play.`);
+      };
+      me.addEventListener('click', hello);
+      setTimeout(() => { if (Learn.soundReady()) hello(); else me.classList.add('wave'); }, 700);
+      let lastBar = '';
+      const starBar = (p, ids) => {
+        const max = ids.length * Rules.STARS_PER_ACTIVITY;
+        const got = ids.reduce((sum, id) => sum + Math.min(Rules.STARS_PER_ACTIVITY, p.activityStars[id] || 0), 0);
+        const full = max > 0 && got >= max;
+        const html = `<div class="island-track"><i style="width:${max ? (got / max) * 100 : 0}%"></i></div>
+          <span class="island-count">${Learn.icon('star', '')} ${got} / ${max}</span>
+          <span class="island-chest ${full ? 'open' : ''}" title="${full ? 'All the stars!' : 'Fill the bar!'}">${full ? '🏆' : '🎁'}</span>`;
+        if (html === lastBar) return;
+        lastBar = html;
+        document.getElementById('island-stars').innerHTML = html;
+        // The first time this island is full, a little party.
+        const key = `learn-island-full-${p.id || ''}-${area.id}-${p.stage}`;
+        if (full && !localStorage.getItem(key)) {
+          try { localStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+          setTimeout(() => { Learn.confetti(); Sound.play('trophy'); Learn.say('You filled the island with stars!'); }, 900);
+        }
+      };
+      // Which game to play next: today's Double Stars game, then one she's learning, then one she's started, then a new one.
+      const nextUp = (p, ids) => {
+        const open = ids.filter((id) => !Rules.isDone(p, id));
+        const double = Checkup.doubleToday(p);
+        return (open.includes(double) && double) || open.find((id) => Checkup.isGapSkill(p, id))
+          || open.find((id) => p.activityStars[id]) || open[0] || null;
+      };
       const render = () => {
         const p = Learn.player();
         if (!p) return;
         Learn.fillBar();
         const ids = p.stage === 'S1' ? area.s1 || [] : area.skills;
         const double = Checkup.doubleToday(p);
+        const next = nextUp(p, ids);
+        starBar(p, ids);
+        const look = Avatar.of(p, { cls: 'avatar-svg' }) + '<span class="wave-hand">👋</span>';
+        if (me.dataset.look !== look) { me.innerHTML = look; me.dataset.look = look; }
         const html = ids.map((id) => {
           const s = Topics.SKILLS[id];
           const stars = p.activityStars[id] || 0;
@@ -74,8 +135,8 @@
           const ribbon = id === double ? `<span class="ribbon double"><span class="two-stars">${Learn.icon('star', '')}${Learn.icon('star', '')}</span> Double stars!</span>`
             : done ? `<span class="ribbon gold">${Learn.icon('trophy', '')} Done!</span>`
             : gap ? '<span class="ribbon learn">🌱 Learn this</span>' : stars ? '' : '<span class="ribbon new">✨ New</span>';
-          return `<a class="game-card ${state} ${id === double ? 'is-double' : ''}" href="${s.page || 'play.html'}?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
-            ${ribbon}
+          return `<a class="game-card ${state} ${id === double ? 'is-double' : ''} ${id === next ? 'up-next' : ''}" href="${s.page || 'play.html'}?skill=${id}" data-name="${Learn.esc(s.title)}" aria-label="${Learn.esc(s.title)}${done ? ", done" : ""}" title="${Learn.esc(s.goal)}">
+            ${ribbon}${id === next ? '<span class="next-hand" aria-hidden="true">👇</span>' : ''}
             <span class="sticker">${s.emoji}</span>
             <span class="game-name">${Learn.esc(s.title)}</span>
             <span class="slots">${Learn.starSlots(stars)}</span></a>`;

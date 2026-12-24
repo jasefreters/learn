@@ -46,11 +46,14 @@ const HINTS = {
     ['NOT equal', 'Count every group in each row. In equal groups, every group has the same number.'],
     'Equal groups have the same number in each group. Count each group carefully.'],
   // Long, Short & Where
-  'longer': 'Look at where they start. Line up the ends, then see which one goes further.',
+  'longer': 'Look at where they start: they might not start in the same place. Imagine sliding them so the ends line up, then see which one goes further.',
   'halfway': [
     ['Where is', 'Look at both ends of the stick. Is the ladybug nearer one end, or the same distance from both?'],
     'Find the middle. It is the same distance from both ends.'],
   'where': [
+    ['in front of', 'The front of the line is next to the shop. Find the animal, then look at the one just nearer the shop.'],
+    ['behind', 'The front of the line is next to the shop. Find the animal, then look at the one just after it, further from the shop.'],
+    ['last', 'The front of the line is next to the shop. Who is at the other end?'],
     ['in the line', 'Start at the front of the line and count: first, second, third, fourth.'],
     'Put your finger on each one. Is it at the top, bottom, middle, left or right? Hold up the hand you write with.'],
   // Flat Shapes

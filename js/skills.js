@@ -496,8 +496,26 @@ const Topics = (() => {
 
   const LENGTHS = [35, 50, 65, 80, 100];
 
+  // A pencil that starts `from` along (out of 110), so the ends don't line up.
+  const pencilAt = (from, len, colour) => `<svg viewBox="0 0 110 22" class="pic bar" aria-hidden="true">
+    <rect x="${from + 2}" y="4" width="${len - 12}" height="14" rx="3" fill="${colour}" stroke="#2d2a4a" stroke-width="2"/>
+    <polygon points="${from + len - 10},4 ${from + len},11 ${from + len - 10},18" fill="#f4d19b" stroke="#2d2a4a" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
   const longer = (level) => {
     const colours = shuffle(COLOUR_NAMES);
+    if (isTricky(level)) {
+      // The pencils start in different places and are close in length: line up the ends to tell.
+      const base = rand(48, 62);
+      const lens = shuffle([base - 12, base, base + 12, base + 24].slice(0, rand(3, 4)));
+      const longest = Math.random() < 0.5;
+      const answer = longest ? Math.max(...lens) : Math.min(...lens);
+      // Put the longest pencil furthest left and the shortest furthest right, so where they end can fool you.
+      const from = (l) => Math.round((Math.max(...lens) - l) * 0.9 + rand(0, 4));
+      return {
+        prompt: longest ? 'Tap the longest pencil!' : 'Tap the shortest pencil!', layout: 'column', answer,
+        choices: lens.map((l, i) => opt(l, pencilAt(Math.min(from(l), 108 - l), l, C[colours[i]]), `pencil ${i + 1}`)),
+      };
+    }
     if (isBig(level) && Math.random() < 0.35) {
       const [same, ...others] = shuffle(LENGTHS).slice(0, 3);
       return {
@@ -515,7 +533,36 @@ const Topics = (() => {
     };
   };
 
+  // A branch with no marks on it, and the ladybug at `at` (0 to 1).
+  const plainTrack = (at) => `<svg viewBox="0 0 110 44" class="pic bar tall" aria-hidden="true">
+    <rect x="4" y="28" width="102" height="12" rx="4" fill="#f9b24e" stroke="#2d2a4a" stroke-width="2"/>
+    <text x="${4 + 102 * at}" y="27" font-size="20" text-anchor="middle">🐞</text></svg>`;
+
   const halfway = (level) => {
+    if (isTricky(level)) {
+      // Close to half, and no marks on the branch to help.
+      const kind = pick(['half', 'yesno', 'where']);
+      if (kind === 'half') {
+        const near = pick([[0.4, 0.6], [0.35, 0.6], [0.4, 0.65]]);
+        return {
+          prompt: 'Which stick is half coloured?', layout: 'column', answer: 0.5,
+          choices: shuffle([0.5, ...near]).map((p, i) => opt(p, Draw.shadedStick(p), `stick ${i + 1}`)),
+        };
+      }
+      if (kind === 'yesno') {
+        const at = pick([0.5, 0.5, 0.38, 0.62]);
+        return {
+          prompt: 'Is the ladybug at the halfway point?', show: plainTrack(at), words: true,
+          answer: at === 0.5 ? 'yes' : 'no', choices: [opt('yes', 'yes'), opt('no', 'no')],
+        };
+      }
+      const at = pick([0.35, 0.5, 0.65]);
+      const names = { 0.35: 'less than halfway', 0.5: 'halfway', 0.65: 'more than halfway' };
+      return {
+        prompt: 'Where is the ladybug?', show: plainTrack(at), words: true, layout: 'column',
+        answer: names[at], choices: [0.35, 0.5, 0.65].map((p) => opt(names[p], names[p])),
+      };
+    }
     const kind = pick(isBig(level) ? ['half', 'yesno', 'where'] : ['half', 'yesno']);
     if (kind === 'half') {
       const parts = isBig(level) ? [0.5, 0.25, 0.75] : [0.5, pick([0.2, 0.8])];
@@ -544,6 +591,25 @@ const Topics = (() => {
   const ORDINAL_WORDS = ['first', 'second', 'third', 'fourth'];
 
   const where = (level) => {
+    if (isTricky(level)) {
+      // A longer line: up to 6th, last, and who is just in front of or behind someone.
+      const animals = shuffle(['🐶', '🐱', '🐰', '🐻', '🐼', '🦊', '🐸', '🐵']).slice(0, 5);
+      const NAMES = { '🐶': 'dog', '🐱': 'cat', '🐰': 'bunny', '🐻': 'bear', '🐼': 'panda', '🦊': 'fox', '🐸': 'frog', '🐵': 'monkey' };
+      const kind = pick(['nth', 'last', 'front', 'behind']);
+      const choices = animals.map((x, i) => opt(i, x, NAMES[x]));
+      if (kind === 'nth') {
+        const n = rand(2, 4);
+        const words = ['first', 'second', 'third', 'fourth', 'fifth'];
+        return { prompt: `Who is ${['1st', '2nd', '3rd', '4th', '5th'][n]} in the line?`, say: `Who is ${words[n]} in the line to the shop?`, lead: '🏪', layout: 'one-row', answer: n, choices };
+      }
+      if (kind === 'last') return { prompt: 'Who is last in the line?', say: 'Who is last in the line to the shop?', lead: '🏪', layout: 'one-row', answer: 4, choices };
+      const n = rand(1, 3);
+      const name = NAMES[animals[n]];
+      if (kind === 'front') {
+        return { prompt: `Who is just in front of the ${name}?`, say: `In the line to the shop, who is just in front of the ${name}?`, lead: '🏪', layout: 'one-row', answer: n - 1, choices };
+      }
+      return { prompt: `Who is just behind the ${name}?`, say: `In the line to the shop, who is just behind the ${name}?`, lead: '🏪', layout: 'one-row', answer: n + 1, choices };
+    }
     const kind = pick(isBig(level) ? ['stack', 'side', 'line', 'line'] : ['stack']);
     const items = shuffle(ROW_ITEMS);
     if (kind === 'stack') {
@@ -971,9 +1037,9 @@ const Topics = (() => {
     'patterns':        { title: 'Pattern Train',      emoji: '🚂', make: patterns, levels: ['little', 'big', 'tricky'],       goal: 'Copy, continue and create patterns' },
     'fair-share':      { title: 'Fair Shares',        emoji: '🍪', make: fairShare, levels: ['little', 'big', 'tricky'],      goal: 'Investigate and form equal groups by sharing' },
     'equal-groups':    { title: 'Equal Groups',       emoji: '🧺', make: equalGroups, levels: ['little', 'big', 'tricky'],    goal: 'Record grouping and sharing' },
-    'longer':          { title: 'Long & Short',       emoji: '✏️', make: longer,         goal: 'Use direct and indirect comparisons to decide which is longer' },
-    'halfway':         { title: 'Halfway',            emoji: '🐞', make: halfway,        goal: 'Create half a length' },
-    'where':           { title: 'Where Is It?',       emoji: '📍', make: where,          goal: 'Describe position and movement of oneself' },
+    'longer':          { title: 'Long & Short',       emoji: '✏️', make: longer, levels: ['little', 'big', 'tricky'],         goal: 'Use direct and indirect comparisons to decide which is longer' },
+    'halfway':         { title: 'Halfway',            emoji: '🐞', make: halfway, levels: ['little', 'big', 'tricky'],        goal: 'Create half a length' },
+    'where':           { title: 'Where Is It?',       emoji: '📍', make: where, levels: ['little', 'big', 'tricky'],          goal: 'Describe position and movement of oneself' },
     'name-shape':      { title: 'Name the Shape',     emoji: '🔺', make: nameShape,      goal: 'Sort, describe and name familiar shapes' },
     'shape-spotting':  { title: 'Shape Spotting',     emoji: '🔍', make: shapeSpotting,  goal: 'Represent shapes' },
     'bigger-space':    { title: 'Big Space, Small Space', emoji: '🟩', make: biggerSpace, goal: 'Identify and compare area' },

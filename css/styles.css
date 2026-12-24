@@ -1166,3 +1166,8 @@ html.trip-in { --enter: .35s; }
 .things .bag { position: relative; display: inline-block; font-size: 1.3em; }
 .things .bag b { position: absolute; inset: 38% 0 auto; text-align: center; font-size: .5em; color: #2d2a4a; background: #fff; border-radius: 999px; width: 1.6em; margin: 0 auto; box-shadow: 0 0 0 3px #2d2a4a; }
 .things .out-count { font-weight: 800; font-size: 1em; margin-right: .3em; }
+
+/* Where Is It? (Tricky): the shop and the line of animals always fit in one row. */
+.choices.one-row { display: grid; grid-template-columns: auto repeat(5, minmax(0, 96px)); justify-content: center; gap: 6px; width: 100%; }
+.choices.one-row .choice { min-width: 0; min-height: 0; aspect-ratio: 4 / 5; padding: 0; font-size: min(3.2rem, 9vw); }
+.choices.one-row .lead { font-size: min(3.4rem, 10vw); }

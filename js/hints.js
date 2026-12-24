@@ -35,11 +35,15 @@ const HINTS = {
   // Patterns & Sharing
   'patterns': [
     ['Which one is a pattern', 'A pattern repeats the same way again and again. Say each one out loud, like a song.'],
+    ['missing', 'Find the part that repeats. Say it out loud from the start, and listen for the gap.'],
     'Say the pattern out loud, like a song. What keeps coming back again?'],
-  'fair-share': 'Fair means everyone gets the same. Give one each, then one each again, until they are all gone.',
+  'fair-share': [
+    ['left over', 'Give one to each plate, then one each again. Stop when you can\'t give every plate one more. Count what is left.'],
+    'Fair means everyone gets the same. Give one each, then one each again, until they are all gone.'],
   'equal-groups': [
     ['altogether', 'Count the first group, then keep counting on through the next group, and the next.'],
     ['How many groups', 'Point to each group as you count it. Count groups, not the things inside.'],
+    ['NOT equal', 'Count every group in each row. In equal groups, every group has the same number.'],
     'Equal groups have the same number in each group. Count each group carefully.'],
   // Long, Short & Where
   'longer': 'Look at where they start. Line up the ends, then see which one goes further.',

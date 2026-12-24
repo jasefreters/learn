@@ -312,8 +312,46 @@ const Topics = (() => {
   const UNITS = { AB: [0, 1], AAB: [0, 0, 1], ABB: [0, 1, 1], ABC: [0, 1, 2], AABB: [0, 0, 1, 1] };
   const repeats = (row) => [2, 3, 4].some((p) => row.length > p && row.every((x, i) => i < p || x === row[i - p]));
 
+  // Longer repeating parts for Tricky.
+  const TRICKY_UNITS = { ABC: [0, 1, 2], AABB: [0, 0, 1, 1], ABCC: [0, 1, 2, 2], ABBC: [0, 1, 1, 2], AABC: [0, 0, 1, 2] };
+
   const patterns = (level) => {
     const items = shuffle(PATTERN_ITEMS).slice(0, 3);
+    if (isTricky(level)) {
+      // Longer repeating parts, a gap in the middle, and patterns that are only one swap wrong.
+      const type = pick(Object.keys(TRICKY_UNITS));
+      const unit = TRICKY_UNITS[type].map((i) => items[i]);
+      const kind = pick(['middle', 'middle', 'next', 'which']);
+      const length = unit.length * 2 + rand(1, unit.length);
+      const seq = [...Array(length)].map((_, i) => unit[i % unit.length]);
+      const options = [...new Set(unit)];
+      if (options.length < 3) options.push(items[2]);
+      if (kind === 'which') {
+        const good = seq.slice(0, unit.length * 2);
+        // Every row made by swapping two things in the pattern that stops it repeating; pick two.
+        const tries = [];
+        for (let i = 1; i < good.length - 1; i++) for (const d of [1, 2]) {
+          if (i + d >= good.length) continue;
+          const row = [...good];
+          [row[i], row[i + d]] = [row[i + d], row[i]];
+          if (row.join() !== good.join() && !repeats(row) && !tries.some((b) => b.join() === row.join())) tries.push(row);
+        }
+        const bad = shuffle(tries).slice(0, 2);
+        return {
+          prompt: 'Which one is a pattern?', answer: 'good', layout: 'column',
+          choices: shuffle([['good', good], ['bad1', bad[0]], ['bad2', bad[1]]])
+            .map(([key, row]) => opt(key, `<span class="pattern-row">${row.join('')}</span>`, 'a row')),
+        };
+      }
+      const gap = kind === 'next' ? length : rand(unit.length + 1, length - 2);
+      const answer = unit[gap % unit.length];
+      const shown = kind === 'next' ? seq : seq.map((x, i) => (i === gap ? null : x));
+      return {
+        prompt: kind === 'next' ? 'What comes next?' : 'What is missing from the pattern?',
+        show: `<div class="pattern">${shown.map((x) => (x ? `<span>${x}</span>` : '<span class="gap">?</span>')).join('')}${kind === 'next' ? '<span class="gap">?</span>' : ''}</div>`,
+        answer, choices: shuffle(options).map((x) => opt(x, x, 'this one')),
+      };
+    }
     const type = pick(isBig(level) ? Object.keys(UNITS) : ['AB', 'AB', 'AAB']);
     const unit = UNITS[type].map((i) => items[i]);
 
@@ -349,6 +387,37 @@ const Topics = (() => {
 
   const fairShare = (level) => {
     const [e, name] = pick(SHAREABLE);
+    if (isTricky(level)) {
+      // More to share, left-overs, and plates that are only one out.
+      const kind = pick(['howmany', 'leftover', 'close']);
+      const groups = rand(2, 4);
+      const each = rand(2, 3);
+      if (kind === 'howmany') {
+        const total = groups * each;
+        return {
+          prompt: `Share ${total} ${name} on ${groups} plates. How many on each?`, say: `Share ${total} ${name} fairly on ${groups} plates. How many go on each plate?`,
+          show: `${Draw.row(e, total)}<div class="plate-row">${'🍽️'.repeat(groups)}</div>`, answer: each, choices: numOpts(each, 1, 6),
+        };
+      }
+      if (kind === 'leftover') {
+        const g = rand(2, 3);
+        const left = rand(1, g - 1);
+        const total = g * each + left;
+        return {
+          prompt: `Share ${total} ${name} fairly on ${g} plates. How many are left over?`, say: `Share ${total} ${name} fairly on ${g} plates. How many are left over?`,
+          show: `${Draw.row(e, total)}<div class="plate-row">${'🍽️'.repeat(g)}</div>`, answer: left, choices: numOpts(left, 0, 4),
+        };
+      }
+      const fair = Array(groups).fill(each);
+      const oneOut = () => { const c = [...fair]; const a = rand(0, groups - 1); const b = (a + rand(1, groups - 1)) % groups; c[a] -= 1; c[b] += 1; return c; };
+      const u1 = oneOut();
+      let u2 = oneOut();
+      while (u2.join() === u1.join()) u2 = oneOut();
+      return {
+        prompt: 'Which plates are shared fairly?', answer: 'fair', layout: 'column',
+        choices: shuffle([['fair', fair], ['u1', u1], ['u2', u2]]).map(([k, c]) => opt(k, plates(c, e), c.join(' and '))),
+      };
+    }
     const kind = isBig(level) ? pick(['howmany', 'howmany', 'fair']) : 'howmany';
     const groups = isBig(level) ? rand(2, 3) : 2;
     const each = isBig(level) ? rand(1, 4) : rand(1, 3);
@@ -384,6 +453,24 @@ const Topics = (() => {
 
   const equalGroups = (level) => {
     const [e] = pick(THINGS);
+    if (isTricky(level)) {
+      // More and bigger groups, and spotting groups that are NOT equal (one is only one out).
+      const k = rand(3, 5);
+      const m = rand(2, 5);
+      const kind = pick(['total', 'total', 'not-equal', 'groups']);
+      if (kind === 'groups') return { prompt: 'How many groups?', show: groupsHtml(k, m, e), answer: k, choices: numOpts(k, 1, 6) };
+      if (kind === 'total') return { prompt: `${k} groups of ${m}. How many altogether?`, show: groupsHtml(k, m, e), answer: k * m, choices: numOpts(k * m, 2, 25) };
+      const uneven = (n) => {
+        const sizes = Array(3).fill(m);
+        sizes[n] = m + pick([1, -1]);
+        return `<span class="groups">${sizes.map((x) => `<span class="grp">${e.repeat(x)}</span>`).join('')}</span>`;
+      };
+      return {
+        prompt: 'Which groups are NOT equal?', say: 'Which groups are not equal?', answer: 'uneven', layout: 'column',
+        choices: shuffle([['uneven', uneven(rand(0, 2))], ['even1', groupsHtml(3, m, e)], ['even2', groupsHtml(3, m === 5 ? 4 : m + 1, e)]])
+          .map(([key, html]) => opt(key, html, key === 'uneven' ? 'these groups' : 'those groups')),
+      };
+    }
     if (!isBig(level)) {
       const k = rand(2, 3);
       const m = rand(1, 3);
@@ -881,9 +968,9 @@ const Topics = (() => {
     'number-pictures': { title: 'Dice & Fingers',     emoji: '🎲', make: numberPictures, levels: ['little', 'big', 'tricky'], goal: 'Recognise number patterns' },
     'hiding':          { title: 'Hide & Seek',        emoji: '📦', make: hiding, levels: ['little', 'big', 'tricky'],         goal: 'Identify part-whole relationships in numbers up to 10' },
     'more-or-less':    { title: 'More or Less',       emoji: '⚖️', make: moreOrLess, levels: ['little', 'big', 'tricky'],     goal: 'Model additive relations and compare quantities' },
-    'patterns':        { title: 'Pattern Train',      emoji: '🚂', make: patterns,       goal: 'Copy, continue and create patterns' },
-    'fair-share':      { title: 'Fair Shares',        emoji: '🍪', make: fairShare,      goal: 'Investigate and form equal groups by sharing' },
-    'equal-groups':    { title: 'Equal Groups',       emoji: '🧺', make: equalGroups,    goal: 'Record grouping and sharing' },
+    'patterns':        { title: 'Pattern Train',      emoji: '🚂', make: patterns, levels: ['little', 'big', 'tricky'],       goal: 'Copy, continue and create patterns' },
+    'fair-share':      { title: 'Fair Shares',        emoji: '🍪', make: fairShare, levels: ['little', 'big', 'tricky'],      goal: 'Investigate and form equal groups by sharing' },
+    'equal-groups':    { title: 'Equal Groups',       emoji: '🧺', make: equalGroups, levels: ['little', 'big', 'tricky'],    goal: 'Record grouping and sharing' },
     'longer':          { title: 'Long & Short',       emoji: '✏️', make: longer,         goal: 'Use direct and indirect comparisons to decide which is longer' },
     'halfway':         { title: 'Halfway',            emoji: '🐞', make: halfway,        goal: 'Create half a length' },
     'where':           { title: 'Where Is It?',       emoji: '📍', make: where,          goal: 'Describe position and movement of oneself' },

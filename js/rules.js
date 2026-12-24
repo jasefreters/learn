@@ -23,6 +23,7 @@ const Rules = (() => {
   const S1_SKILLS = [
     'big-numbers', 'tens-ones', 'number-line', 'skip-counting', 'number-bonds', 'add-subtract',
     'tens-jumps', 'equality', 'multiply-groups', 'share-divide', 'double-half',
+    'doubles', 'near-doubles', 'double-double', 'square-numbers',
     'measure-units', 'order-lengths', 'ruler', 'halves-quarters', 'eighths', 'find-the-way',
     'shape-sorter', 'shape-puzzles', 'turns', 'slide-flip', 'tile-it', 'rows-columns',
     'solid-names', 'solid-features', 'cube-builder', 'fill-pour', 'pack-box',

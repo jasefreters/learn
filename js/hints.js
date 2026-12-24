@@ -90,6 +90,17 @@ const HINTS = {
     ['odd or even', 'Put them into pairs. If every one has a partner it is even. If one is left over it is odd.'],
     ['how many each time', 'Look at two numbers side by side. Count up from one to the next.'],
     'Find the jump: how much does it go up each time? Keep jumping by that much.'],
+  // Quick number facts
+  'doubles': [
+    ['Double what', 'Try each answer: add it to itself. Which one makes the number?'],
+    'Double means the same number two times. Add the number to itself. For a big number, double the tens, then double the ones.'],
+  'near-doubles': 'The two numbers are next-door neighbours. Double the smaller one, then add one more.',
+  'double-double': [
+    ['start with', 'Go backwards: halve the number, then halve it again.'],
+    'Double it once and remember that number. Then double that number again.'],
+  'square-numbers': [
+    ['perfect square', 'Can you make rows that are the same as the number of rows? Try 3 rows of 3, then 4 rows of 4.'],
+    'Count one row. Then count that many rows. You can skip count by the row each time.'],
   'number-bonds': [
     ['___', 'Work out the sum first. Then compare it with the other number: bigger, smaller, or the same?'],
     'Use your fingers. Show the number you have, then count how many more fingers to reach the number you need.'],

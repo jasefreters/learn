@@ -76,6 +76,7 @@ Every game shows a small meter beside the stars: 🌱 Easy, 🌿 Just right (and
 - The younger games use their own easier ("little") and harder ("big") questions. Age 4 starts on Easy, everyone else on Just right.
 - The Stage 1 games are made easier by taking one wrong answer away before the question starts (never leaving fewer than 2), and a longer quick look.
 - Each device remembers each child's step in each game (localStorage `learn-steps`). Nothing new goes to the server.
+- A game with `levels: ['little', 'big', 'tricky']` in its skills list has its own three steps (the quick number fact games do).
 - `play.html` sets each game's steps; `js/game.js` does the rest (see its top comment).
 
 ## Help (💡)

@@ -1126,6 +1126,64 @@
     return { prompt: `Roll a dice. Could you roll a ${n}?`, show: Draw.dice(rand(1, 6)), words: true, answer: n >= 1 && n <= 6 ? 'yes' : 'no', choices: words(['yes', 'no']) };
   };
 
+  // ---------- Quick number facts ----------
+  // Each has its own three steps for the how-tricky meter: 'little' (Easy), 'big' (Just right) and
+  // 'tricky' (Tricky). The wrong answers are the usual slips: adding one instead of doubling,
+  // doubling only once, or doubling instead of squaring.
+
+  const doubles = (level) => {
+    if (level === 'little') {
+      const n = rand(1, 5);
+      return { prompt: 'Double the dots! How many?', say: `Double ${n}. How many dots?`, show: `<div class="pieces">${Draw.dice(n)}${Draw.dice(n)}</div>`, answer: n * 2, choices: nums(threeOf(n * 2, [n + 1, n * 2 + 1])) };
+    }
+    const n = level === 'tricky' ? rand(11, 20) : rand(2, 10);
+    if (Math.random() < 0.3) {
+      // Which number was doubled?
+      return { prompt: `Double what makes ${n * 2}?`, say: `What number, doubled, makes ${n * 2}?`, answer: n, choices: nums(threeOf(n, [n * 2 - n + 1, n - 1, n * 4])) };
+    }
+    return { prompt: `Double ${n} = ?`, say: `What is double ${n}?`, answer: n * 2, choices: nums(threeOf(n * 2, [n * 2 + 2, n * 2 - 2, n + 2])) };
+  };
+
+  const doubleDouble = (level) => {
+    const n = level === 'little' ? rand(1, 3) : level === 'big' ? rand(2, 5) : rand(6, 10);
+    if (level === 'little') {
+      return { prompt: `Double ${n} is ${n * 2}. Now double ${n * 2}!`, say: `Double ${n} is ${n * 2}. What is double ${n * 2}?`, show: `<div class="pieces two-by-two">${Draw.dice(n)}${Draw.dice(n)}${Draw.dice(n)}${Draw.dice(n)}</div>`, answer: n * 4, choices: nums(threeOf(n * 4, [n * 2, n * 4 + 1])) };
+    }
+    if (level === 'tricky' && Math.random() < 0.35) {
+      return { prompt: `Double, then double again, makes ${n * 4}. What did we start with?`, answer: n, choices: nums(threeOf(n, [n * 2, n + 1, n - 1])) };
+    }
+    return { prompt: `Double ${n}, then double again = ?`, say: `Double ${n}, then double it again. What do you get?`, answer: n * 4, choices: nums(threeOf(n * 4, [n * 2, n * 4 + 2, n * 3])) };
+  };
+
+  const SQUARE_DOTS = ['🟣', '🟠', '🔵', '🟢', '🟡'];
+  const squareNumbers = (level) => {
+    if (level === 'little') {
+      const n = rand(2, 3);
+      return { prompt: 'This is a square of dots. How many dots?', say: `${n} rows of ${n}. How many dots altogether?`, show: big(array(n, n, pick(SQUARE_DOTS))), answer: n * n, choices: nums(threeOf(n * n, [n * 2, n * n + 1])) };
+    }
+    if (level === 'big') {
+      const n = rand(2, 5);
+      return { prompt: `${n} rows of ${n} = ?`, say: `${n} rows of ${n}. How many altogether?`, show: big(array(n, n, pick(SQUARE_DOTS))), answer: n * n, choices: nums(threeOf(n * n, [n * 2, n * n + n, n * n - 1])) };
+    }
+    if (Math.random() < 0.35) {
+      // Which one can make a square? The others are one more or one less than a square.
+      const n = rand(3, 9);
+      const others = shuffle([n * n + 1, n * n - 1, n * n + 2, (n + 1) * (n + 1) - 2]).slice(0, 2);
+      return { prompt: 'Which number of dots can make a perfect square?', answer: n * n, choices: nums(shuffle([n * n, ...others])) };
+    }
+    const n = rand(4, 10);
+    return { prompt: `${n} rows of ${n} = ?`, say: `${n} rows of ${n}. How many altogether?`, answer: n * n, choices: nums(threeOf(n * n, [n * 2, n * n + n, n * n - n])) };
+  };
+
+  const nearDoubles = (level) => {
+    const n = level === 'little' ? rand(1, 4) : level === 'big' ? rand(3, 9) : rand(8, 15);
+    const other = level === 'tricky' && Math.random() < 0.4 ? n - 1 : n + 1;
+    const [a, b] = Math.random() < 0.5 ? [n, other] : [other, n];
+    const answer = a + b;
+    const show = level === 'little' ? `<div class="pieces">${Draw.dice(a)}${Draw.dice(b)}</div>` : '';
+    return { prompt: `${a} + ${b} = ?`, say: `What is ${a} plus ${b}?`, show, answer, choices: nums(threeOf(answer, [n * 2, answer + 2, answer - 2])) };
+  };
+
   // =====================================================================
   // Add them to the groups
   // =====================================================================
@@ -1142,6 +1200,10 @@
     'multiply-groups': { title: 'Groups Of',           emoji: '✖️', make: multiplyGroups, goal: 'Model and use equal groups to represent multiplication · Represent and explain multiplication as combining equal groups' },
     'share-divide':    { title: 'Share It Out',        emoji: '➗', make: shareDivide,  goal: 'Recognise and represent division · Represent multiplication and division problems' },
     'double-half':     { title: 'Double & Half',       emoji: '🪞', make: doubleHalf,   goal: 'Model doubling and halving with fractions' },
+    'doubles':         { title: 'Doubles',             emoji: '👯', make: doubles,      levels: ['little', 'big', 'tricky'], goal: 'Recall doubles to 20 and beyond as quick number facts' },
+    'near-doubles':    { title: 'Nearly Doubles',      emoji: '🤝', make: nearDoubles,  levels: ['little', 'big', 'tricky'], goal: 'Use doubles to add numbers that are one apart' },
+    'double-double':   { title: 'Double Double',       emoji: '🔁', make: doubleDouble, levels: ['little', 'big', 'tricky'], goal: 'Double a doubled number (the same as times 4)' },
+    'square-numbers':  { title: 'Make a Square',       emoji: '🟪', make: squareNumbers, levels: ['little', 'big', 'tricky'], goal: 'Find square numbers using square arrays (a challenge beyond Stage 1)' },
     'data-s1':         { title: 'Tally & Graph',       emoji: '📊', make: dataS1,       goal: 'Ask questions and gather data · Create displays of data and interpret them · Represent data with objects and drawings' },
     'chance-s1':       { title: 'Will It Happen?',     emoji: '🎲', make: chanceS1,     goal: 'Identify and describe activities that involve chance · Identify and describe possible outcomes' },
     'measure-units':   { title: 'Measure with Blocks', emoji: '🟧', make: measureUnits, goal: 'Measure the lengths of objects using uniform informal units · Compare lengths using uniform informal units' },
@@ -1170,7 +1232,7 @@
   Object.entries(S1).forEach(([id, skill]) => { Topics.SKILLS[id] = { ...skill, stage: 'S1' }; });
 
   Topics.area('how-many').s1 = ['big-numbers', 'tens-ones', 'number-line', 'skip-counting'];
-  Topics.area('put-together').s1 = ['number-bonds', 'add-subtract', 'tens-jumps', 'equality'];
+  Topics.area('put-together').s1 = ['number-bonds', 'add-subtract', 'tens-jumps', 'equality', 'doubles', 'near-doubles', 'double-double', 'square-numbers'];
   Topics.area('patterns-sharing').s1 = ['multiply-groups', 'share-divide', 'double-half'];
   Topics.area('graphs-guessing').s1 = ['data-s1', 'chance-s1'];
   Topics.area('long-short').s1 =['measure-units', 'order-lengths', 'ruler', 'halves-quarters', 'eighths', 'find-the-way'];

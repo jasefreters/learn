@@ -119,9 +119,9 @@ The dock under the map holds these:
 - A finished island gets a decoration on the map, picked on the island page.
 - The grown-ups page has **This week**: days played, rounds, stars, games, what she avoided, and a summary to copy or email.
 
-## To do
+## The writing font
 
-- **NSW Foundation font**: Jason to send the font file for the Writing page. Check its licence allows it on a public website, then add it to `fonts/` with an `@font-face` in `css/styles.css` (the name `NSW Foundation` is already first in the font list in `trace.html`).
+- **Writing font**: the school Foundation font (outline letters with numbered arrows) can't go on the website, because its licence doesn't allow sharing the file. On each device, a grown-up chooses the font file under "Writing font on this device" on the grown-ups page. It is kept in that browser only (`Fun.saveWritingFont` in `js/fun.js`). Without it, the Writing page uses a plain font. To put it on the website instead, School Fonts would need to give a web licence.
 
 ## Tests
 

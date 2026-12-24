@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224132444">
+  <link rel="stylesheet" href="css/styles.css?v=20261224132904">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -33,6 +33,15 @@
     </form>
 
 
+    <section class="form-card voice-card" aria-labelledby="font-title">
+      <h2 id="font-title">✍️ Writing font on this device</h2>
+      <p class="hint">The Writing page uses the school Foundation font, with arrows showing how to form each letter. Its licence doesn't allow it on the website, so choose your font file here once on each device. It stays on this device and is never sent anywhere.</p>
+      <p id="font-status" class="admin-note">Checking…</p>
+      <label class="pill go-pill font-pick">Choose the font file<input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2" hidden></label>
+      <button class="pill small" id="font-clear" hidden>Remove it from this device</button>
+      <p id="font-preview" class="font-preview" hidden>abc 123</p>
+    </section>
+
     <section class="form-card voice-card" aria-labelledby="voice-title">
       <h2 id="voice-title">🗣️ Voice on this device</h2>
       <p class="hint">The AI voice sounds like a real person. It runs on this device (nothing is sent anywhere) and downloads about 90 MB once. Set it on each device. If a device is too slow to keep up, it automatically keeps its own voice.</p>
@@ -52,19 +61,19 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261224132444"></script>
-  <script src="js/rules.js?v=20261224132444"></script>
-  <script src="js/sound.js?v=20261224132444"></script>
-  <script src="js/voice.js?v=20261224132444"></script>
-  <script src="js/game.js?v=20261224132444"></script>
-  <script src="js/checkup.js?v=20261224132444"></script>
-  <script src="js/fun.js?v=20261224132444"></script>
-  <script src="js/draw.js?v=20261224132444"></script>
-  <script src="js/readings.js?v=20261224132444"></script>
-  <script src="js/skills.js?v=20261224132444"></script>
-  <script src="js/skills-s1.js?v=20261224132444"></script>
-  <script src="js/stories.js?v=20261224132444"></script>
-  <script src="js/words.js?v=20261224132444"></script>
+  <script src="js/config.js?v=20261224132904"></script>
+  <script src="js/rules.js?v=20261224132904"></script>
+  <script src="js/sound.js?v=20261224132904"></script>
+  <script src="js/voice.js?v=20261224132904"></script>
+  <script src="js/game.js?v=20261224132904"></script>
+  <script src="js/checkup.js?v=20261224132904"></script>
+  <script src="js/fun.js?v=20261224132904"></script>
+  <script src="js/draw.js?v=20261224132904"></script>
+  <script src="js/readings.js?v=20261224132904"></script>
+  <script src="js/skills.js?v=20261224132904"></script>
+  <script src="js/skills-s1.js?v=20261224132904"></script>
+  <script src="js/stories.js?v=20261224132904"></script>
+  <script src="js/words.js?v=20261224132904"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -310,6 +319,23 @@
     };
 
     if (token()) load();
+
+    // ---------- Writing font on this device ----------
+    const showFont = async () => {
+      const ok = await Fun.loadWritingFont();
+      $('font-status').textContent = ok ? '✅ The Writing page uses the school font on this device.' : 'Not on this device yet: the Writing page uses a plain font.';
+      $('font-clear').hidden = !ok;
+      $('font-preview').hidden = !ok;
+      $('font-preview').style.fontFamily = `'${Fun.FONT_NAME}'`;
+    };
+    $('font-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try { await Fun.saveWritingFont(file); } catch (error) { $('font-status').textContent = "That file isn't a font this browser can use. Try the .ttf file."; return; }
+      showFont();
+    });
+    $('font-clear').addEventListener('click', async () => { await Fun.clearWritingFont(); location.reload(); });
+    showFont();
 
     // ---------- Voice on this device ----------
     (() => {

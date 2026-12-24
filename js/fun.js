@@ -148,7 +148,49 @@ const Fun = (() => {
   };
   const realDone = (p) => (p.real && p.real.day === today() ? p.real.done : []);
 
+  // ---------- The handwriting font (on this device only) ----------
+  // The school font's licence doesn't allow it on the website, so a grown-up picks the font file
+  // once on each device (on the grown-ups page). It is kept in this browser's storage, never sent anywhere.
+  const FONT_NAME = 'School Writing';
+  const fontDb = () => new Promise((resolve, reject) => {
+    const req = indexedDB.open('learn-font', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('fonts');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const fontStore = async (mode, fn) => {
+    const db = await fontDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('fonts', mode);
+      const r = fn(tx.objectStore('fonts'));
+      tx.oncomplete = () => resolve(r && r.result);
+      tx.onerror = () => reject(tx.error);
+    });
+  };
+  // Load the font: true when it's ready to use. Also works when the font is installed on the device.
+  const loadWritingFont = async () => {
+    for (const src of [() => fontStore('readonly', (st) => st.get('writing')), async () => "local('FoundationOutlineNum'), local('FoundationOutlineNum Regular')"]) {
+      try {
+        const data = await src();
+        if (!data) continue;
+        const face = new FontFace(FONT_NAME, data);
+        await face.load();
+        document.fonts.add(face);
+        return true;
+      } catch (e) { /* not here: try the next way */ }
+    }
+    return false;
+  };
+  const saveWritingFont = async (file) => {
+    const data = await file.arrayBuffer();
+    await new FontFace(FONT_NAME, data).load(); // check it really is a font first
+    await fontStore('readwrite', (st) => st.put(data, 'writing'));
+    return true;
+  };
+  const clearWritingFont = () => fontStore('readwrite', (st) => st.delete('writing'));
+
   return {
+    FONT_NAME, loadWritingFont, saveWritingFont, clearWritingFont,
     toast, giveSticker, quest, questMark, petItems, petNow, meters, petNeeds, petXp, petTitle, NEEDS,
     DECOS, areaGames, areaFull, deco, setDeco, REAL, realToday, realDone,
   };

@@ -59,32 +59,41 @@ const HINTS = {
   // Flat Shapes
   'name-shape': [
     ['How many sides', 'Trace around the shape with your finger. Count each straight side as you go.'],
-    'Count the sides and the corners. Are the sides straight or curved?'],
+    ['NOT', 'Shapes can be turned around and still be the same shape. Count the sides of each one, and check they are straight.'],
+    'Count the sides and the corners. Are the sides straight or curved? A shape is still the same shape when it is turned.'],
   'shape-spotting': 'Trace the outline with your finger. Is it curved or straight? How many sides does it have?',
   'bigger-space': [
     ['How many squares', COUNT_TIP],
     'Which one covers more of the page? Imagine putting one on top of the other.'],
   // Solid Shapes
   'solids': [
+    ['AND stack', 'To roll it needs a curved side. To stack it needs flat ends. Which one has both?'],
     ['roll', 'Things with a curved side can roll. Things with only flat faces slide or stack.'],
     'Think about the real thing. Is it round like a ball, flat-sided like a box, or round with flat ends?'],
   'build-it': [['How many', COUNT_TIP], 'Count the blocks in each one. More blocks means it takes up more space.'],
   'fill-it': 'Think about pouring water in. Look at how full each one is, and how big it is.',
   // Heavy, Light & Time
   'heavy-light': [
+    ['both scales', 'On each scale, the side that goes down is heavier. Find the one that wins on its scale and is never lighter.'],
     ['scale', 'The side that goes down is heavier. The side that goes up is lighter.'],
     'Imagine holding it in your hands. Would it be easy to lift, or hard?'],
   'takes-longer': 'Imagine doing it. Is it over in a moment, or does it take a long time?',
   'days': [
     ['weekend', 'The weekend is the days when there is no school.'],
+    ['after tomorrow|before yesterday', 'Say the days in order, starting from today. Count two days along.'],
     'Say the days of the week in order. You can count them on your fingers.'],
-  'oclock': CLOCK_TIP,
+  'oclock': [
+    ['1 hour', 'Look at the short hand. One hour later it moves on one number. One hour ago it was one number back.'],
+    CLOCK_TIP],
   // Graphs & Guessing
   'picture-graphs': [
-    ['How many more', 'Count both rows. Then count on from the smaller number to the bigger one.'],
+    ['How many more|How many fewer', 'Count both rows. Then count on from the smaller number to the bigger one.'],
+    [' or ', 'Count the first row. Then keep counting on with the second row.'],
     ['most|fewest', MOST_TIP],
     'Find the right row. Point to each picture as you count.'],
-  'lucky-dip': 'Look at what is in the bag. Is there lots of that colour, a little, or none at all?',
+  'lucky-dip': [
+    ['NOT', 'Look carefully at every colour in the bag. Which one is not there at all?'],
+    'Look at what is in the bag. Is there lots of that colour, a little, or none at all?'],
 
   // Stage 1 numbers
   'big-numbers': [
@@ -113,6 +122,7 @@ const HINTS = {
     'Count one row. Then count that many rows. You can skip count by the row each time.'],
   'number-bonds': [
     ['___', 'Work out the sum first. Then compare it with the other number: bigger, smaller, or the same?'],
+    ['20', 'Make 10 first, then add one more ten. Count on from the number you have to 20.'],
     'Use your fingers. Show the number you have, then count how many more fingers to reach the number you need.'],
   'add-subtract': [
     ['symbol', 'Think about what each sign does. Does it join groups, take some away, or show both sides are the same?'],
@@ -143,16 +153,19 @@ const HINTS = {
     'Line them up at the start. Look at where each one ends.'],
   'ruler': [
     ['centimetres or metres', 'Could you hold it in your hand? Small things use centimetres. Big things use metres.'],
+    ['start at zero', 'Find the number where it starts and the number where it ends. Count the jumps between them.'],
     'Start at the zero on the ruler. See which number the end lines up with.'],
-  'halves-quarters': 'Count the parts. Are they all the same size? Halves are two equal parts, quarters are four.',
+  'halves-quarters': [
+    ['three quarters', 'Quarters are four equal parts. Three quarters means three of the four parts are coloured.'],
+    'Count the parts. Are they all the same size? Halves are two equal parts, quarters are four.'],
   'eighths': 'Each fold in half makes twice as many pieces. Count the equal parts.',
   'find-the-way': 'Put your finger on the first picture. Move one square at a time: up, down, left or right.',
   'shape-sorter': [
     ['How many sides|How many corners|sides\\?', 'Trace around the shape with your finger. Count each side or corner as you go.'],
     'Count the sides and the corners. Are they all the same length?'],
   'shape-puzzles': 'Imagine sliding the pieces together, or cutting along the line. What shape do you see?',
-  'turns': 'A quarter turn is like the long hand of a clock moving from 12 to 3. Clockwise goes the way clock hands go.',
-  'slide-flip': 'A slide moves it without turning. A flip makes it face the other way, like in a mirror.',
+  'turns': 'A three-quarter turn is three quarter turns. A quarter turn is like the long hand of a clock moving from 12 to 3. Clockwise goes the way clock hands go.',
+  'slide-flip': 'A slide moves it without turning. A flip makes it face the other way, like in a mirror. A turn spins it around.',
   'tile-it': [['How many', COUNT_TIP], 'Count the tiles in each one. The tiles cover it with no gaps.'],
   'rows-columns': [
     ['How many rows', 'Rows go across, like seats in a cinema. Count down the side.'],
@@ -166,7 +179,9 @@ const HINTS = {
     ['best to fill', 'Think about how big the thing is. A big thing needs a big container to fill it quickly.'],
     ['How many cups', COUNT_TIP],
     'More cups means it holds more. Look at how many cups each one takes.'],
-  'pack-box': 'Count how many fit in one row. Then count how many rows fill the box.',
+  'pack-box': [
+    ['2 layers', 'Count the cubes in one layer first. Then add another layer the same.'],
+    'Count how many fit in one row. Then count how many rows fill the box.'],
   'balance': [
     ['How many cubes', 'Look at the side with the cubes. Count them when the balance is level.'],
     'The side that goes down is heavier. If it is level, they weigh the same.'],
@@ -174,6 +189,7 @@ const HINTS = {
   'months': [
     ['summer', 'Summer is the hottest time of year. Which months are hot here?'],
     ['How many', 'Say the months in order and count them on your fingers.'],
+    ['2 months', 'Say the months in order from the one you know. Count two months along.'],
     'Say the months of the year in order, like a song.'],
   'half-past': CLOCK_TIP,
   'quarter-past': 'Long hand on the 3 means quarter past. Long hand on the 6 means half past. Long hand on the 9 means quarter to.',
@@ -181,18 +197,25 @@ const HINTS = {
   // Reading and words
   'letters': [
     ['same letter', 'Look closely at the shape of the letter. Is it tall or short? Does it have a line, a curve or a dot?'],
+    ['end with', 'Say the word slowly. Listen to the very last sound.'],
     'Say the word slowly. Listen to the very first sound.'],
-  'rhyme': 'Say each word out loud. Rhyming words sound the same at the end. Listen to the ending.',
+  'rhyme': [
+    ['NOT rhyme', 'Say each word out loud. Three end with the same sound. Which one sounds different at the end?'],
+    'Say each word out loud. Rhyming words sound the same at the end. Listen to the ending.'],
   'picture-match': 'Read each word, pointing as you go from left to right. Then look at the pictures.',
-  'big-little': 'Say the letter\'s name. Big and little letters can look different but have the same name.',
-  'build-word': 'Say the word slowly and stretch it out. What sound do you hear first? Then next?',
-  'story-time': 'Think back to the story. Who was in it, and what happened?',
+  'big-little': [['pair', 'Say the name of the big letter, then the little letter. Are they the same name? Watch out for letters like b and d.'], 'Say the letter\'s name. Big and little letters can look different but have the same name.'],
+  'build-word': 'Say the word slowly and stretch it out. What sound do you hear first? Then the middle? Then the end?',
+  'story-time': 'Think back to the story. Listen to the question again. Some answers are in the story but answer a different question.',
   'story-order': 'What happened first? What happened at the end? Find the beginning first.',
-  'fix-sentence': 'A sentence starts with a capital letter and ends with a full stop. Check the spaces between words too.',
+  'fix-sentence': 'A sentence starts with a capital letter and ends with a full stop. The other words start with little letters, unless it is a name or I.',
   'noun-verb': 'A thing is something you can touch or see. A doing word is something you can do with your body.',
-  'describe': 'Think about what each one is like: its colour, size, shape, taste or speed.',
+  'describe': [
+    ['opposite', 'The opposite is as different as can be. Picture it, then think of the word for the other way round.'],
+    'Think about what each one is like: its colour, size, shape, taste or speed.'],
   'story-time-s1': 'Think back to the story. What did the characters say and do? How did they feel?',
-  'story-order-s1': 'Find the beginning first. Look for words like first, then, next and at the end.',
+  'story-order-s1': [
+    ['belong', 'Read every card. One is about something else, so leave it out. Then find the beginning.'],
+    'Find the beginning first. Look for words like first, then, next and at the end.'],
   'build-word-s1': 'Say the word slowly. Some sounds are made with two letters together.',
   'fix-sentence-s1': 'Does it ask something? Is it said in an excited way? Think about how the sentence should end.',
   'detective-s1': 'Read the sentence out loud. Ask about each word: a thing, a doing word, a describing word, or a word standing in for a name?',

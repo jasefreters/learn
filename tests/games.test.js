@@ -21,7 +21,7 @@ test('every game makes questions that can be answered', async () => {
     const bad = {}; const kinds = {};
     for (const [id, s] of Object.entries(Topics.SKILLS)) {
       if (!s.make) continue;
-      for (const level of s.levels || (/-s1$/.test(id) ? ['s1'] : ['little', 'big'])) for (let i = 0; i < 300; i++) {
+      for (const level of s.levels || (s.stage === 'S1' ? ['big', 'tricky'] : ['little', 'big'])) for (let i = 0; i < 300; i++) {
         let q; try { q = await s.make(level); } catch (e) { bad[id + ' ' + level] = 'error: ' + e.message; break; }
         if (!q) { bad[id + ' ' + level] = 'no question'; break; }
         const kind = q.choices ? 'choices' : 'other'; kinds[kind] = (kinds[kind] || 0) + 1;
@@ -145,7 +145,7 @@ test('help tips never name the right answer', async () => {
     const out = new Set();
     for (const [id, s] of Object.entries(Topics.SKILLS)) {
       if (!s.make) continue;
-      for (const level of s.levels || (/-s1$/.test(id) ? ['s1'] : ['little', 'big'])) for (let i = 0; i < 200; i++) {
+      for (const level of s.levels || (s.stage === 'S1' ? ['big', 'tricky'] : ['little', 'big'])) for (let i = 0; i < 200; i++) {
         const q = await s.make(level);
         const tip = tipOf(id, q);
         const word = (t) => new RegExp(`\\b${String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');

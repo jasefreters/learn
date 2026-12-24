@@ -28,7 +28,8 @@ const Learn = (() => {
   const STORE_KEY = 'learn-v2';
   const needed = (level) => (level === 'big' ? 4 : 3);
   const STEP_KEY = 'learn-steps';
-  const STEP_LOOKS = [{ icon: '🌱', name: 'Easy' }, { icon: '🌿', name: 'Just right' }, { icon: '🌳', name: 'Tricky' }];
+  const STEP_LOOKS = [{ icon: '🌱', name: 'Easy' }, { icon: '🌿', name: 'Just right' }, { icon: '🌳', name: 'Tricky!' }];
+  const TRICKY = 2; // the step that is Tricky
   const UP_AFTER = 3;
   const DOWN_AFTER = 2;
   const savedStep = (who, game) => {
@@ -623,6 +624,7 @@ const Learn = (() => {
     let helpStep = 0;
     let takeAwayTile = null; // set by tap-in-order questions
     let results = [];
+    let trickyRight = []; // for each question this round: right first time on Tricky
 
     // How tricky: which step this child is on in this game (see the top of this file).
     const steps = activity.steps || [{ level: p.level }];
@@ -640,7 +642,9 @@ const Learn = (() => {
       el.setAttribute('aria-label', `How tricky: ${look.name}`);
       el.className = `meter step-${step} ${how || ''}`;
       el.innerHTML = `<span class="meter-icon">${look.icon}</span><span class="meter-bar">${
-        steps.map((_, i) => `<i class="${i <= step ? 'on' : ''} ${i === step ? 'now' : ''}"></i>`).join('')}</span>`;
+        steps.map((_, i) => `<i class="${i <= step ? 'on' : ''} ${i === step ? 'now' : ''}"></i>`).join('')}</span><span class="meter-name">${look.name}</span>`;
+      // On Tricky the question card shows it too, so it's clear these are the tricky questions.
+      document.querySelector('.board').classList.toggle('on-tricky', step === TRICKY);
     };
     const moveStep = (by) => {
       step += by;
@@ -670,8 +674,8 @@ const Learn = (() => {
       // Stepping stones: one per question, with the pet (or a paw) hopping along.
       const pet = p.wearing.pet ? `<img src="img/items/${p.wearing.pet}.png" alt="">` : '🐾';
       $('path').innerHTML = [...Array(QUESTIONS_PER_STAR)].map((_, i) => {
-        const state = i < results.length ? (results[i] ? 'good' : 'ok') : '';
-        const mark = state === 'good' ? '✓' : state === 'ok' ? '•' : '';
+        const state = i < results.length ? (results[i] ? (trickyRight[i] ? 'good tricky' : 'good') : 'ok') : '';
+        const mark = state === 'good tricky' ? '🌳' : state === 'good' ? '✓' : state === 'ok' ? '•' : '';
         const here = i === Math.min(results.length, QUESTIONS_PER_STAR - 1) ? `<span class="walker">${pet}</span>` : '';
         return `<li class="${state}"><span class="stone">${mark}</span>${here}</li>`;
       }).join('');
@@ -778,7 +782,10 @@ const Learn = (() => {
 
     const endRound = () => {
       const rightFirstTime = results.filter(Boolean).length;
+      const tricky = trickyRight.filter(Boolean).length;
+      const trickyNote = tricky ? ` ${tricky === 1 ? 'One was a Tricky one' : `${tricky} were Tricky ones`} 🌳!` : '';
       results = [];
+      trickyRight = [];
       p = player();
       if (activity.onEnd) { showStatus(); activity.onEnd({ rightFirstTime, next, buddy }); return; }
       if (rightFirstTime < needed(p.level)) {
@@ -786,7 +793,7 @@ const Learn = (() => {
         buddy('oops');
         say("So close! Let's try again.");
         panel({ icon: icon('star', ''), title: 'So close!',
-          text: `You got ${rightFirstTime} right first time. Get ${needed(p.level)} to fill a star.`,
+          text: `You got ${rightFirstTime} right first time.${trickyNote} Get ${needed(p.level)} to fill a star.`,
           buttons: [{ label: 'Try again', onClick: next }] });
         return;
       }
@@ -796,7 +803,7 @@ const Learn = (() => {
         buddy('cheer');
         Sound.play('right');
         say('Great practice!');
-        panel({ icon: '🎯', title: 'Great practice!', text: `You got ${rightFirstTime} out of ${QUESTIONS_PER_STAR}.`,
+        panel({ icon: '🎯', title: 'Great practice!', text: `You got ${rightFirstTime} out of ${QUESTIONS_PER_STAR}.${trickyNote}`,
           buttons: [{ label: 'Keep going', onClick: next }, { label: 'Pick another game', plain: true, href: activity.back }] });
         return;
       }
@@ -829,8 +836,8 @@ const Learn = (() => {
       buddy('dance');
       Sound.play('star');
       confetti(['⭐', '✨', '🌟']);
-      say('You earned a star!');
-      panel({ icon: icon('star', ''), title: 'You earned a star!', text: `${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
+      say(tricky ? 'You earned a star, with tricky ones too!' : 'You earned a star!');
+      panel({ icon: icon('star', ''), title: 'You earned a star!', text: `${trickyNote.trim() ? `${trickyNote.trim()} ` : ''}${Rules.STARS_PER_ACTIVITY - filled} more for a trophy!`,
         buttons: [{ label: 'Keep going', onClick: next }] });
     };
 
@@ -896,6 +903,7 @@ const Learn = (() => {
       if (button) button.classList.add('right');
       const firstTime = !missed && !helped;
       results.push(firstTime);
+      trickyRight.push(firstTime && step === TRICKY);
       $('help').disabled = true;
       rightRun = firstTime ? rightRun + 1 : 0;
       missRun = firstTime ? 0 : missRun + 1;

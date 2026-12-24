@@ -642,6 +642,30 @@ const Topics = (() => {
 
   const nameShape = (level) => {
     const colours = shuffle(COLOUR_NAMES);
+    if (isTricky(level)) {
+      // Every shape is turned, and the triangles come in different kinds.
+      const turn = () => rand(15, 165);
+      const kind = pick(['find', 'find', 'sides', 'not']);
+      if (kind === 'find') {
+        const target = pick(['triangle', 'square', 'rectangle']);
+        const look = target === 'triangle' ? pick(['triangle', 'rightTriangle', 'thinTriangle']) : target === 'rectangle' ? pick(['rectangle', 'tallRectangle']) : 'square';
+        const others = shuffle(['circle', 'pentagon', 'oval', ...['triangle', 'square', 'rectangle'].filter((x) => x !== target)]).slice(0, 3);
+        const opts = shuffle([[target, look], ...others.map((o) => [o, o])]);
+        return { prompt: `Tap the ${target}!`, say: `Tap the ${target}. It might be turned around!`, answer: target,
+          choices: opts.map(([key, s], i) => opt(key, Draw.shape(s, C[colours[i]], turn()), 'a shape')) };
+      }
+      if (kind === 'sides') {
+        const [s, sides] = pick([['thinTriangle', 3], ['rightTriangle', 3], ['tallRectangle', 4], ['diamond', 4], ['pentagon', 5], ['square', 4]]);
+        return { prompt: 'How many sides?', say: 'How many sides does this shape have? Count them carefully.', show: Draw.shape(s, C[colours[0]], turn()), answer: sides, choices: numOpts(sides, 2, 6, 4) };
+      }
+      const target = pick(['triangle', 'rectangle']);
+      const fam = target === 'triangle' ? ['triangle', 'rightTriangle', 'thinTriangle'] : ['rectangle', 'tallRectangle', 'square'];
+      const odd = target === 'triangle' ? pick(['curvyTriangle', 'arrow', 'diamond']) : pick(['diamond', 'pentagon', 'oval']);
+      return {
+        prompt: `Which one is NOT a ${target}?`, answer: 'odd',
+        choices: shuffle([...fam.map((f) => [f, f]), ['odd', odd]]).map(([key, sh], i) => opt(key, Draw.shape(sh, C[colours[i]], turn()), 'a shape')),
+      };
+    }
     const kind = isBig(level) ? pick(['name', 'name', 'sides', 'not']) : 'name';
     if (kind === 'name') {
       const pool = isBig(level) ? Object.keys(BASIC) : ['circle', 'square', 'triangle'];
@@ -672,6 +696,24 @@ const Topics = (() => {
   const STRAIGHT = ['square', 'triangle', 'star', 'pentagon', 'diamond'];
 
   const shapeSpotting = (level) => {
+    if (isTricky(level)) {
+      // Four to choose from, and the shapes are turned.
+      const kind = pick(['curved', 'straight', 'turned']);
+      if (kind === 'turned') {
+        const target = pick(['triangle', 'square']);
+        const look = target === 'triangle' ? pick(['triangle', 'rightTriangle', 'thinTriangle']) : 'square';
+        const others = shuffle(['circle', 'pentagon', 'oval', 'semicircle', target === 'triangle' ? 'square' : 'triangle']).slice(0, 3);
+        return { prompt: `Find the ${target}!`, say: `Find the ${target}. It might be turned around!`, answer: target,
+          choices: shuffle([[target, look], ...others.map((o) => [o, o])]).map(([key, sh]) => opt(key, Draw.shape(sh, C[pick(COLOUR_NAMES)], rand(15, 165)), 'a shape')) };
+      }
+      const curved = kind === 'curved';
+      const right = pick(curved ? CURVED : STRAIGHT);
+      const wrong = shuffle(curved ? STRAIGHT : CURVED).slice(0, 3);
+      return {
+        prompt: curved ? 'Which one has curved sides?' : 'Which one has only straight sides?', answer: right,
+        choices: shuffle([right, ...wrong]).map((sh) => opt(sh, Draw.shape(sh, C[pick(COLOUR_NAMES)], rand(0, 90)), 'a shape')),
+      };
+    }
     const kind = pick(isBig(level) ? ['object', 'curved', 'straight', 'turned'] : ['object', 'turned']);
     if (kind === 'object') {
       const target = pick(Object.keys(OBJECTS));
@@ -712,6 +754,20 @@ const Topics = (() => {
   };
 
   const biggerSpace = (level) => {
+    if (isTricky(level)) {
+      // More squares, and shapes that are close in size.
+      if (Math.random() < 0.5) {
+        const k = rand(7, 12);
+        return { prompt: 'How many squares cover this shape?', show: Draw.squares(blob(k), C.green), answer: k, choices: numOpts(k, 4, 14, 4) };
+      }
+      const base = rand(4, 9);
+      const sizes = shuffle([base, base + 1, base + 2]);
+      const most = Math.random() < 0.5;
+      return {
+        prompt: most ? 'Which covers the most squares?' : 'Which covers the fewest squares?', answer: most ? base + 2 : base,
+        choices: sizes.map((k) => opt(k, Draw.squares(blob(k), C[pick(COLOUR_NAMES)]), `${k} squares`)),
+      };
+    }
     if (isBig(level) && Math.random() < 0.6) {
       if (Math.random() < 0.5) {
         const k = rand(3, 8);
@@ -745,6 +801,28 @@ const Topics = (() => {
   };
 
   const solids = (level) => {
+    if (isTricky(level)) {
+      const kind = pick(['name', 'name', 'roll', 'both']);
+      if (kind === 'name') {
+        const pool = ['sphere', 'cube', 'cylinder', 'cone'];
+        const target = pick(pool);
+        return { prompt: `Which is shaped like a ${target}?`, answer: target, choices: shuffle(pool).map((sh) => opt(sh, pick(SOLIDS[sh].items), 'this one')) };
+      }
+      if (kind === 'both') {
+        // Only a cylinder can roll and also stack.
+        const wrong = [pick(['sphere', 'cone']), pick(['cube', 'box'])];
+        return { prompt: 'Which one can roll AND stack?', say: 'Which one can roll, and can also be stacked in a tower?', answer: 'cylinder',
+          choices: shuffle(['cylinder', ...wrong]).map((sh) => opt(sh, pick(SOLIDS[sh].items), 'this one')) };
+      }
+      const canRoll = Math.random() < 0.5;
+      const yes = Object.keys(SOLIDS).filter((x) => SOLIDS[x].rolls === canRoll);
+      const no = Object.keys(SOLIDS).filter((x) => SOLIDS[x].rolls !== canRoll);
+      const target = pick(yes);
+      return {
+        prompt: canRoll ? 'Which one can roll?' : 'Which one can NOT roll?', answer: target,
+        choices: shuffle([target, ...shuffle(no).slice(0, 3)]).map((sh) => opt(sh, pick(SOLIDS[sh].items), 'this one')),
+      };
+    }
     const kind = pick(isBig(level) ? ['name', 'name', 'roll'] : ['name']);
     if (kind === 'name') {
       const pool = isBig(level) ? ['sphere', 'cube', 'cylinder', 'cone'] : ['sphere', 'box', 'cylinder', 'cone'];
@@ -767,6 +845,29 @@ const Topics = (() => {
 
   const buildIt = (level) => {
     const colours = shuffle(COLOUR_NAMES);
+    if (isTricky(level)) {
+      // Bigger builds, and builds that are close.
+      const build = () => [...Array(rand(3, 4))].map(() => rand(1, 4));
+      const total = (b) => b.reduce((t, h) => t + h, 0);
+      if (Math.random() < 0.5) {
+        const b = build();
+        return { prompt: 'How many blocks?', show: Draw.blocks(b, C[colours[0]]), answer: total(b), choices: numOpts(total(b), 3, 16, 4) };
+      }
+      let builds;
+      do {
+        builds = [];
+        while (builds.length < 3) {
+          const b = build();
+          if (!builds.some((x) => total(x) === total(b))) builds.push(b);
+        }
+      } while (Math.max(...builds.map(total)) - Math.min(...builds.map(total)) > 4);
+      const most = Math.random() < 0.5;
+      const answer = (most ? Math.max : Math.min)(...builds.map(total));
+      return {
+        prompt: most ? 'Which one used the most blocks?' : 'Which one used the fewest blocks?', answer,
+        choices: builds.map((b, i) => opt(total(b), Draw.blocks(b, C[colours[i]]), `${total(b)} blocks`)),
+      };
+    }
     if (!isBig(level)) {
       const hs = distinct(3, 1, 5);
       return {
@@ -796,6 +897,24 @@ const Topics = (() => {
   const CONTAINERS = [['🥄', 'spoon', 1], ['☕', 'cup', 2], ['🫖', 'teapot', 3], ['🪣', 'bucket', 4], ['🛁', 'bath', 5], ['🏊', 'pool', 6]];
 
   const fillIt = (level) => {
+    if (isTricky(level)) {
+      // Jars that are close, and cups that are only one apart.
+      if (Math.random() < 0.5) {
+        const levels = shuffle([0.3, 0.45, 0.6, 0.75]);
+        const most = Math.random() < 0.5;
+        return { prompt: most ? 'Which jar has the most water?' : 'Which jar has the least water?', answer: most ? 0.75 : 0.3,
+          choices: levels.map((l) => opt(l, Draw.jar(l), 'a jar')) };
+      }
+      const a = rand(3, 7);
+      const b = a + pick([-1, 1]);
+      const more = Math.random() < 0.5;
+      return {
+        prompt: more ? 'Which one holds more?' : 'Which one holds less?',
+        say: `It takes ${a} cups of water to fill the bowl, and ${b} cups to fill the jar. Which one holds ${more ? 'more' : 'less'}?`,
+        show: `<div class="compare-rows"><div>🥣 = ${'☕'.repeat(a)}</div><div>🫙 = ${'☕'.repeat(b)}</div></div>`,
+        answer: (a > b) === more ? 'bowl' : 'jar', choices: [pictureOpt('bowl', '🥣', 'bowl'), pictureOpt('jar', '🫙', 'jar')],
+      };
+    }
     const kind = pick(isBig(level) ? ['containers', 'jars', 'cups'] : ['containers', 'jars']);
     if (kind === 'containers') {
       const set = shuffle(CONTAINERS).slice(0, 3);
@@ -835,6 +954,27 @@ const Topics = (() => {
   const TOYS = ['🧸', '🚂', '⚽', '🎁', '🧩', '🪀', '🪁', '🦖'];
 
   const heavyLight = (level) => {
+    if (isTricky(level)) {
+      const kind = pick(['two', 'two', 'four']);
+      if (kind === 'two') {
+        // Two scales: work out which is heaviest (or lightest) of all three.
+        const [a, b, c] = shuffle(TOYS).slice(0, 3); // a is heavier than b, b is heavier than c
+        const heavy = Math.random() < 0.5;
+        const first = Math.random() < 0.5 ? Draw.scale(a, b, 'left') : Draw.scale(b, a, 'right');
+        const second = Math.random() < 0.5 ? Draw.scale(b, c, 'left') : Draw.scale(c, b, 'right');
+        return {
+          prompt: heavy ? 'Look at both scales. Which is the heaviest?' : 'Look at both scales. Which is the lightest?',
+          show: `<div class="two-scales">${first}${second}</div>`, answer: heavy ? a : c,
+          choices: shuffle([a, b, c]).map((x) => opt(x, x, 'this one')),
+        };
+      }
+      let set;
+      do { set = shuffle(WEIGHTS).slice(0, 4); } while (
+        set.some((x, i) => set.some((y, j) => i !== j && Math.abs(x[2] - y[2]) < 2)));
+      const heavy = Math.random() < 0.5;
+      return { prompt: `Which is ${heavy ? 'heaviest' : 'lightest'}?`, answer: (heavy ? Math.max : Math.min)(...set.map((w) => w[2])),
+        choices: set.map(([e, name, w]) => pictureOpt(w, e, name)) };
+    }
     const kind = pick(isBig(level) ? ['pair', 'scale', 'scale', 'three'] : ['pair', 'pair', 'scale']);
     if (kind === 'scale') {
       const [left, right] = shuffle(TOYS).slice(0, 2);
@@ -866,6 +1006,17 @@ const Topics = (() => {
   ];
 
   const takesLonger = (level) => {
+    if (isTricky(level)) {
+      let set;
+      do { set = shuffle(EVENTS).slice(0, 4); } while (
+        set.some((a, i) => set.some((b, j) => i !== j && Math.abs(a[2] - b[2]) < 2)));
+      const longer = Math.random() < 0.5;
+      return {
+        prompt: longer ? 'Which takes the longest time?' : 'Which takes the shortest time?', words: true, layout: 'column',
+        answer: (longer ? Math.max : Math.min)(...set.map((ev) => ev[2])),
+        choices: set.map(([e, text, t]) => opt(t, `<span class="emo-inline">${e}</span> ${text}`, text)),
+      };
+    }
     const count = isBig(level) ? 3 : 2;
     const gap = isBig(level) ? 2 : 3;
     let set;
@@ -885,6 +1036,21 @@ const Topics = (() => {
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   const days = (level) => {
+    if (isTricky(level)) {
+      // Two days away: the day after tomorrow and the day before yesterday.
+      const i = rand(0, 6);
+      const kind = pick(['after2', 'before2', 'after', 'before']);
+      const q = {
+        after2: [`Today is ${DAYS[i]}. What day is the day after tomorrow?`, DAYS[(i + 2) % 7]],
+        before2: [`Today is ${DAYS[i]}. What day was the day before yesterday?`, DAYS[(i + 5) % 7]],
+        after: [`Today is ${DAYS[i]}. What day is tomorrow?`, DAYS[(i + 1) % 7]],
+        before: [`Today is ${DAYS[i]}. What day was yesterday?`, DAYS[(i + 6) % 7]],
+      }[kind];
+      // The wrong answers are the days next to the right one, so you have to think.
+      const r = DAYS.indexOf(q[1]);
+      const wrong = shuffle([DAYS[(r + 1) % 7], DAYS[(r + 6) % 7], DAYS[i]].filter((d, k, all) => d !== q[1] && all.indexOf(d) === k)).slice(0, 2);
+      return { prompt: q[0], words: true, layout: 'column', answer: q[1], choices: wordOpts(q[1], wrong) };
+    }
     const kind = pick(isBig(level) ? ['after', 'before', 'tomorrow', 'yesterday', 'week', 'weekend'] : ['weekend', 'after']);
     const i = rand(0, 6);
     const otherDays = (right) => shuffle(DAYS.filter((d) => d !== right)).slice(0, 2);
@@ -907,6 +1073,18 @@ const Topics = (() => {
   };
 
   const oclock = (level) => {
+    if (isTricky(level)) {
+      // One hour later or earlier.
+      const h = rand(1, 12);
+      const later = Math.random() < 0.5;
+      const answer = later ? (h % 12) + 1 : ((h + 10) % 12) + 1;
+      const wrong = shuffle([h, later ? ((h + 10) % 12) + 1 : (h % 12) + 1, ((answer + 1) % 12) + 1].filter((x, k, all) => x !== answer && all.indexOf(x) === k)).slice(0, 2);
+      return {
+        prompt: later ? 'What time will it be in 1 hour?' : 'What time was it 1 hour ago?',
+        say: later ? `It is ${h} o'clock. What time will it be in one hour?` : `It is ${h} o'clock. What time was it one hour ago?`,
+        show: Draw.clock(h), words: true, answer, choices: shuffle([answer, ...wrong]).map((x) => opt(x, `${x} o'clock`)),
+      };
+    }
     const hours = distinct(3, 1, 12);
     const h = hours[0];
     const kind = pick(isBig(level) ? ['read', 'find', 'digital', 'toClock'] : ['read', 'find']);
@@ -937,6 +1115,28 @@ const Topics = (() => {
   ];
 
   const pictureGraphs = (level) => {
+    if (isTricky(level)) {
+      // Four rows, and questions that need two rows.
+      const [title, all] = pick(GRAPHS);
+      const cats = shuffle(all);
+      const counts = distinct(4, 1, 8);
+      const show = Draw.graph(title, cats.map(([e], i) => [e, counts[i]]));
+      const [i, j] = distinct(2, 0, 3);
+      const kind = pick(['both', 'more', 'fewer']);
+      if (kind === 'both') {
+        const t = counts[i] + counts[j];
+        return { prompt: `How many chose ${cats[i][0]} or ${cats[j][0]}?`, say: `How many children chose ${cats[i][1]} or ${cats[j][1]} altogether?`,
+          show, answer: t, choices: numOpts(t, 2, 16, 4) };
+      }
+      const [hi, lo] = counts[i] > counts[j] ? [i, j] : [j, i];
+      const d = counts[hi] - counts[lo];
+      if (kind === 'more') {
+        return { prompt: `How many more chose ${cats[hi][0]} than ${cats[lo][0]}?`, say: `How many more children chose ${cats[hi][1]} than ${cats[lo][1]}?`,
+          show, answer: d, choices: numOpts(d, 1, 8, 4) };
+      }
+      return { prompt: `How many fewer chose ${cats[lo][0]} than ${cats[hi][0]}?`, say: `How many fewer children chose ${cats[lo][1]} than ${cats[hi][1]}?`,
+        show, answer: d, choices: numOpts(d, 1, 8, 4) };
+    }
     const [title, all] = pick(GRAPHS);
     const cats = shuffle(all).slice(0, 3);
     const counts = distinct(3, 1, isBig(level) ? 7 : 5);
@@ -965,6 +1165,23 @@ const Topics = (() => {
 
   const luckyDip = (level) => {
     const colours = shuffle(['red', 'blue', 'yellow', 'green', 'purple', 'orange']);
+    if (isTricky(level)) {
+      // Three colours in the bag.
+      const [a, b, c, out] = colours;
+      const kind = pick(['likely', 'least', 'cannot']);
+      if (kind === 'cannot') {
+        const counts = { [a]: rand(2, 4), [b]: rand(2, 4), [c]: rand(1, 3) };
+        return { prompt: 'Which colour can you NOT pull out?', say: 'Which colour can you NOT pull out of the bag?', show: Draw.bag(counts), answer: out,
+          choices: shuffle([out, a, b]).map((x) => opt(x, Draw.marble(x), x)) };
+      }
+      const counts = { [a]: rand(6, 8), [b]: rand(3, 4), [c]: 1 };
+      const most = kind === 'likely';
+      return {
+        prompt: most ? 'Which colour will you most likely pull out?' : 'Which colour are you least likely to pull out?',
+        say: most ? 'If you reach in without looking, which colour will you most likely pull out?' : 'If you reach in without looking, which colour are you least likely to pull out?',
+        show: Draw.bag(counts), answer: most ? a : c, choices: shuffle([a, b, c]).map((x) => opt(x, Draw.marble(x), x)),
+      };
+    }
     const kind = pick(isBig(level) ? ['could', 'likely', 'yesno'] : ['could']);
     if (kind === 'likely') {
       const [a, b] = colours;
@@ -1005,7 +1222,28 @@ const Topics = (() => {
   ];
   const SOUNDS_LIKE = { c: ['k', 's'], k: ['c'], s: ['c'] };
 
+  // Words whose last sound is one clear letter.
+  const END_WORDS = [['🐱', 'cat'], ['🐶', 'dog'], ['🐸', 'frog'], ['🎩', 'hat'], ['🦁', 'lion'], ['🌙', 'moon'], ['🐷', 'pig'], ['☀️', 'sun'], ['🚐', 'van'], ['🚌', 'bus'], ['🛏️', 'bed'], ['🐛', 'bug']];
   const letters = (level) => {
+    if (isTricky(level)) {
+      // The last sound, or the first sound with four letters to choose from.
+      if (Math.random() < 0.5) {
+        const [emoji, word] = pick(END_WORDS);
+        const last = word[word.length - 1];
+        return {
+          prompt: `What does ${word} end with?`, say: `What sound does ${word} end with?`,
+          show: `<div class="word">${emoji}<span>${word.slice(0, -1)}_</span></div>`, answer: last,
+          choices: withDistractors(last, ALPHABET.filter((l) => !(SOUNDS_LIKE[last] || []).includes(l)), 4).map((l) => opt(l, l)),
+        };
+      }
+      const [emoji, word] = pick(WORDS);
+      const first = word[0];
+      return {
+        prompt: `What does ${word} start with?`,
+        show: `<div class="word">${emoji}<span>_${word.slice(1)}</span></div>`, answer: first,
+        choices: withDistractors(first, ALPHABET.filter((l) => !(SOUNDS_LIKE[first] || []).includes(l)), 4).map((l) => opt(l, l)),
+      };
+    }
     if (!isBig(level)) {
       const letter = pick(ALPHABET).toUpperCase();
       return {
@@ -1040,19 +1278,19 @@ const Topics = (() => {
     'longer':          { title: 'Long & Short',       emoji: '✏️', make: longer, levels: ['little', 'big', 'tricky'],         goal: 'Use direct and indirect comparisons to decide which is longer' },
     'halfway':         { title: 'Halfway',            emoji: '🐞', make: halfway, levels: ['little', 'big', 'tricky'],        goal: 'Create half a length' },
     'where':           { title: 'Where Is It?',       emoji: '📍', make: where, levels: ['little', 'big', 'tricky'],          goal: 'Describe position and movement of oneself' },
-    'name-shape':      { title: 'Name the Shape',     emoji: '🔺', make: nameShape,      goal: 'Sort, describe and name familiar shapes' },
-    'shape-spotting':  { title: 'Shape Spotting',     emoji: '🔍', make: shapeSpotting,  goal: 'Represent shapes' },
-    'bigger-space':    { title: 'Big Space, Small Space', emoji: '🟩', make: biggerSpace, goal: 'Identify and compare area' },
-    'solids':          { title: 'Solid Shapes',       emoji: '⚽', make: solids,         goal: 'Explore familiar three-dimensional objects' },
-    'build-it':        { title: 'Block Builder',      emoji: '🧱', make: buildIt,        goal: 'Compare volume by building' },
-    'fill-it':         { title: 'Fill It Up',         emoji: '🪣', make: fillIt,         goal: 'Compare internal volume by filling and packing' },
-    'heavy-light':     { title: 'Heavy or Light',     emoji: '🐘', make: heavyLight,     goal: 'Identify and compare mass using weight' },
-    'takes-longer':    { title: 'Quick or Slow',      emoji: '⏳', make: takesLonger,    goal: 'Compare and order the duration of events using the language of time' },
-    'days':            { title: 'Days of the Week',   emoji: '📅', make: days,           goal: 'Connect days of the week to familiar events and actions' },
-    'oclock':          { title: "O'Clock",            emoji: '🕒', make: oclock,         goal: 'Tell time on the hour on analog and digital clocks' },
-    'picture-graphs':  { title: 'Picture Graphs',     emoji: '📊', make: pictureGraphs,  goal: 'Organise objects into simple data displays and interpret the displays' },
-    'lucky-dip':       { title: 'Lucky Dip',          emoji: '🎒', make: luckyDip,       goal: 'Respond to questions, collect information and discuss possible outcomes of activities' },
-    'letters':         { title: 'Letters & Sounds',   emoji: '🔤', make: letters,        goal: 'Phonic knowledge' },
+    'name-shape':      { title: 'Name the Shape',     emoji: '🔺', make: nameShape, levels: ['little', 'big', 'tricky'],      goal: 'Sort, describe and name familiar shapes' },
+    'shape-spotting':  { title: 'Shape Spotting',     emoji: '🔍', make: shapeSpotting, levels: ['little', 'big', 'tricky'],  goal: 'Represent shapes' },
+    'bigger-space':    { title: 'Big Space, Small Space', emoji: '🟩', make: biggerSpace, levels: ['little', 'big', 'tricky'], goal: 'Identify and compare area' },
+    'solids':          { title: 'Solid Shapes',       emoji: '⚽', make: solids, levels: ['little', 'big', 'tricky'],         goal: 'Explore familiar three-dimensional objects' },
+    'build-it':        { title: 'Block Builder',      emoji: '🧱', make: buildIt, levels: ['little', 'big', 'tricky'],        goal: 'Compare volume by building' },
+    'fill-it':         { title: 'Fill It Up',         emoji: '🪣', make: fillIt, levels: ['little', 'big', 'tricky'],         goal: 'Compare internal volume by filling and packing' },
+    'heavy-light':     { title: 'Heavy or Light',     emoji: '🐘', make: heavyLight, levels: ['little', 'big', 'tricky'],     goal: 'Identify and compare mass using weight' },
+    'takes-longer':    { title: 'Quick or Slow',      emoji: '⏳', make: takesLonger, levels: ['little', 'big', 'tricky'],    goal: 'Compare and order the duration of events using the language of time' },
+    'days':            { title: 'Days of the Week',   emoji: '📅', make: days, levels: ['little', 'big', 'tricky'],           goal: 'Connect days of the week to familiar events and actions' },
+    'oclock':          { title: "O'Clock",            emoji: '🕒', make: oclock, levels: ['little', 'big', 'tricky'],         goal: 'Tell time on the hour on analog and digital clocks' },
+    'picture-graphs':  { title: 'Picture Graphs',     emoji: '📊', make: pictureGraphs, levels: ['little', 'big', 'tricky'],  goal: 'Organise objects into simple data displays and interpret the displays' },
+    'lucky-dip':       { title: 'Lucky Dip',          emoji: '🎒', make: luckyDip, levels: ['little', 'big', 'tricky'],       goal: 'Respond to questions, collect information and discuss possible outcomes of activities' },
+    'letters':         { title: 'Letters & Sounds',   emoji: '🔤', make: letters, levels: ['little', 'big', 'tricky'],        goal: 'Phonic knowledge' },
     // Read-aloud levels: played on read.html (they listen to the child reading).
     ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((n) => [`read-${n}`, {
       title: typeof READINGS !== 'undefined' ? READINGS[n].title : `Read Aloud ${n}`, emoji: typeof READINGS !== 'undefined' ? READINGS[n].emoji : '📖', page: 'read.html', level: n,

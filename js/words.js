@@ -4,7 +4,8 @@
 
 (() => {
   const { rand, pick, shuffle } = Learn;
-  const isBig = (level) => level === 'big';
+  const isBig = (level) => level !== 'little';
+  const isTricky = (level) => level === 'tricky';
   const opt = (key, html, label = String(key)) => ({ key, html, label });
   const wordOpts = (words) => shuffle(words).map((w) => opt(w, w));
   const pictureOpt = ([word, emoji]) => opt(word, `<span class="emo">${emoji}</span><small class="cap">${word}</small>`, word);
@@ -31,9 +32,18 @@
   ];
   const nextRhyme = deck(RHYMES);
   const rhyme = (level) => {
+    if (isTricky(level) && Math.random() < 0.5) {
+      // Three that rhyme and one that doesn't.
+      const family = pick(RHYMES.filter((f) => f.length === 3));
+      const odd = pick(pick(RHYMES.filter((f) => f !== family)));
+      return {
+        prompt: 'Which one does NOT rhyme?', say: 'Three of these rhyme. Which one does NOT rhyme?', words: true,
+        answer: odd[0], choices: shuffle([...family, odd]).map(pictureOpt),
+      };
+    }
     const family = nextRhyme();
     const [target, right] = shuffle(family);
-    const wrong = shuffle(RHYMES.filter((f) => f !== family)).slice(0, isBig(level) ? 2 : 1).map(pick);
+    const wrong = shuffle(RHYMES.filter((f) => f !== family)).slice(0, isTricky(level) ? 3 : isBig(level) ? 2 : 1).map(pick);
     return {
       prompt: `What rhymes with ${target[0]}?`, words: true,
       show: picture(target[1]), answer: right[0], choices: shuffle([right, ...wrong]).map(pictureOpt),
@@ -70,7 +80,19 @@
         answer: (doing ? action : thing)[0], choices: shuffle([thing, action]).map(pictureOpt),
       };
     }
-    if (Math.random() < 0.4) {
+    if (isTricky(level) && Math.random() < 0.5) {
+      // Words only, no pictures: one doing word and two things (or the other way).
+      const pool = doing ? THINGS : DOINGS;
+      const right = (doing ? action : thing)[0];
+      const wrong = shuffle(pool.filter((x) => x[0] !== right)).slice(0, 2).map((x) => x[0]);
+      const all = shuffle([right, ...wrong]);
+      return {
+        prompt: doing ? 'Which word is something you do?' : 'Which word is a thing?',
+        say: `${all.join(', ')}. Which one is ${doing ? 'something you do' : 'a thing'}?`, words: true,
+        answer: right, choices: all.map((w) => opt(w, w)),
+      };
+    }
+    if (Math.random() < (isTricky(level) ? 0.7 : 0.4)) {
       const [emoji, sentence, right, ...wrong] = nextFinish();
       return {
         prompt: 'Which word fits?', say: `${sentence} Which word fits?`, words: true,
@@ -110,7 +132,18 @@
   ];
   const nextWhichIs = deck(WHICH_IS);
   const nextDescribe = deck(DESCRIBE);
+  // Describing words and their opposites.
+  const OPPOSITES = [['big', 'small'], ['hot', 'cold'], ['fast', 'slow'], ['wet', 'dry'], ['happy', 'sad'], ['loud', 'quiet'],
+    ['tall', 'short'], ['hard', 'soft'], ['full', 'empty'], ['heavy', 'light'], ['old', 'new'], ['clean', 'dirty']];
   const describe = (level) => {
+    if (isTricky(level) && Math.random() < 0.5) {
+      const pair = shuffle(pick(OPPOSITES));
+      const wrong = shuffle(OPPOSITES.filter((x) => !x.includes(pair[0]))).slice(0, 2).map(pick);
+      return {
+        prompt: `What is the opposite of ${pair[0]}?`, words: true,
+        answer: pair[1], choices: wordOpts([pair[1], ...wrong]),
+      };
+    }
     if (!isBig(level)) {
       const [word, right, wrong] = nextWhichIs();
       return { prompt: `Which one is ${word}?`, words: true, answer: right[0], choices: shuffle([right, wrong]).map(pictureOpt) };
@@ -161,7 +194,16 @@
   ];
   const nextClue = deck(CLUES.flatMap(([s, kinds]) => Object.entries(kinds).map(([kind, word]) => [s, kind, word])));
   const nextPronoun = deck(PRONOUNS);
-  const detective = () => {
+  const detective = (level) => {
+    if (isTricky(level) && Math.random() < 0.75) {
+      // Tricky: find the describing word or the stand-in word.
+      const [sentence, found] = pick(CLUES.filter(([, k]) => k.adjective || k.pronoun));
+      const kind = pick(['adjective', 'pronoun'].filter((k) => found[k]));
+      const ws = sentence.split(' ');
+      const bare = ws.map((w) => w.replace(/[.,!?]/g, ''));
+      const prompt = `Tap the ${kind}. It’s the ${KINDS[kind]} word.`;
+      return { prompt, say: `${sentence} ${prompt}`, layout: 'in-line', answer: bare.indexOf(found[kind]), choices: ws.map((w, i) => opt(i, `<span class="sentence">${w}</span>`, bare[i])) };
+    }
     if (Math.random() < 0.25) {
       const [sentence, right, ...wrong] = nextPronoun();
       return {
@@ -201,8 +243,8 @@
   ];
   const nextSame = deck(SAME);
   const nextSwap = deck(SWAPS);
-  const same = () => {
-    if (Math.random() < 0.3) {
+  const same = (level) => {
+    if (Math.random() < (isTricky(level) ? 0.7 : 0.3)) {
       const [word, sentence, right, ...wrong] = nextSwap();
       const prompt = `Which word could replace ${word}?`;
       return { prompt, say: `${sentence} ${prompt}`, words: true, show: line(sentence), answer: right, choices: wordOpts([right, ...wrong]) };
@@ -240,7 +282,7 @@
   ];
   const nextRhymeS1 = deck(RHYMES_S1);
   const nextPoem = deck(POEMS);
-  const rhymeS1 = () => {
+  const rhymeS1 = (level) => {
     if (Math.random() < 0.35) {
       const [first, last, right, ...wrong] = nextPoem();
       return {
@@ -250,7 +292,7 @@
     }
     const { rhymes, near } = nextRhymeS1();
     const [word, right] = shuffle(rhymes);
-    return { prompt: `Which word rhymes with ${word}?`, words: true, answer: right, choices: wordOpts([right, ...shuffle(near).slice(0, 2)]) };
+    return { prompt: `Which word rhymes with ${word}?`, words: true, answer: right, choices: wordOpts([right, ...shuffle(near).slice(0, isTricky(level) ? 3 : 2)]) };
   };
 
   // =====================================================================
@@ -281,8 +323,8 @@
   const nextSpellEnding = deck(SPELL_ENDINGS);
   const nextChooseEnding = deck(CHOOSE_ENDINGS);
   const nextCompound = deck(COMPOUNDS);
-  const builder = () => {
-    const kind = rand(1, 3);
+  const builder = (level) => {
+    const kind = isTricky(level) ? pick([1, 1, 3]) : rand(1, 3);
     if (kind === 1) {
       const [sentence, right, ...wrong] = nextSpellEnding();
       return {
@@ -302,7 +344,8 @@
     const join = (x, y) => opt(x + y, `<span class="sentence">${x} + ${y}</span>`, `${x} and ${y}`);
     return {
       prompt: `Which two words make ${a}${b}?`, words: true, layout: 'column',
-      show: picture(emoji), answer: a + b, choices: shuffle([join(a, b), join(other1[0], b), join(a, other2[1])]),
+      show: picture(emoji), answer: a + b,
+      choices: shuffle([join(a, b), join(other1[0], b), join(a, other2[1]), ...(isTricky(level) && other1[0] + other2[1] !== a + b ? [join(other1[0], other2[1])] : [])]),
     };
   };
 
@@ -322,14 +365,14 @@
   ];
   const BADGE_WRONG = { tch: ['ch', 'dge', 'sh'], dge: ['ge', 'tch', 'ch'], igh: ['ie', 'air', 'ear'], air: ['ear', 'igh', 'ar'], ear: ['air', 'igh', 'ar'] };
   const nextBadge = deck(BADGE);
-  const spelling = () => {
+  const spelling = (level) => {
     const sentence = nextBadge();
     const right = sentence.match(/\[(\w+)\]/)[1];
     const word = sentence.match(/\w*\[\w+\]\w*/)[0].replace(/[[\]]/g, '');
     return {
       prompt: 'Which letters are missing?', say: `${sentence.replace(/[[\]]/g, '')} Which letters are missing from ${word}?`,
       show: line(sentence.replace(/\[\w+\]/, '<b class="gap">?</b>')), answer: right,
-      choices: shuffle([right, ...shuffle(BADGE_WRONG[right]).slice(0, 2)]).map((l) => opt(l, `<span class="letter">${l}</span>`, l.split('').join(' '))),
+      choices: shuffle([right, ...shuffle(BADGE_WRONG[right]).slice(0, isTricky(level) ? 3 : 2)]).map((l) => opt(l, `<span class="letter">${l}</span>`, l.split('').join(' '))),
     };
   };
 
@@ -345,12 +388,13 @@
     [['hippopotamus', '🦛']],
   ];
   const nextBeat = deck(BEATS.flatMap((list, n) => list.map(([word, emoji]) => [word, emoji, n])));
-  const beats = () => {
-    const [word, emoji, n] = nextBeat();
-    const from = Math.max(1, n - rand(0, 2));
+  const beats = (level) => {
+    const [word, emoji, n] = isTricky(level) && Math.random() < 0.7 ? pick(BEATS.flatMap((list, k) => (k >= 3 ? list.map(([w, e]) => [w, e, k]) : []))) : nextBeat();
+    const count = isTricky(level) ? 4 : 3;
+    const from = Math.max(1, n - rand(0, count - 1));
     return {
       prompt: 'Clap the word. How many beats?', say: `Clap the word ${word}. How many beats can you hear in ${word}?`,
-      show: picture(emoji, word), answer: n, choices: [from, from + 1, from + 2].map((x) => opt(x, x)),
+      show: picture(emoji, word), answer: n, choices: [...Array(count)].map((_, k) => from + k).map((x) => opt(x, x)),
     };
   };
 
@@ -398,11 +442,13 @@
   const nextOdd = deck(ODD);
   const nextTitle = deck(TITLES);
   const nextJob = deck(['detail', 'join', 'odd', 'title']);
-  const better = () => {
-    const job = nextJob();
+  const better = (level) => {
+    const job = isTricky(level) ? pick(['detail', 'title', 'join', 'odd']) : nextJob();
     if (job === 'detail') {
       const list = nextDetail();
-      return { prompt: 'Which sentence tells us the most?', words: true, layout: 'column', answer: list[0], choices: sentenceOpts(list) };
+      // Tricky: one more short sentence, about something else.
+      const extra = isTricky(level) ? [pick(DETAIL.filter((x) => x !== list))[1]] : [];
+      return { prompt: 'Which sentence tells us the most?', words: true, layout: 'column', answer: list[0], choices: sentenceOpts([...list, ...extra]) };
     }
     if (job === 'join') {
       const [sentence, right, ...wrong] = nextJoin();
@@ -419,9 +465,11 @@
       };
     }
     const [text, ...list] = nextTitle();
+    // Tricky: one more title, from a different text.
+    const extra = isTricky(level) ? [pick(TITLES.filter((x) => x[0] !== text).map((x) => x[1]).filter((t) => !list.includes(t)))] : [];
     return {
       prompt: 'Which is the best title?', say: `${text} Which is the best title?`, words: true, layout: 'column',
-      show: line(text), answer: list[0], choices: sentenceOpts(list),
+      show: line(text), answer: list[0], choices: sentenceOpts([...list, ...extra]),
     };
   };
 
@@ -430,9 +478,9 @@
   // =====================================================================
 
   const ES1 = {
-    'rhyme':        { title: 'Rhyme Time',      emoji: '🎵', make: rhyme,     goal: 'Phonological awareness · Hear words that rhyme' },
-    'noun-verb':    { title: 'Thing or Doing?', emoji: '🏃', make: nounVerb,  goal: 'Word-level language · Nouns and verbs' },
-    'describe':     { title: 'Describe It',     emoji: '🎨', make: describe,  goal: 'Word-level language · Describing words (adjectives)' },
+    'rhyme':        { title: 'Rhyme Time',      emoji: '🎵', make: rhyme, levels: ['little', 'big', 'tricky'],     goal: 'Phonological awareness · Hear words that rhyme' },
+    'noun-verb':    { title: 'Thing or Doing?', emoji: '🏃', make: nounVerb, levels: ['little', 'big', 'tricky'],  goal: 'Word-level language · Nouns and verbs' },
+    'describe':     { title: 'Describe It',     emoji: '🎨', make: describe, levels: ['little', 'big', 'tricky'],  goal: 'Word-level language · Describing words (adjectives)' },
   };
   const S1 = {
     'detective-s1': { title: 'Word Detective',  emoji: '🔎', make: detective, goal: 'Sentence-level grammar · Nouns, verbs, adjectives and pronouns' },

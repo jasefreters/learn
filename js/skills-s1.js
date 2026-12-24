@@ -8,8 +8,11 @@
   const COLOUR_NAMES = Object.keys(C);
   const INK = '#2d2a4a';
 
+  // True while a Tricky question is being made: four answers to choose from, and harder numbers or pictures.
+  let T = false;
+  const choicesCount = () => (T ? 4 : 3);
   const opt = (key, html, label = String(key)) => ({ key, html, label });
-  const numOpts = (n, min, max, count = 3) => numbersNear(n, min, max, count).map((x) => opt(x, String(x)));
+  const numOpts = (n, min, max, count = choicesCount()) => numbersNear(n, min, max, count).map((x) => opt(x, String(x)));
   const wordOpts = (correct, others) => shuffle([correct, ...others]).map((w) => opt(w, w));
   const distinct = (count, min, max) => shuffle([...Array(max - min + 1)].map((_, i) => min + i)).slice(0, count);
   const pictureOpt = (key, emoji, caption) => opt(key, `<span class="emo">${emoji}</span><small class="cap">${caption}</small>`, caption);
@@ -35,7 +38,7 @@
     `<rect x="${4 + i * UNIT}" y="4" width="${UNIT}" height="${UNIT - 4}" fill="#fb8500" stroke="${INK}" stroke-width="2"/>`).join(''), 'pic measure');
 
   // A ruler in centimetres with an object from 0 to cm.
-  const ruler = (cm, colour) => {
+  const ruler = (cm, colour, from = 0) => {
     const step = 20;
     let ticks = '';
     for (let i = 0; i <= 12; i++) {
@@ -43,7 +46,7 @@
       ticks += `<line x1="${x}" y1="40" x2="${x}" y2="52" stroke="${INK}" stroke-width="2"/><text x="${x}" y="68" font-size="12" text-anchor="middle" fill="${INK}">${i}</text>`;
     }
     return svg(270, 76,
-      `<rect x="10" y="8" width="${cm * step}" height="22" rx="6" fill="${colour}" stroke="${INK}" stroke-width="2"/>
+      `<rect x="${10 + from * step}" y="8" width="${cm * step}" height="22" rx="6" fill="${colour}" stroke="${INK}" stroke-width="2"/>
        <rect x="2" y="38" width="266" height="36" rx="4" fill="#ffe8a3" stroke="${INK}" stroke-width="2"/>${ticks}`, 'pic measure');
   };
 
@@ -91,10 +94,11 @@
   // A rectangle of r rows and c columns of squares.
   const grid = (r, c, colour) => {
     let body = '';
+    const size = Math.max(100, 12 + Math.max(r, c) * 16);
     for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) {
       body += `<rect x="${6 + j * 16}" y="${6 + i * 16}" width="16" height="16" fill="${colour}" stroke="${INK}" stroke-width="1.5"/>`;
     }
-    return svg(100, 100, body);
+    return svg(size, size, body);
   };
   // A box seen from the top, with the first row and column packed with cubes.
   const box = (r, c) => {
@@ -124,13 +128,14 @@
   const RIBBON_COLOURS = [C.red, C.blue, C.green, C.purple, C.pink];
 
   const measureUnits = () => {
-    const n = rand(2, 10);
+    const n = T ? rand(6, 10) : rand(2, 10);
     const unit = pick(['block', 'clip']);
     const name = unit === 'clip' ? 'paper clips' : 'blocks';
     if (Math.random() < 0.6) {
       return { prompt: `How many ${name} long is the ribbon?`, show: measured(n, pick(RIBBON_COLOURS), unit), answer: n, choices: numOpts(n, 1, 10) };
     }
-    const lens = distinct(3, 2, 10);
+    const base = rand(3, 8);
+    const lens = T ? shuffle([base, base + 1, base + 2]) : distinct(3, 2, 10);
     const target = lens[0];
     return {
       prompt: `Which ribbon is ${target} blocks long?`, show: `<div class="ref">${unitRow(target)}</div>`, layout: 'column', answer: target,
@@ -140,8 +145,9 @@
 
   const orderLengths = () => {
     const names = shuffle([['🐍', 'snake'], ['🐛', 'caterpillar'], ['🪱', 'worm'], ['🦎', 'lizard']]).slice(0, 3);
-    const lens = distinct(3, 2, 10);
-    const kind = pick(['longest', 'shortest', 'difference']);
+    const start = rand(2, 7);
+    const lens = T ? shuffle([start, start + 1, start + 3]) : distinct(3, 2, 10);
+    const kind = pick(T ? ['longest', 'shortest', 'difference', 'difference'] : ['longest', 'shortest', 'difference']);
     const table = `<div class="compare-rows">${names.map(([e], i) => `<div>${e} = ${lens[i]} 🟧</div>`).join('')}</div>`;
     const say = names.map(([, nm], i) => `The ${nm} is ${lens[i]} blocks long.`).join(' ');
     if (kind === 'difference') {
@@ -162,6 +168,12 @@
   const BIG = [['🏊', 'a swimming pool'], ['🏠', 'a house'], ['🚌', 'a bus'], ['🛝', 'a playground'], ['🏫', 'a classroom']];
 
   const rulerSkill = () => {
+    if (T && Math.random() < 0.7) {
+      const from = rand(1, 4);
+      const cm = rand(2, 12 - from);
+      return { prompt: 'How many centimetres long?', say: 'It does not start at zero! How many centimetres long is it?', show: ruler(cm, pick(RIBBON_COLOURS), from), answer: cm,
+        choices: nums(threeOf(cm, [cm + from, from + cm - 1])) };
+    }
     if (Math.random() < 0.6) {
       const cm = rand(2, 12);
       return { prompt: 'How many centimetres long?', show: ruler(cm, pick(RIBBON_COLOURS)), answer: cm, choices: numOpts(cm, 1, 12) };
@@ -180,8 +192,12 @@
       const q = pick([['halves', 2], ['quarters', 4]]);
       return { prompt: `How many ${q[0]} make a whole?`, show: pieces(q[1], q[1]), answer: q[1], choices: numOpts(q[1], 2, 6) };
     }
+    if (T && Math.random() < 0.5) {
+      const options = shuffle([['three', pieces(4, 3)], ['quarter', pieces(4, 1)], ['twothirds', pieces(3, 2)], ['half', pieces(2, 1)]]);
+      return { prompt: 'Which shows three quarters coloured?', layout: 'column', answer: 'three', choices: options.map(([k, html], i) => opt(k, html, `stick ${i + 1}`)) };
+    }
     const want = pick(['one half', 'one quarter']);
-    const options = shuffle([['half', pieces(2, 1)], ['quarter', pieces(4, 1)], ['third', pieces(3, 1)]]);
+    const options = shuffle([['half', pieces(2, 1)], ['quarter', pieces(4, 1)], ['third', pieces(3, 1)], ...(T ? [['eighth', pieces(8, 1)]] : [])]);
     return {
       prompt: `Which shows ${want} coloured?`, layout: 'column', answer: want === 'one half' ? 'half' : 'quarter',
       choices: options.map(([k, html], i) => opt(k, html, `stick ${i + 1}`)),
@@ -201,7 +217,7 @@
       };
     }
     if (kind === 'which') {
-      const options = shuffle([[8, pieces(8, 1)], [6, pieces(6, 1)], [4, pieces(4, 1)]]);
+      const options = shuffle([[8, pieces(8, 1)], [6, pieces(6, 1)], [4, pieces(4, 1)], ...(T ? [[3, pieces(3, 1)]] : [])]);
       return {
         prompt: 'Which shows one eighth coloured?', layout: 'column', answer: 8,
         choices: options.map(([k, html], i) => opt(k, html, `stick ${i + 1}`)),
@@ -214,11 +230,12 @@
   const WEATHER = [['☀️', 'sun'], ['☁️', 'cloud'], ['🌈', 'rainbow'], ['⚡', 'lightning'], ['💧', 'raindrop'], ['❄️', 'snowflake'], ['🌙', 'moon'], ['⭐', 'star']];
 
   const findTheWay = () => {
-    const cells = shuffle(WEATHER).slice(0, 6); // 2 rows × 3 columns
+    const rows = T ? 3 : 2;
+    const cells = shuffle(T ? [...WEATHER, ['🌊', 'wave']] : WEATHER).slice(0, rows * 3); // 2 (or 3) rows × 3 columns
     const at = (r, c) => cells[r * 3 + c];
-    const r = rand(0, 1);
+    const r = rand(0, rows - 1);
     const c = rand(0, 2);
-    const vertical = r === 0 ? ['above', at(1, c)] : ['below', at(0, c)];
+    const vertical = r < rows - 1 && (r === 0 || Math.random() < 0.5) ? ['above', at(r + 1, c)] : ['below', at(r - 1, c)];
     const horizontal = c > 0 ? ['right of', at(r, c - 1)] : ['left of', at(r, c + 1)];
     const target = at(r, c);
     const others = shuffle(cells.filter((x) => x !== target)).slice(0, 3);
@@ -244,19 +261,19 @@
       const target = pick(['pentagon', 'hexagon', 'octagon', 'triangle', 'rectangle']);
       return {
         prompt: `Tap the ${target}!`, answer: target,
-        choices: withDistractors(target, names, 4).map((s, i) => opt(s, shape(s, C[colours[i]]), s)),
+        choices: withDistractors(target, names, 4).map((s, i) => opt(s, shape(s, C[colours[i]], { rotate: T ? rand(10, 80) : 0 }), s)),
       };
     }
     if (kind === 'sides') {
       const target = pick(['pentagon', 'hexagon', 'octagon', 'triangle']);
       return {
         prompt: `Which shape has ${SIDES[target]} sides?`, answer: target,
-        choices: shuffle(withDistractors(target, names.filter((n) => SIDES[n] !== SIDES[target]), 3)).map((s, i) => opt(s, shape(s, C[colours[i]]), s)),
+        choices: shuffle(withDistractors(target, names.filter((n) => SIDES[n] !== SIDES[target]), T ? 4 : 3)).map((s, i) => opt(s, shape(s, C[colours[i]], { rotate: T ? rand(10, 80) : 0 }), s)),
       };
     }
     const s = pick(names);
     return {
-      prompt: kind === 'corners' ? 'How many corners?' : 'How many sides?', show: shape(s, C[colours[0]], { rotate: pick([0, 0, 15, -20]) }),
+      prompt: kind === 'corners' ? 'How many corners?' : 'How many sides?', show: shape(s, C[colours[0]], { rotate: T ? rand(20, 70) : pick([0, 0, 15, -20]) }),
       answer: SIDES[s], choices: numOpts(SIDES[s], 3, 8),
     };
   };
@@ -277,7 +294,7 @@
       return {
         prompt: 'Put them together. What shape do they make?', say: `Put ${p.say} together. What shape do they make?`,
         show: `<div class="pieces">${p.pieces.map(([s, r]) => shape(s, colour, { rotate: r })).join('<span class="plus">+</span>')}</div>`,
-        answer: p.makes, choices: withDistractors(p.makes, wholes, 3).map((s) => opt(s, shape(s, colour), s)),
+        answer: p.makes, choices: withDistractors(p.makes, wholes, choicesCount()).map((s) => opt(s, shape(s, colour), s)),
       };
     }
     const cut = pick([['square', 'triangles', 'rightTriangle'], ['circle', 'half circles', 'semicircle'], ['rectangle', 'squares', 'square']]);
@@ -288,29 +305,42 @@
     };
   };
 
-  const TURNS = { 90: 'a quarter turn', 180: 'a half turn', 360: 'a full turn' };
+  const TURNS = { 90: 'a quarter turn', 180: 'a half turn', 270: 'a three-quarter turn', 360: 'a full turn' };
 
   const turns = () => {
     const colour = C[pick(COLOUR_NAMES)];
     if (Math.random() < 0.5) {
-      const deg = pick([90, 180, 360]);
+      const degs = T ? [90, 180, 270, 360] : [90, 180, 360];
+      const deg = pick(degs);
       return {
         prompt: 'How far did the arrow turn?', words: true,
         show: `<div class="pieces">${shape('arrow', colour)}<span class="plus">➡️</span>${shape('arrow', colour, { rotate: deg === 360 ? 0 : deg })}</div>`,
-        answer: deg, choices: [90, 180, 360].map((d) => opt(d, TURNS[d])),
+        answer: deg, choices: degs.map((d) => opt(d, TURNS[d])),
       };
     }
     const dir = pick(['clockwise', 'anti-clockwise']);
-    const want = dir === 'clockwise' ? 90 : 270;
+    const start = T ? pick([90, 180, 270]) : 0;
+    const want = (start + (dir === 'clockwise' ? 90 : 270)) % 360;
     return {
-      prompt: `Turn the arrow a quarter turn ${dir}. Which shows it?`, show: shape('arrow', colour),
-      answer: want, choices: shuffle([90, 180, 270]).map((d) => opt(d, shape('arrow', colour, { rotate: d }), 'an arrow')),
+      prompt: `Turn the arrow a quarter turn ${dir}. Which shows it?`, show: shape('arrow', colour, { rotate: start }),
+      answer: want, choices: shuffle([0, 90, 180, 270].filter((d) => T || d !== 0).filter((d) => !T || d !== start)).map((d) => opt(d, shape('arrow', colour, { rotate: d }), 'an arrow')),
     };
   };
 
   const slideFlip = () => {
     const colour = C[pick(COLOUR_NAMES)];
     const s = pick(['boot', 'rightTriangle']);
+    // A turned triangle can look the same as a flipped one, so questions with a turn use the boot.
+    if (T && Math.random() < 0.5) {
+      const s = 'boot';
+      const move = pick(['slide', 'flip', 'turn']);
+      const after = move === 'flip' ? { flip: true } : move === 'turn' ? { rotate: 90 } : {};
+      return {
+        prompt: 'Was it a slide, a flip or a turn?', words: true,
+        show: `<div class="pieces">${shape(s, colour)}<span class="plus">➡️</span>${shape(s, colour, after)}</div>`,
+        answer: move, choices: [opt('slide', 'slide'), opt('flip', 'flip'), opt('turn', 'turn')],
+      };
+    }
     if (Math.random() < 0.5) {
       const flipped = Math.random() < 0.5;
       return {
@@ -320,11 +350,11 @@
       };
     }
     return {
-      prompt: 'Which one shows it flipped?', show: shape(s, colour),
+      prompt: 'Which one shows it flipped?', show: shape('boot', colour),
       answer: 'flip', choices: shuffle([
-        opt('flip', shape(s, colour, { flip: true }), 'a shape'),
-        opt('slide', shape(s, colour), 'a shape'),
-        opt('turn', shape(s, colour, { rotate: 90 }), 'a shape'),
+        opt('flip', shape('boot', colour, { flip: true }), 'a shape'),
+        opt('slide', shape('boot', colour), 'a shape'),
+        opt('turn', shape('boot', colour, { rotate: 90 }), 'a shape'),
       ]),
     };
   };
@@ -343,10 +373,11 @@
 
   const tileIt = () => {
     if (Math.random() < 0.5) {
-      const k = rand(4, 12);
+      const k = T ? rand(9, 14) : rand(4, 12);
       return { prompt: 'How many tiles cover this shape?', show: Draw.squares(blob(k), C[pick(COLOUR_NAMES)]), answer: k, choices: numOpts(k, 3, 14) };
     }
-    const sizes = distinct(3, 4, 12);
+    const b0 = rand(6, 11);
+    const sizes = T ? shuffle([b0, b0 + 1, b0 + 2]) : distinct(3, 4, 12);
     const most = Math.random() < 0.5;
     return {
       prompt: most ? 'Which covers the most tiles?' : 'Which covers the fewest tiles?', answer: (most ? Math.max : Math.min)(...sizes),
@@ -356,14 +387,16 @@
 
   const rowsColumns = () => {
     const kind = pick(['count', 'count', 'rows', 'bigger']);
-    const r = rand(2, 5);
-    const c = rand(2, 5);
-    if (kind === 'count') return { prompt: 'How many squares?', say: `${r} rows of ${c}. How many squares?`, show: grid(r, c, C[pick(COLOUR_NAMES)]), answer: r * c, choices: numOpts(r * c, 4, 25) };
+    const r = T ? rand(3, 6) : rand(2, 5);
+    const c = T ? rand(3, 6) : rand(2, 5);
+    if (kind === 'count') return { prompt: 'How many squares?', say: `${r} rows of ${c}. How many squares?`, show: grid(r, c, C[pick(COLOUR_NAMES)]), answer: r * c, choices: numOpts(r * c, 4, 36) };
     if (kind === 'rows') return { prompt: 'How many rows?', show: grid(r, c, C[pick(COLOUR_NAMES)]), answer: r, choices: numOpts(r, 1, 6) };
     const shapes = [];
     while (shapes.length < 3) {
       const g = [rand(2, 5), rand(2, 5)];
       if (!shapes.some(([a, b]) => a * b === g[0] * g[1])) shapes.push(g);
+      // Tricky: areas that are close, so you have to count.
+      if (T && shapes.length === 3 && Math.max(...shapes.map(([a, b]) => a * b)) - Math.min(...shapes.map(([a, b]) => a * b)) > 5) shapes.length = 0;
     }
     const biggest = Math.max(...shapes.map(([a, b]) => a * b));
     return {
@@ -397,7 +430,7 @@
     const thing = pick(SOLID_INFO[target].real);
     return {
       prompt: 'What solid shape is this like?', show: `<div class="emo-big">${thing}</div>`, words: true,
-      answer: target, choices: withDistractors(target, all, 3).map((s) => opt(s, nameOf(s))),
+      answer: target, choices: withDistractors(target, all, choicesCount()).map((s) => opt(s, nameOf(s))),
     };
   };
 
@@ -412,17 +445,17 @@
       return { prompt: 'How many corners?', say: `How many corners does a ${nameOf(s)} have?`, show: solid(s, C[pick(COLOUR_NAMES)]), answer: SOLID_INFO[s].corners, choices: numOpts(SOLID_INFO[s].corners, 3, 9) };
     }
     if (kind === 'nofaces') {
-      return { prompt: 'Which one has no flat faces?', answer: 'sphere', choices: solidOpts(shuffle(['sphere', ...shuffle(['cube', 'cylinder', 'cone', 'pyramid']).slice(0, 2)])) };
+      return { prompt: 'Which one has no flat faces?', answer: 'sphere', choices: solidOpts(shuffle(['sphere', ...shuffle(['cube', 'cylinder', 'cone', 'pyramid']).slice(0, choicesCount() - 1)])) };
     }
     if (kind === 'point') {
       const target = pick(['cone', 'pyramid']);
-      return { prompt: 'Which one has a point at the top?', answer: target, choices: solidOpts(shuffle([target, ...shuffle(['cube', 'cylinder', 'sphere', 'prism']).slice(0, 2)])) };
+      return { prompt: 'Which one has a point at the top?', answer: target, choices: solidOpts(shuffle([target, ...shuffle(['cube', 'cylinder', 'sphere', 'prism']).slice(0, choicesCount() - 1)])) };
     }
-    return { prompt: 'Which one can stack AND roll?', answer: 'cylinder', choices: solidOpts(shuffle(['cylinder', 'sphere', 'cube'])) };
+    return { prompt: 'Which one can stack AND roll?', answer: 'cylinder', choices: solidOpts(shuffle(['cylinder', 'sphere', 'cube', ...(T ? ['cone'] : [])])) };
   };
 
   const cubeBuilder = () => {
-    const build = () => [...Array(rand(2, 4))].map(() => rand(1, 4));
+    const build = () => [...Array(T ? rand(3, 4) : rand(2, 4))].map(() => rand(1, 4));
     const total = (b) => b.reduce((s, h) => s + h, 0);
     const kind = pick(['count', 'which', 'most']);
     if (kind === 'count') {
@@ -433,6 +466,7 @@
     while (builds.length < 3) {
       const b = build();
       if (!builds.some((x) => total(x) === total(b))) builds.push(b);
+      if (T && builds.length === 3 && Math.max(...builds.map(total)) - Math.min(...builds.map(total)) > 3) builds.length = 0;
     }
     if (kind === 'which') {
       const t = total(builds[0]);
@@ -453,15 +487,16 @@
     const kind = pick(['count', 'more', 'unit']);
     if (kind === 'count') {
       const [e, name] = pick(POURERS);
-      const n = rand(2, 9);
+      const n = T ? rand(7, 12) : rand(2, 9);
       return {
         prompt: `How many cups fill the ${name}?`, show: `<div class="compare-rows"><div>${e} = ${'☕'.repeat(n)}</div></div>`,
-        answer: n, choices: numOpts(n, 1, 10),
+        answer: n, choices: numOpts(n, 1, 13),
       };
     }
     if (kind === 'more') {
       const [[e1, n1], [e2, n2], [e3, n3]] = shuffle(POURERS).slice(0, 3);
-      const cups = distinct(3, 2, 9);
+      const c0 = rand(3, 7);
+      const cups = T ? shuffle([c0, c0 + 1, c0 + 2]) : distinct(3, 2, 9);
       const most = Math.random() < 0.5;
       return {
         prompt: most ? 'Which holds the most?' : 'Which holds the least?',
@@ -480,6 +515,10 @@
   const packBox = () => {
     const r = rand(2, 4);
     const c = rand(2, 5);
+    if (T && Math.random() < 0.5) {
+      return { prompt: 'The box holds 2 layers. How many cubes fill the whole box?', say: 'This box holds two layers of cubes. How many cubes fill the whole box?',
+        show: box(r, c), answer: r * c * 2, choices: nums(threeOf(r * c * 2, [r * c, r * c + 2, (r + c) * 2])) };
+    }
     if (Math.random() < 0.6) {
       return { prompt: 'How many cubes fill one layer of the box?', show: box(r, c), answer: r * c, choices: numOpts(r * c, 4, 20) };
     }
@@ -493,7 +532,7 @@
   const THINGS = [['🍎', 'apple'], ['🍌', 'banana'], ['🧸', 'teddy'], ['🍐', 'pear'], ['⚽', 'ball'], ['🥕', 'carrot'], ['🍋', 'lemon']];
 
   const balanceSkill = () => {
-    const kind = pick(['cubes', 'cubes', 'order', 'compare']);
+    const kind = pick(T ? ['cubes', 'order', 'order', 'compare'] : ['cubes', 'cubes', 'order', 'compare']);
     if (kind === 'cubes') {
       const [e, name] = pick(THINGS);
       const n = rand(2, 9);
@@ -503,7 +542,8 @@
     }
     const [a, b, c] = shuffle(THINGS).slice(0, 3);
     if (kind === 'compare') {
-      const [na, nb] = distinct(2, 2, 9);
+      const na = rand(3, 8);
+      const nb = T ? na + pick([-1, 1]) : pick([...Array(8)].map((_, i) => i + 2).filter((x) => x !== na));
       return {
         prompt: 'Which is heavier?', say: `The ${a[1]} balances ${na} cubes. The ${b[1]} balances ${nb} cubes. Which is heavier?`,
         show: `<div class="compare-rows"><div>${a[0]} = ${'🟧'.repeat(na)}</div><div>${b[0]} = ${'🟧'.repeat(nb)}</div></div>`,
@@ -533,7 +573,7 @@
       const [n, unit] = right.split(' ');
       const units = ['second', 'minute', 'hour', 'day', 'week', 'year'].map((u) => u + (n === '1' ? '' : 's'));
       const base = unit.replace(/s$/, '');
-      const others = shuffle(units.filter((u) => u.replace(/s$/, '') !== base)).slice(0, 2).map((u) => `${n} ${u}`);
+      const others = shuffle(units.filter((u) => u.replace(/s$/, '') !== base)).slice(0, choicesCount() - 1).map((u) => `${n} ${u}`);
       return { prompt: `How long does it take to ${task}?`, show: `<div class="emo-big">${e}</div>`, words: true, answer: right, choices: wordOpts(right, others) };
     }
     const [a, b] = distinct(2, 0, 6).sort((x, y) => x - y);
@@ -546,15 +586,22 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   const months = () => {
-    const kind = pick(['after', 'before', 'first', 'count', 'summer']);
+    const kind = pick(T ? ['after2', 'before2', 'after', 'before', 'summer'] : ['after', 'before', 'first', 'count', 'summer']);
     const i = rand(0, 11);
-    const others = (right) => shuffle(MONTHS.filter((m) => m !== right)).slice(0, 2);
+    // Tricky: the wrong months are next to the right one.
+    const others = (right) => (T
+      ? shuffle([MONTHS[(MONTHS.indexOf(right) + 1) % 12], MONTHS[(MONTHS.indexOf(right) + 11) % 12], MONTHS[i]].filter((m, k, all) => m !== right && all.indexOf(m) === k)).slice(0, 3)
+      : shuffle(MONTHS.filter((m) => m !== right)).slice(0, 2));
+    if (kind === 'after2' || kind === 'before2') {
+      const right = MONTHS[(i + (kind === 'after2' ? 2 : 10)) % 12];
+      return { prompt: `Which month is 2 months ${kind === 'after2' ? 'after' : 'before'} ${MONTHS[i]}?`, words: true, answer: right, choices: wordOpts(right, others(right)) };
+    }
     if (kind === 'count') return { prompt: 'How many months are in a year?', answer: 12, choices: [7, 10, 12].map((n) => opt(n, String(n))) };
     if (kind === 'first') return { prompt: 'Which month is first in the year?', words: true, answer: 'January', choices: wordOpts('January', others('January')) };
     if (kind === 'summer') {
       const right = pick(['December', 'January', 'February']);
       return { prompt: 'Which month is in summer here?', say: 'In Australia, which month is in summer?', show: '<div class="emo-big">🏖️</div>', words: true, answer: right,
-        choices: wordOpts(right, shuffle(['May', 'June', 'July', 'August']).slice(0, 2)) };
+        choices: wordOpts(right, shuffle(['May', 'June', 'July', 'August']).slice(0, choicesCount() - 1)) };
     }
     const right = kind === 'after' ? MONTHS[(i + 1) % 12] : MONTHS[(i + 11) % 12];
     return { prompt: `Which month comes ${kind} ${MONTHS[i]}?`, words: true, answer: right, choices: wordOpts(right, others(right)) };
@@ -570,7 +617,7 @@
     const h = rand(1, 12);
     const m = pick(minutesPool);
     const times = [[h, m]];
-    while (times.length < 3) {
+    while (times.length < choicesCount()) {
       const t = [pick([h, h, (h % 12) + 1, rand(1, 12)]), pick([0, 15, 30, 45].filter((x) => minutesPool.includes(x) || x === 0))];
       if (!times.some(([a, b]) => timeName(a, b) === timeName(...t))) times.push(t);
     }
@@ -596,7 +643,7 @@
     const fill = typeof answer === 'number' ? [answer + 1, answer - 1, answer + 2, answer + 10, answer + 3] : [];
     const out = [answer];
     [...tricky, ...extra, ...fill].forEach((x) => {
-      if (out.length < 3 && x !== undefined && !out.includes(x) && !(typeof x === 'number' && x < 0)) out.push(x);
+      if (out.length < choicesCount() && x !== undefined && !out.includes(x) && !(typeof x === 'number' && x < 0)) out.push(x);
     });
     return shuffle(out);
   };
@@ -640,16 +687,16 @@
   const bigNumbers = () => {
     const kind = pick(['after', 'before', 'forwards', 'backwards', 'order', 'tens3', 'nextTen', 'flag']);
     if (kind === 'after') {
-      const n = rand(19, 119);
+      const n = T ? rand(190, 998) : rand(19, 119);
       return { prompt: `What comes after ${n}?`, show: Draw.track([n - 1, n, '?']), answer: n + 1, choices: nums(threeOf(n + 1, [n - 1, n + 10])) };
     }
     if (kind === 'before') {
-      const n = rand(21, 120);
+      const n = T ? rand(201, 999) : rand(21, 120);
       return { prompt: `What comes before ${n}?`, show: Draw.track(['?', n, n + 1]), answer: n - 1, choices: nums(threeOf(n - 1, [n + 1, n - 10])) };
     }
     if (kind === 'forwards' || kind === 'backwards') {
       const up = kind === 'forwards';
-      const start = up ? rand(15, 112) : rand(24, 120);
+      const start = T ? (up ? pick([rand(195, 198), rand(295, 298), rand(496, 498)]) : pick([rand(302, 305), rand(501, 504), rand(702, 704)])) : up ? rand(15, 112) : rand(24, 120);
       const seq = [0, 1, 2, 3, 4].map((i) => (up ? start + i : start - i));
       const gap = rand(1, 3);
       const answer = seq[gap];
@@ -659,7 +706,9 @@
         show: Draw.track(seq), answer, choices: nums(threeOf(answer, [up ? answer + 1 : answer - 1, answer + 10])) };
     }
     if (kind === 'order') {
-      const ns = distinct(4, 12, 99);
+      // Tricky: the same three digits in a different order.
+      const dg = distinct(3, 1, 9);
+      const ns = T ? [[0, 1, 2], [0, 2, 1], [1, 0, 2], [2, 1, 0]].map(([a, b, c]) => dg[a] * 100 + dg[b] * 10 + dg[c]) : distinct(4, 12, 99);
       const low = Math.random() < 0.5;
       return { prompt: low ? 'Which is the lowest number?' : 'Which is the highest number?', answer: low ? Math.min(...ns) : Math.max(...ns), choices: nums(ns) };
     }
@@ -741,15 +790,15 @@
     const kind = pick(['arrow1', 'arrow10', 'arrow5', 'missing']);
     if (kind === 'arrow1') {
       const target = rand(1, 19);
-      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 20, step: 1, label: 5, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 1, target - 1])) };
+      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 20, step: 1, label: T ? 10 : 5, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 1, target - 1])) };
     }
     if (kind === 'arrow10') {
       const target = rand(1, 9) * 10;
-      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 100, step: 10, label: 20, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 10, target - 10])) };
+      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 100, step: 10, label: T ? 50 : 20, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 10, target - 10])) };
     }
     if (kind === 'arrow5') {
       const target = rand(1, 9) * 5;
-      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 50, step: 5, label: 10, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 5, target - 5, target + 1])) };
+      return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 50, step: 5, label: T ? 25 : 10, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 5, target - 5, target + 1])) };
     }
     const min = rand(2, 9) * 10;
     const hide = min + rand(1, 9);
@@ -763,9 +812,9 @@
   const skipCounting = () => {
     const kind = pick(['missing', 'missing', 'twoAfter', 'oddEven', 'difference', 'objects', 'socks', 'beforeAfter']);
     if (kind === 'missing') {
-      const by = pick([2, 3, 5, 10]);
+      const by = pick(T ? [3, 4, 5, 10] : [2, 3, 5, 10]);
       const up = Math.random() < 0.65;
-      const start = up ? pick([0, by, rand(1, 30)]) : by * rand(6, 12) + pick([0, 0, rand(1, by - 1 || 1)]);
+      const start = T && up ? rand(11, 60) : up ? pick([0, by, rand(1, 30)]) : by * rand(6, 12) + pick([0, 0, rand(1, by - 1 || 1)]);
       const seq = [0, 1, 2, 3, 4].map((i) => (up ? start + i * by : start - i * by));
       const gap = rand(1, 3);
       const answer = seq[gap];
@@ -816,6 +865,11 @@
       const n = rand(1, 9);
       return { prompt: 'How many more to make 10?', show: Draw.tenFrame(n), answer: 10 - n, choices: numOpts(10 - n, 0, 10) };
     }
+    if (kind === 'pair' && T) {
+      const a = rand(3, 17);
+      const right = `${a} + ${20 - a}`;
+      return { prompt: 'Which two numbers make 20?', words: true, answer: right, choices: words(threeOf(right, [`${a} + ${19 - a}`, `${a} + ${21 - a}`, `${a} + ${10 - (a % 10)}`])) };
+    }
     if (kind === 'pair') {
       const a = rand(1, 9);
       const right = `${a} + ${10 - a}`;
@@ -829,6 +883,11 @@
       return { prompt: `${a} + ${b} is ___ ${c}`, say: `${a} plus ${b} is more than, less than, or equal to ${c}?`, words: true, answer,
         choices: words(['more than', 'less than', 'equal to']) };
     }
+    if (T) {
+      const total = rand(12, 20);
+      const a = rand(2, total - 2);
+      return { prompt: `${a} + ? = ${total}`, say: `${a} plus what makes ${total}?`, answer: total - a, choices: numOpts(total - a, 0, 18) };
+    }
     const total = rand(5, 10);
     const a = rand(1, total - 1);
     return { prompt: `${a} + ? = ${total}`, say: `${a} plus what makes ${total}?`, show: `<div class="things">${'<span>🔴</span>'.repeat(a)}${'<span class="gap-dot">⚪</span>'.repeat(total - a)}</div>`,
@@ -840,16 +899,16 @@
   const addSubtract = () => {
     const kind = pick(['add', 'sub', 'story', 'symbol', 'addOrTake', 'model', 'nearDouble', 'related', 'partition', 'missing']);
     if (kind === 'add') {
-      const a = rand(11, 25); const b = rand(2, 9);
+      const a = T ? rand(21, 59) : rand(11, 25); const b = T ? rand(12, 29) : rand(2, 9);
       return { prompt: `${a} + ${b} = ?`, say: `${a} plus ${b}`, answer: a + b, choices: nums(threeOf(a + b, [a + b - 1, a + b + 10])) };
     }
     if (kind === 'sub') {
-      const a = rand(12, 29); const b = rand(2, 9);
+      const a = T ? rand(41, 89) : rand(12, 29); const b = T ? rand(12, 29) : rand(2, 9);
       return { prompt: `${a} − ${b} = ?`, say: `${a} take away ${b}`, answer: a - b, choices: nums(threeOf(a - b, [a - b + 1, a + b])) };
     }
     if (kind === 'story') {
       const [e, name] = pick(STORY);
-      const a = rand(6, 14); const b = rand(2, 6);
+      const a = T ? rand(15, 35) : rand(6, 14); const b = T ? rand(6, 14) : rand(2, 6);
       if (Math.random() < 0.5) return { prompt: `Sam has ${a} ${name}. Mia gives Sam ${b} more. How many now?`, show: big(e), answer: a + b, choices: nums(threeOf(a + b, [a - b, a + b + 1])) };
       return { prompt: `There are ${a} ${name}. ${b} go away. How many are left?`, show: big(e), answer: a - b, choices: nums(threeOf(a - b, [a + b, a - b + 1])) };
     }
@@ -892,7 +951,7 @@
 
   const tensJumps = () => {
     const kind = pick(['plus10', 'minus10', 'plusTens', 'nextTen', 'buildTo20', 'partition', 'jump']);
-    const n = rand(11, 79);
+    const n = T && /^(plus10|minus10|plusTens|nextTen)$/.test(kind) ? rand(101, 879) : rand(11, 79);
     if (kind === 'plus10') return { prompt: `${n} + 10 = ?`, say: `${n} plus 10`, answer: n + 10, choices: nums(threeOf(n + 10, [n + 1, n + 11])) };
     if (kind === 'minus10') return { prompt: `${n + 10} − 10 = ?`, say: `${n + 10} take away 10`, answer: n, choices: nums(threeOf(n, [n + 9, n - 10])) };
     if (kind === 'plusTens') { const t = rand(2, 3) * 10; return { prompt: `${n} + ${t} = ?`, say: `${n} plus ${t}`, answer: n + t, choices: nums(threeOf(n + t, [n + t / 10, n + t + 10])) }; }
@@ -916,12 +975,12 @@
 
   const equality = () => {
     const kind = pick(['missing', 'which', 'truefalse', 'subtract', 'turnaround', 'bond20']);
-    const a = rand(2, 9);
-    const b = rand(2, 9);
+    const a = T ? rand(6, 15) : rand(2, 9);
+    const b = T ? rand(6, 15) : rand(2, 9);
     const total = a + b;
     if (kind === 'missing') {
       const c = rand(1, total - 1);
-      return { prompt: `${a} + ${b} = ${c} + ?`, say: `${a} plus ${b} is the same as ${c} plus what?`, answer: total - c, choices: numOpts(total - c, 0, 18) };
+      return { prompt: `${a} + ${b} = ${c} + ?`, say: `${a} plus ${b} is the same as ${c} plus what?`, answer: total - c, choices: numOpts(total - c, 0, 30) };
     }
     if (kind === 'which') {
       const c = rand(1, total - 1);
@@ -952,8 +1011,8 @@
 
   const multiplyGroups = () => {
     const e = pick(GROUPABLE);
-    const k = rand(2, 5);
-    const m = rand(2, 5);
+    const k = T ? rand(3, 6) : rand(2, 5);
+    const m = T ? rand(3, 6) : rand(2, 5);
     const kind = pick(['total', 'whichModel', 'howManyGroups', 'howManyEach', 'repeated', 'arrayRows', 'sentence']);
     if (kind === 'total') return { prompt: `${k} groups of ${m}. How many altogether?`, show: groupsHtml(k, m, e), answer: k * m, choices: nums(threeOf(k * m, [k + m, k * m + m])) };
     if (kind === 'whichModel') {
@@ -980,8 +1039,8 @@
 
   const shareDivide = () => {
     const e = pick(['🍪', '🍬', '🍓', '⚽', '🦴', '🥕']);
-    const groups = rand(2, 4);
-    const each = rand(2, 5);
+    const groups = T ? rand(3, 5) : rand(2, 4);
+    const each = T ? rand(3, 6) : rand(2, 5);
     const total = groups * each;
     const kind = pick(['share', 'groupsOf', 'canShare', 'leftover', 'half']);
     if (kind === 'share') return { prompt: `Share ${total} between ${groups}. How many each?`, say: `Share ${total} equally between ${groups} friends. How many does each friend get?`, show: Draw.row(e, total), answer: each, choices: nums(threeOf(each, [groups, each + 1])) };
@@ -1007,8 +1066,8 @@
 
   const doubleHalf = () => {
     const kind = pick(['double', 'half', 'fractionOf', 'fractionOf', 'wholeHalf', 'whichPicture', 'doubleDice']);
-    if (kind === 'double') { const n = rand(2, 10); return { prompt: `Double ${n} = ?`, say: `What is double ${n}?`, answer: n * 2, choices: nums(threeOf(n * 2, [n + 2, n * 2 + 1])) }; }
-    if (kind === 'half') { const n = rand(1, 10) * 2; return { prompt: `Half of ${n} = ?`, say: `What is half of ${n}?`, answer: n / 2, choices: nums(threeOf(n / 2, [n - 2, n / 2 + 1])) }; }
+    if (kind === 'double') { const n = T ? rand(11, 49) : rand(2, 10); return { prompt: `Double ${n} = ?`, say: `What is double ${n}?`, answer: n * 2, choices: nums(threeOf(n * 2, [n + 2, n * 2 + 1])) }; }
+    if (kind === 'half') { const n = T ? rand(11, 50) * 2 : rand(1, 10) * 2; return { prompt: `Half of ${n} = ?`, say: `What is half of ${n}?`, answer: n / 2, choices: nums(threeOf(n / 2, [n - 2, n / 2 + 1])) }; }
     if (kind === 'doubleDice') { const n = rand(1, 6); return { prompt: 'Double the dice! How many dots?', show: `<div class="pieces">${Draw.dice(n)}${Draw.dice(n)}</div>`, answer: n * 2, choices: nums(threeOf(n * 2, [n, n * 2 + 1])) }; }
     if (kind === 'fractionOf') {
       const [name, parts] = pick([['a half', 2], ['a quarter', 4], ['an eighth', 8]]);
@@ -1048,7 +1107,7 @@
     const cats = shuffle(all).slice(0, 3);
     const counts = distinct(3, 2, 12);
     const graph = (title = question) => `<div class="graph">${title ? `<div class="graph-title">${title}</div>` : ''}${cats.map(([e], i) => `<div class="graph-row"><span class="graph-label">${e}</span><span class="graph-bar">${tally(counts[i])} <b>${counts[i]}</b></span></div>`).join('')}</div>`;
-    const kind = pick(['tally', 'most', 'difference', 'total', 'either', 'statement', 'matchQuestion', 'sort']);
+    const kind = pick(T ? ['tally', 'difference', 'total', 'either', 'statement'] : ['tally', 'most', 'difference', 'total', 'either', 'statement', 'matchQuestion', 'sort']);
     if (kind === 'tally') { const n = rand(3, 13); return { prompt: 'How many tally marks?', show: `<div class="tally-show">${tally(n)}</div>`, answer: n, choices: nums(threeOf(n, [n + 5, n - 1])) }; }
     if (kind === 'most') {
       const most = Math.random() < 0.5;
@@ -1229,7 +1288,9 @@
     'half-past':       { title: 'Half Past',           emoji: '🕧', make: () => clockQuestion([0, 30, 30]), goal: 'Tell time to the half-hour' },
     'quarter-past':    { title: 'Quarter Past & To',   emoji: '🕒', make: () => clockQuestion([15, 45, 15, 45, 30]), goal: 'Tell time to the quarter-hour using the language of past and to' },
   };
-  Object.entries(S1).forEach(([id, skill]) => { Topics.SKILLS[id] = { ...skill, stage: 'S1' }; });
+  Object.entries(S1).forEach(([id, skill]) => {
+    Topics.SKILLS[id] = { ...skill, stage: 'S1', make: (level) => { T = level === 'tricky'; try { return skill.make(level); } finally { T = false; } } };
+  });
 
   Topics.area('how-many').s1 = ['big-numbers', 'tens-ones', 'number-line', 'skip-counting'];
   Topics.area('put-together').s1 = ['number-bonds', 'add-subtract', 'tens-jumps', 'equality', 'doubles', 'near-doubles', 'double-double', 'square-numbers'];

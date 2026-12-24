@@ -1171,3 +1171,24 @@ html.trip-in { --enter: .35s; }
 .choices.one-row { display: grid; grid-template-columns: auto repeat(5, minmax(0, 96px)); justify-content: center; gap: 6px; width: 100%; }
 .choices.one-row .choice { min-width: 0; min-height: 0; aspect-ratio: 4 / 5; padding: 0; font-size: min(3.2rem, 9vw); }
 .choices.one-row .lead { font-size: min(3.4rem, 10vw); }
+
+/* ---------- Tricky, made easy to see ---------- */
+.meter-name { font-weight: 800; font-size: 1rem; color: #2d2a4a; white-space: nowrap; }
+.meter.step-2 { background: #fff1e0; box-shadow: 0 0 0 3px #ff9f43, 0 3px 0 #2d2a4a22; }
+.meter.step-2 .meter-name { color: #c45f00; }
+/* The question card on Tricky: an orange glow and a ribbon. */
+.board { position: relative; transition: box-shadow .4s; }
+.board.on-tricky { box-shadow: 0 0 0 5px #ff9f43, 0 0 24px 6px #ff9f4366, 0 10px 0 #2d2a4a1f; }
+.board.on-tricky::before {
+  content: '🌳 Tricky!'; position: absolute; top: -16px; left: 50%; translate: -50% 0; z-index: 2;
+  padding: 4px 16px; border-radius: 999px; background: #ff9f43; color: #fff; font-weight: 800; font-size: 1.05rem;
+  box-shadow: 0 3px 0 #c45f00; animation: tricky-tag .6s cubic-bezier(.3, 1.6, .5, 1);
+}
+@keyframes tricky-tag { from { scale: .4; opacity: 0; } }
+/* A Tricky one right first time: an orange stone with a tree. */
+.path li.good.tricky .stone { background: #ff9f43; border-color: #c45f00; font-size: .95rem; }
+@media (max-width: 720px) { .meter-name { font-size: .85rem; } }
+@media (prefers-reduced-motion: reduce) { .board.on-tricky::before { animation: none; } }
+/* Heavy & Light (Tricky): two scales side by side. */
+.two-scales { display: flex; gap: 12px; justify-content: center; }
+.two-scales .pic.scale { width: min(240px, 42vw); }

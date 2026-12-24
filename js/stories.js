@@ -7,7 +7,8 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const opt = (key, html, label = String(key)) => ({ key, html, label });
   const pictureOpt = (key, emoji, caption) => opt(key, `<span class="emo">${emoji}</span><small class="cap">${esc(caption)}</small>`, caption);
-  const isBig = (level) => level === 'big';
+  const isBig = (level) => level !== 'little';
+  const isTricky = (level) => level === 'tricky';
   // A line of text where each word can be tapped to hear it.
   const tapLine = (text, cls = '') => `<p class="say-line ${cls}">${text.split(/\s+/).map((w) => `<button class="say-word" data-say="${esc(w.replace(/[^\w'’-]/g, ''))}">${esc(w)}</button>`).join(' ')}</p>`;
   const hearButton = (text, label = '🔊 Read it to me') => `<button class="pill small hear-story" data-say="${esc(text)}">${label}</button>`;
@@ -71,9 +72,14 @@
     ] },
   ];
 
-  const storyTime = () => {
+  const storyTime = (level) => {
     const story = pick(LITTLE_STORIES);
     const [q, right, ...wrong] = pick(story.qs);
+    if (isTricky(level)) {
+      // A fourth answer that IS in the story, but doesn't answer this question: listen carefully.
+      const fromStory = shuffle(story.qs.map((x) => x[1]).filter((r) => r[1] !== right[1] && !wrong.some((w) => w[1] === r[1])))[0];
+      if (fromStory) wrong.push(fromStory);
+    }
     return {
       prompt: q, say: `${story.text} ... ${q}`,
       show: `<div class="story-card"><div class="story-title"><span class="emo">${story.emoji}</span> ${esc(story.title)}</div>${tapLine(story.text, 'story-text')}</div>`,
@@ -148,9 +154,14 @@
     ] },
   ];
 
-  const storyTimeS1 = () => {
+  const storyTimeS1 = (level) => {
     const story = pick(BIG_STORIES);
     const [q, right, ...wrong] = pick(story.qs);
+    if (isTricky(level)) {
+      // A fourth answer that IS in the text, but answers a different question.
+      const fromStory = shuffle(story.qs.map((x) => x[1]).filter((r) => r !== right && !wrong.includes(r)))[0];
+      if (fromStory) wrong.push(fromStory);
+    }
     return {
       prompt: q, words: true, layout: 'column',
       show: `<div class="story-card big"><div class="story-title">${esc(story.title)}</div><p class="story-text">${esc(story.text)}</p>${hearButton(story.text)}</div>`,
@@ -178,8 +189,20 @@
     { about: 'growing up', steps: [['👶', 'baby'], ['🧒', 'child'], ['🧑', 'grown-up']] },
   ];
 
+  // Tricky: four pictures to put in order.
+  const LONG_ORDERS = [
+    { about: 'a chick', steps: [['🥚', 'egg'], ['🐣', 'it hatches'], ['🐥', 'chick'], ['🐔', 'hen']] },
+    { about: 'a sunflower', steps: [['🌰', 'seed'], ['🌱', 'shoot'], ['🌿', 'plant'], ['🌻', 'flower']] },
+    { about: 'a sandwich', steps: [['🍞', 'bread'], ['🧈', 'butter'], ['🧀', 'cheese'], ['🥪', 'eat it']] },
+    { about: 'a rainy day', steps: [['🌧️', 'it rains'], ['🧥', 'raincoat on'], ['👢', 'boots on'], ['💦', 'splash']] },
+    { about: 'a birthday cake', steps: [['🎂', 'the cake'], ['🕯️', 'light the candles'], ['🌬️', 'blow them out'], ['🍰', 'eat a slice']] },
+    { about: 'a snowman', steps: [['❄️', 'snow falls'], ['⛄', 'make a snowman'], ['☀️', 'the sun comes out'], ['💧', 'it melts']] },
+    { about: 'an apple tree', steps: [['🌱', 'a little tree'], ['🌸', 'flowers'], ['🍏', 'green apple'], ['🍎', 'red apple']] },
+    { about: 'a day', steps: [['🌅', 'morning'], ['☀️', 'midday'], ['🌇', 'evening'], ['🌙', 'night']] },
+  ];
+
   const storyOrder = (level) => {
-    const set = pick(LITTLE_ORDERS);
+    const set = pick(isTricky(level) ? LONG_ORDERS : LITTLE_ORDERS);
     const tiles = set.steps.map(([e, c], i) => ({ key: i, value: i, label: c, html: `<span class="emo">${e}</span><small class="cap">${esc(c)}</small>` }));
     return {
       prompt: isBig(level) ? 'What happens first? Tap them in order.' : 'Tap them in order: first, next, last.',
@@ -203,12 +226,17 @@
     ['Omar found a lost wallet.', 'He looked inside for a name.', 'He took it to the police station.', 'The owner said thank you.'],
   ];
 
-  const storyOrderS1 = () => {
+  const storyOrderS1 = (level) => {
     const steps = pick(BIG_ORDERS);
     const tiles = steps.map((s, i) => ({ key: i, value: i, label: s, html: esc(s) }));
+    // Tricky: one sentence from a different story sneaks in. Leave it out.
+    if (isTricky(level)) {
+      const odd = pick(pick(BIG_ORDERS.filter((x) => x !== steps)));
+      tiles.push({ key: 'odd', value: 'odd', label: odd, html: esc(odd) });
+    }
     return {
-      prompt: 'Put the story in order. Tap what happens first.',
-      order: { kind: 'cards words', tiles: shuffle(tiles), answer: tiles.map((t) => t.value) },
+      prompt: isTricky(level) ? 'Put the story in order. One sentence doesn’t belong!' : 'Put the story in order. Tap what happens first.',
+      order: { kind: 'cards words', tiles: shuffle(tiles), answer: tiles.filter((t) => t.value !== 'odd').map((t) => t.value) },
     };
   };
 
@@ -226,7 +254,10 @@
 
   const buildWord = (level) => {
     const [word, emoji] = pick(CVC);
-    const extra = shuffle(LETTERS.filter((l) => !word.includes(l))).slice(0, isBig(level) ? 2 : 1);
+    // Tricky: the extra letters include other vowels, so you have to hear the middle sound.
+    const extra = isTricky(level)
+      ? [...shuffle('aeiou'.split('').filter((l) => !word.includes(l))).slice(0, 2), shuffle(LETTERS.filter((l) => !'aeiou'.includes(l) && !word.includes(l)))[0]]
+      : shuffle(LETTERS.filter((l) => !word.includes(l))).slice(0, isBig(level) ? 2 : 1);
     const parts = word.split('');
     const tiles = [...parts.map((l, i) => ({ key: `w${i}`, value: l, label: l })), ...extra.map((l, i) => ({ key: `x${i}`, value: l, label: l }))]
       .map((t) => ({ ...t, html: `<span class="letter">${t.value}</span>` }));
@@ -253,11 +284,12 @@
   // Spellings that sound the same or look alike, so the extra tiles make the child think.
   const LOOKALIKE = { ee: 'ea', ai: 'ay', oa: 'ow', ow: 'ou', oo: 'ew', ck: 'k', k: 'ck', ar: 'or', or: 'ar', sh: 'ch', ch: 'sh', th: 'f', ir: 'ur', ll: 'l', se: 's', mb: 'm', i: 'e', e: 'i', u: 'a', o: 'u' };
 
-  const buildWordS1 = () => {
+  const buildWordS1 = (level) => {
     const [word, emoji, parts] = pick(CHUNK_WORDS);
     const tricky = parts.map((p) => LOOKALIKE[p]).filter((x) => x && !parts.includes(x));
-    const extras = shuffle([...new Set(tricky)]).slice(0, 2);
-    while (extras.length < 2) {
+    const want = isTricky(level) ? 3 : 2;
+    const extras = shuffle([...new Set(tricky)]).slice(0, want);
+    while (extras.length < want) {
       const any = pick(['b', 'd', 'g', 'm', 'n', 's', 't', 'sh', 'ch', 'ee', 'ai', 'oo']);
       if (!parts.includes(any) && !extras.includes(any)) extras.push(any);
     }
@@ -286,9 +318,17 @@
   const many = (e, n) => `<span class="emo-row">${Array(n).fill(`<span>${e}</span>`).join('')}</span>`;
 
   const pictureMatch = (level) => {
-    const kind = pick(['count', 'colour', 'size']);
+    const kind = pick(isTricky(level) ? ['count', 'count', 'colour', 'size'] : ['count', 'colour', 'size']);
     let sentence; let right; let wrong;
-    if (kind === 'count') {
+    if (kind === 'count' && isTricky(level)) {
+      // Number words, and the wrong pictures are one more and one less.
+      const [e, one, plural] = pick(COUNT_THINGS);
+      const n = rand(2, 4);
+      sentence = `I see ${NUMBER_WORDS[n]} ${plural}.`;
+      right = many(e, n);
+      wrong = [many(e, n - 1), many(e, n + 1)];
+      void one;
+    } else if (kind === 'count') {
       const [[e, one, plural], [e2]] = shuffle(COUNT_THINGS);
       const n = rand(1, isBig(level) ? 5 : 3);
       const word = isBig(level) ? NUMBER_WORDS[n] : String(n);
@@ -326,7 +366,7 @@
   // =====================================================================
 
   const LOOKS_LIKE = {
-    a: 'oe', b: 'dph', c: 'eo', d: 'bpq', e: 'ac', f: 'tl', g: 'qy', h: 'nb', i: 'lj', j: 'ig', k: 'hx', l: 'it',
+    a: 'oe', b: 'dph', c: 'eo', d: 'bpq', e: 'ac', f: 'tl', g: 'qy', h: 'nb', i: 'jt', j: 'ig', k: 'hx', l: 'tf',
     m: 'nw', n: 'mhu', o: 'ac', p: 'qbd', q: 'pg', r: 'nm', s: 'zc', t: 'fl', u: 'nv', v: 'wu', w: 'mv', x: 'kz', y: 'gv', z: 'sx',
   };
 
@@ -334,8 +374,17 @@
     const letter = pick(Object.keys(LOOKS_LIKE));
     const others = shuffle(LOOKS_LIKE[letter].split('')).slice(0, 2);
     while (others.length < 2) { const x = pick(Object.keys(LOOKS_LIKE)); if (x !== letter && !others.includes(x)) others.push(x); }
-    const kind = isBig(level) ? pick(['toLittle', 'toBig', 'whichBig']) : pick(['toLittle', 'toBig']);
+    const kind = isTricky(level) ? pick(['pair', 'pair', 'toLittle']) : isBig(level) ? pick(['toLittle', 'toBig', 'whichBig']) : pick(['toLittle', 'toBig']);
     const card = (t) => `<span class="letter big-letter">${t}</span>`;
+    if (kind === 'pair') {
+      // Which big and little letters go together? The wrong pairs use letters that look alike.
+      const wrongPairs = others.map((o) => (Math.random() < 0.5 ? [letter.toUpperCase(), o] : [o.toUpperCase(), letter]));
+      const pairs = shuffle([[letter.toUpperCase(), letter], ...wrongPairs]);
+      return {
+        prompt: 'Which pair matches?', say: 'Which pair is the same letter, big and little?', answer: `${letter.toUpperCase()}${letter}`,
+        choices: pairs.map(([a, b]) => opt(`${a}${b}`, `<span class="letter big-letter">${a}${b}</span>`, `big ${a}, little ${b}`)),
+      };
+    }
     if (kind === 'toLittle') {
       return {
         prompt: `Find the little letter for ${letter.toUpperCase()}`, say: `Find the little letter that matches big ${letter.toUpperCase()}.`,
@@ -371,9 +420,17 @@
   const noCapital = (s) => s[0].toLowerCase() + s.slice(1);
   const noEnd = (s) => s.replace(/[.!?]$/, '');
 
-  const fixSentence = () => {
+  // A capital letter in the middle, where it shouldn't be.
+  const midCapital = (s) => {
+    const words = s.split(' ');
+    const i = pick(words.map((w, k) => k).filter((k) => k > 0 && words[k] !== 'I' && /^[a-z]/.test(words[k])));
+    words[i] = words[i][0].toUpperCase() + words[i].slice(1);
+    return words.join(' ');
+  };
+
+  const fixSentence = (level) => {
     const s = pick(LITTLE_SENTENCES);
-    const versions = [s, noCapital(s), noEnd(s)];
+    const versions = isTricky(level) ? [s, noCapital(s), noEnd(s), midCapital(s)] : [s, noCapital(s), noEnd(s)];
     return {
       prompt: 'Which sentence is written the right way?',
       say: 'Which sentence has a capital letter at the start and a full stop at the end?',
@@ -392,7 +449,7 @@
     { s: 'I like to read before bed.', i: true }, { s: 'Mum and I baked a cake.', i: true }, { s: 'On Monday we have sport.', name: 'Monday' },
   ];
 
-  const fixSentenceS1 = () => {
+  const fixSentenceS1 = (level) => {
     const item = pick(BIG_SENTENCES);
     const s = item.s;
     const wrongs = new Set([noCapital(s)]);
@@ -404,7 +461,9 @@
     const pickWrong = shuffle([...wrongs].filter((w) => w !== s));
     // Keep the trickiest mistake (the rule this sentence is about) whenever there is one.
     const special = pickWrong.find((w) => w !== noCapital(s) && w !== noEnd(s));
-    const two = special ? [special, pickWrong.find((w) => w !== special)] : pickWrong.slice(0, 2);
+    let two = special ? [special, pickWrong.find((w) => w !== special)] : pickWrong.slice(0, 2);
+    // Tricky: a third wrong one, when there is one.
+    if (isTricky(level)) two = [...two, ...pickWrong.filter((w) => !two.includes(w))].slice(0, 3);
     return {
       prompt: 'Which sentence is written the right way?',
       say: 'Which sentence is written the right way? Check the capital letters and the end mark.',
@@ -418,12 +477,12 @@
   // =====================================================================
 
   const ES1 = {
-    'picture-match':  { title: 'Picture Match',          emoji: '🖼️', make: pictureMatch, goal: 'Directionality of print · Read words and sentences from left to right' },
-    'big-little':     { title: 'Big Letter, Little Letter', emoji: '🔠', make: bigLittle,  goal: 'Features of print · Upper- and lower-case letters' },
-    'build-word':     { title: 'Build a Word',           emoji: '🧩', make: buildWord,    goal: 'Single-letter graphemes · Spell CVC words' },
-    'story-time':     { title: 'Story Time',             emoji: '📖', make: storyTime,    goal: 'Recalling details · Narrative · Character · Context' },
-    'story-order':    { title: 'What Happened Next?',    emoji: '🔢', make: storyOrder,   goal: 'Understanding and connecting sentences · Sequencing' },
-    'fix-sentence':   { title: 'Fix the Sentence',       emoji: '✏️', make: fixSentence,  goal: 'Punctuation · Capital letters and full stops' },
+    'picture-match':  { title: 'Picture Match',          emoji: '🖼️', make: pictureMatch, levels: ['little', 'big', 'tricky'], goal: 'Directionality of print · Read words and sentences from left to right' },
+    'big-little':     { title: 'Big Letter, Little Letter', emoji: '🔠', make: bigLittle, levels: ['little', 'big', 'tricky'],  goal: 'Features of print · Upper- and lower-case letters' },
+    'build-word':     { title: 'Build a Word',           emoji: '🧩', make: buildWord, levels: ['little', 'big', 'tricky'],    goal: 'Single-letter graphemes · Spell CVC words' },
+    'story-time':     { title: 'Story Time',             emoji: '📖', make: storyTime, levels: ['little', 'big', 'tricky'],    goal: 'Recalling details · Narrative · Character · Context' },
+    'story-order':    { title: 'What Happened Next?',    emoji: '🔢', make: storyOrder, levels: ['little', 'big', 'tricky'],   goal: 'Understanding and connecting sentences · Sequencing' },
+    'fix-sentence':   { title: 'Fix the Sentence',       emoji: '✏️', make: fixSentence, levels: ['little', 'big', 'tricky'],  goal: 'Punctuation · Capital letters and full stops' },
   };
   const S1 = {
     'story-time-s1':  { title: 'Story Time',             emoji: '📚', make: storyTimeS1,  goal: 'Recalling details · Character · Context · Understanding whole text · Perspective' },

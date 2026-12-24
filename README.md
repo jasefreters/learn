@@ -71,12 +71,14 @@ npx wrangler secret put ADMIN_PASSWORD
 
 ## How tricky (the meter)
 
-Every game shows a small meter beside the stars: 🌱 Easy, 🌿 Just right (and later 🌳 Tricky). Three right first time in a row moves up a step. Two in a row that needed another go, or 💡 taking an answer away, move down a step. Moving up sparkles and says "getting trickier"; moving down is quiet and says "Let's warm up". Stars can be won at any step.
+Every game shows a small meter beside the stars: 🌱 Easy, 🌿 Just right and 🌳 Tricky. Three right first time in a row moves up a step. Two in a row that needed another go, or 💡 taking an answer away, move down a step. Moving up sparkles and says "getting trickier"; moving down is quiet and says "Let's warm up". Stars can be won at any step.
 
-- The younger games use their own easier ("little") and harder ("big") questions. Age 4 starts on Easy, everyone else on Just right.
-- The Stage 1 games are made easier by taking one wrong answer away before the question starts (never leaving fewer than 2), and a longer quick look.
+On Tricky it is easy to see: the meter turns orange and says "Tricky!", the question card glows orange with a "🌳 Tricky!" ribbon, a Tricky question right first time leaves an orange 🌳 stone on the path, and the end of the round says how many were Tricky ones.
+
+- Every game has all three steps. Age 4 starts on Easy, everyone else on Just right.
+- The younger games have `levels: ['little', 'big', 'tricky']` in their skills list: their own easier, harder and trickiest questions.
+- The Stage 1 games are made easier by taking one wrong answer away before the question starts (never leaving fewer than 2), and a longer quick look. Their Tricky step (level `tricky`) gives four answers to choose from where it can, and harder numbers or pictures (in `js/skills-s1.js`, `T` is true while a Tricky question is made).
 - Each device remembers each child's step in each game (localStorage `learn-steps`). Nothing new goes to the server.
-- A game with `levels: ['little', 'big', 'tricky']` in its skills list has its own three steps (the quick number fact games do).
 - `play.html` sets each game's steps; `js/game.js` does the rest (see its top comment).
 
 ## Help (💡)

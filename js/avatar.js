@@ -38,6 +38,10 @@ const Avatar = (() => {
     if (it.pattern === 'hero') return '<polygon points="70,104 74,114 85,114 76,120 80,131 70,124 60,131 64,120 55,114 66,114" fill="#ffd60a" stroke="#2d2a4a" stroke-width="1.5"/>';
     if (it.pattern === 'xmas') return inClip(`<rect x="30" y="128" width="80" height="5" fill="#fff"/>${[38, 50, 90, 102].map((x, i) => `<g stroke="#fff" stroke-width="1.6" stroke-linecap="round"><line x1="${x - 4}" y1="${112 + (i % 2) * 6}" x2="${x + 4}" y2="${112 + (i % 2) * 6}"/><line x1="${x}" y1="${108 + (i % 2) * 6}" x2="${x}" y2="${116 + (i % 2) * 6}"/></g>`).join('')}`)
       + '<polygon points="70,102 60,124 80,124" fill="#2bb673" stroke="#2d2a4a" stroke-width="1.5"/><circle cx="70" cy="101" r="2.6" fill="#ffd60a"/><circle cx="66" cy="117" r="1.6" fill="#ffd60a"/><circle cx="74" cy="112" r="1.6" fill="#fff"/>';
+    if (it.pattern === 'stars') return inClip([[48, 104], [62, 112], [84, 102], [92, 120], [54, 128], [76, 130], [68, 100], [86, 138], [46, 140], [64, 142]]
+      .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.4 : 2.2}" fill="${i % 4 ? '#fff' : '#ffe066'}"/>`).join(''));
+    if (it.pattern === 'sparkle') return inClip([[50, 108], [66, 118], [84, 106], [58, 136], [80, 132], [94, 150], [44, 152], [70, 156], [62, 102], [88, 122]]
+      .map(([x, y]) => `<path d="M${x} ${y - 3} L${x + 1} ${y - 1} L${x + 3} ${y} L${x + 1} ${y + 1} L${x} ${y + 3} L${x - 1} ${y + 1} L${x - 3} ${y} L${x - 1} ${y - 1} Z" fill="#fffbe6"/>`).join(''));
     if (it.pattern === 'hoodie') return `<path d="M56 96 Q70 112 84 96" fill="none" stroke="${darker(it.colour, 0.7)}" stroke-width="3"/><line x1="64" y1="104" x2="64" y2="116" stroke="#fff" stroke-width="2"/><line x1="76" y1="104" x2="76" y2="116" stroke="#fff" stroke-width="2"/><rect x="56" y="124" width="28" height="12" rx="4" fill="${darker(it.colour, 0.85)}"/>`;
     return '';
   };
@@ -111,10 +115,35 @@ const Avatar = (() => {
     petWear: [0, 146, 26, 18, 'xMidYMax meet'],   // on the pet's head
   };
   const ITEM_PLACE = {
+    cap: [33, 12, 74, 40, 'xMidYMax meet'],
     bow: [66, 20, 38, 26, 'xMidYMax meet'],
     'flower-crown': [36, 18, 68, 26, 'xMidYMax meet'],
-    balloon: [94, 40, 40, 112, 'xMidYMax meet'],
-    wand: [92, 96, 36, 56, 'xMidYMax meet'],
+    // In the hand (it is at 100,140, and is drawn over the thing): the middle, or the bottom of a stick.
+    balloon: [80, 30, 40, 116, 'xMidYMax meet'],
+    wand: [79, 76, 42, 70, 'xMidYMax meet'],
+    teddy: [86, 126, 47, 55, 'xMidYMid meet'],
+    'ice-cream': [83, 91, 34, 55, 'xMidYMax meet'],
+    'unicorn-plush': [86, 126, 47, 52, 'xMidYMid meet'],
+    present: [80, 120, 39, 39, 'xMidYMid meet'],
+    snowman: [87, 124, 39, 52, 'xMidYMid meet'],
+    'easter-basket': [78, 134, 44, 44, 'xMidYMin meet'],
+    'pumpkin-bucket': [78, 134, 44, 44, 'xMidYMin meet'],
+    'dolphin-toy': [84, 122, 49, 49, 'xMidYMid meet'],
+    'disco-ball': [82, 120, 39, 39, 'xMidYMid meet'],
+    microphone: [96, 87, 49, 57, 'xMinYMax meet'],
+    'choc-bar': [83, 119, 36, 42, 'xMidYMid meet'],
+    'choc-donut': [82, 122, 36, 36, 'xMidYMid meet'],
+    'hot-choc': [84, 122, 36, 34, 'xMidYMid meet'],
+    'choc-cookie': [83, 123, 34, 34, 'xMidYMid meet'],
+    lollipop: [82, 82, 39, 62, 'xMidYMax meet'],
+    cupcake: [82, 120, 36, 39, 'xMidYMid meet'],
+    sunflower: [78, 73, 44, 73, 'xMidYMax meet'],
+    guitar: [74, 98, 54, 54, 'xMidYMid meet'],
+    book: [79, 119, 42, 42, 'xMidYMid meet'],
+    kite: [96, 50, 48, 96, 'xMinYMax meet'],
+    'yo-yo': [84, 136, 34, 39, 'xMidYMin meet'],
+    bubbles: [88, 85, 52, 60, 'xMidYMid meet'],
+    'trophy-cup': [80, 111, 39, 47, 'xMidYMid meet'],
     cape: [22, 86, 96, 104, 'none'],
     backpack: [82, 94, 40, 46, 'xMidYMid meet'],
     'xmas-tree': [74, 58, 70, 144, 'xMidYMax meet'],
@@ -124,12 +153,22 @@ const Avatar = (() => {
     antlers: [22, -12, 96, 56, 'xMidYMax meet'],
     'bunny-ears': [38, -8, 64, 50, 'xMidYMax meet'],
     'rainbow-flowers': [32, 14, 76, 30, 'xMidYMax meet'],
-    'candy-cane': [94, 96, 30, 58, 'xMidYMax meet'],
-    'rainbow-bouquet': [92, 100, 36, 54, 'xMidYMax meet'],
-    'swim-ring': [84, 104, 50, 50, 'xMidYMax meet'],
-    'dance-fan': [88, 100, 48, 40, 'xMidYMax meet'],
+    'candy-cane': [82, 76, 36, 70, 'xMidYMax meet'],
+    'rainbow-bouquet': [79, 78, 42, 68, 'xMidYMax meet'],
+    'swim-ring': [71, 111, 57, 57, 'xMidYMid meet'],
+    'dance-fan': [73, 87, 57, 57, 'xMidYMax meet'],
+    // On the head
+    'sun-hat': [24, 4, 92, 46, 'xMidYMax meet'],
+    hibiscus: [74, 22, 30, 28, 'xMidYMax meet'],
+    'butterfly-wings': [0, 70, 140, 90, 'xMidYMid meet'],
+    castle: [-12, 70, 152, 132, 'xMidYMax meet'],
     goggles: [43, 46, 54, 24, 'xMidYMid meet'],
   };
+  // Headphones are drawn: the band goes over the head and the cups sit on the ears.
+  const HEADPHONES = `<path d="M43 60 Q42 24 70 24 Q98 24 97 60" fill="none" stroke="#2d2a4a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M43 60 Q42 24 70 24 Q98 24 97 60" fill="none" stroke="#ff70a6" stroke-width="4" stroke-linecap="round"/>
+    <rect x="35" y="49" width="13" height="22" rx="6" fill="#ff70a6" stroke="#2d2a4a" stroke-width="2"/>
+    <rect x="92" y="49" width="13" height="22" rx="6" fill="#ff70a6" stroke="#2d2a4a" stroke-width="2"/>`;
   const picture = (it) => {
     const [x, y, w, h, fit] = ITEM_PLACE[it.id] || PLACE[it.slot];
     return `<image href="img/items/${it.id}.png" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${fit}"/>`;
@@ -142,7 +181,7 @@ const Avatar = (() => {
 
   // walk: true draws each arm and leg as its own part, so they can swing (see "Walking" in the CSS).
   let walkId = 0;
-  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false, faceOnly = false } = {}) => {
+  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false, faceOnly = false, faceZoom = 1 } = {}) => {
     const L = { ...Rules.DEFAULT_LOOK, ...look };
     const get = (slot) => (wearing && wearing[slot] ? Rules.item(wearing[slot]) : null);
     const top = get('top') || Rules.item('tee-white');
@@ -190,6 +229,7 @@ const Avatar = (() => {
       <line x1="89" y1="101" x2="100" y2="140" stroke="${skin}" stroke-width="9" stroke-linecap="round"/></g>
       <path d="${outline}" fill="${top.colour}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
       ${pattern(top, outline)}
+      ${back && back.style === 'backpack' ? `<g stroke="${darker(back.colour, 0.7)}" stroke-width="4" stroke-linecap="round"><line x1="57" y1="95" x2="59" y2="128"/><line x1="83" y1="95" x2="81" y2="128"/></g>` : ''}
       <g class="arm arm-l"><line x1="51" y1="101" x2="46" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
       <line x1="51" y1="101" x2="46" y2="118" stroke="${sleeve}" stroke-width="12" stroke-linecap="round"/></g>
       <g class="arm arm-r"><line x1="89" y1="101" x2="94" y2="118" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
@@ -205,16 +245,16 @@ const Avatar = (() => {
       <g fill="${L.hairColour}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${hair.front}</g>
       ${hair.ties ? '<circle cx="46" cy="60" r="3" fill="#ff5d8f"/><circle cx="94" cy="60" r="3" fill="#ff5d8f"/>' : ''}
       ${glasses ? picture(glasses) : ''}
-      ${hat ? picture(hat) : ''}
-      ${hold ? picture(hold) : ''}`;
+      ${hat && hat.id === 'headphones' ? HEADPHONES : hat ? picture(hat) : ''}
+      ${hold ? `${picture(hold)}<g class="arm arm-r"><circle cx="100" cy="140" r="6" fill="${skin}" stroke="${INK}" stroke-width="2"/></g>` : ''}`;
 
     const scale = HEIGHTS[L.height] || 1;
     const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}` : '';
     // faceOnly: a square around the head (it's drawn at 70,58 and the body is scaled from the feet),
     // so a round face button shows the face in the middle whatever the avatar's height.
     const headY = 200 - 142 * scale;
-    const box = 96 * scale;
-    const view = faceOnly ? `${70 - box / 2} ${headY - 50 * scale} ${box} ${box}` : '-12 0 152 205';
+    const box = (96 * scale) / faceZoom;
+    const view = faceOnly ? `${70 - box / 2} ${headY - box / 2 - 2 * scale} ${box} ${box}` : '-12 0 152 205';
     return `<svg viewBox="${view}" class="${cls}" aria-hidden="true">
       ${play ? picture(play) : ''}
       <ellipse cx="70" cy="198" rx="34" ry="5" fill="#2d2a4a" opacity=".12"/>

@@ -65,6 +65,13 @@ const Rules = (() => {
     { id: 'xmas-jumper', slot: 'top', name: 'Christmas jumper', price: 12, colour: '#d62839', pattern: 'xmas' },
     { id: 'hero-suit', slot: 'top', name: 'Superhero suit', price: 20, colour: '#e63946', pattern: 'hero' },
     { id: 'rainbow-top', slot: 'top', name: 'Rainbow top', trophy: true, colour: '#ffd60a', pattern: 'rainbow' },
+    { id: 'tee-pink', slot: 'top', name: 'Pink T-shirt', price: 5, colour: '#ff70a6' },
+    { id: 'tee-blue', slot: 'top', name: 'Blue T-shirt', price: 5, colour: '#3a86ff' },
+    { id: 'tee-orange', slot: 'top', name: 'Orange T-shirt', price: 5, colour: '#fb8500' },
+    { id: 'dress-green', slot: 'top', name: 'Green dress', price: 15, colour: '#2bb673', dress: true },
+    { id: 'dress-purple', slot: 'top', name: 'Purple spotty dress', price: 22, colour: '#9d4edd', dress: true, pattern: 'dots' },
+    { id: 'galaxy-top', slot: 'top', name: 'Galaxy top', trophy: true, colour: '#2b2d82', pattern: 'stars' },
+    { id: 'gold-dress', slot: 'top', name: 'Golden dress', trophy: true, colour: '#f5b700', dress: true, pattern: 'sparkle' },
     // One-pieces: bare arms and legs (a skirt or tutu can still go over the top)
     { id: 'swimmers', slot: 'top', name: 'Swimmers', price: 12, colour: '#1f9bd6', band: '#16b3a6', swim: true },
     { id: 'leotard', slot: 'top', name: 'Ballet leotard', price: 12, colour: '#ff3d8b', band: '#c2185b', swim: true },
@@ -74,6 +81,8 @@ const Rules = (() => {
     { id: 'skirt', slot: 'bottom', name: 'Skirt', price: 8, colour: '#8338ec', style: 'skirt' },
     { id: 'jeans', slot: 'bottom', name: 'Jeans', price: 8, colour: '#457b9d', style: 'pants' },
     { id: 'tutu', slot: 'bottom', name: 'Tutu', price: 12, colour: '#ffafcc', style: 'tutu' },
+    { id: 'shorts-pink', slot: 'bottom', name: 'Pink shorts', price: 5, colour: '#d63384', style: 'shorts' },
+    { id: 'skirt-blue', slot: 'bottom', name: 'Blue skirt', price: 8, colour: '#3a86ff', style: 'skirt' },
     { id: 'leggings', slot: 'bottom', name: 'Spotty leggings', price: 10, colour: '#ff70a6', style: 'pants', pattern: 'dots' },
     // Shoes
     { id: 'shoes-basic', slot: 'shoes', name: 'Sneakers', free: true, colour: '#6c757d' },
@@ -95,6 +104,9 @@ const Rules = (() => {
     { id: 'antlers', slot: 'hat', name: 'Reindeer antlers', price: 10, emoji: '🦌' },
     { id: 'bunny-ears', slot: 'hat', name: 'Easter bunny ears', price: 10, emoji: '🐰' },
     { id: 'witch-hat', slot: 'hat', name: 'Witch hat', price: 12, emoji: '🧙' },
+    { id: 'sun-hat', slot: 'hat', name: 'Sun hat', price: 10, emoji: '👒' },
+    { id: 'headphones', slot: 'hat', name: 'Headphones', price: 12, emoji: '🎧' },
+    { id: 'hibiscus', slot: 'hat', name: 'Flower clip', price: 5, emoji: '🌺' },
     // Glasses
     { id: 'glasses', slot: 'glasses', name: 'Glasses', price: 8, emoji: '👓' },
     { id: 'sunnies', slot: 'glasses', name: 'Sunglasses', price: 10, emoji: '🕶️' },
@@ -104,6 +116,7 @@ const Rules = (() => {
     { id: 'cape', slot: 'back', name: 'Cape', price: 15, colour: '#e63946', style: 'cape' },
     { id: 'wings', slot: 'back', name: 'Fairy wings', price: 20, colour: '#bde0fe', style: 'wings' },
     { id: 'rainbow-wings', slot: 'back', name: 'Rainbow wings', trophy: true, colour: '#ffafcc', style: 'wings' },
+    { id: 'butterfly-wings', slot: 'back', name: 'Butterfly wings', trophy: true, emoji: '🦋' },
     // Held in the hand
     { id: 'balloon', slot: 'hold', name: 'Balloon', price: 8, emoji: '🎈' },
     { id: 'teddy', slot: 'hold', name: 'Teddy', price: 10, emoji: '🧸' },
@@ -126,6 +139,15 @@ const Rules = (() => {
     { id: 'choc-donut', slot: 'hold', name: 'Chocolate donut', price: 6, emoji: '🍩' },
     { id: 'hot-choc', slot: 'hold', name: 'Hot chocolate', price: 6, emoji: '☕' },
     { id: 'choc-cookie', slot: 'hold', name: 'Choc chip cookie', price: 5, emoji: '🍪' },
+    { id: 'lollipop', slot: 'hold', name: 'Lollipop', price: 5, emoji: '🍭' },
+    { id: 'cupcake', slot: 'hold', name: 'Cupcake', price: 6, emoji: '🧁' },
+    { id: 'sunflower', slot: 'hold', name: 'Sunflower', price: 6, emoji: '🌻' },
+    { id: 'guitar', slot: 'hold', name: 'Guitar', price: 15, emoji: '🎸' },
+    { id: 'book', slot: 'hold', name: 'Books', price: 8, emoji: '📚' },
+    { id: 'kite', slot: 'hold', name: 'Kite', price: 10, emoji: '🪁' },
+    { id: 'yo-yo', slot: 'hold', name: 'Yo-yo', price: 6, emoji: '🪀' },
+    { id: 'bubbles', slot: 'hold', name: 'Bubbles', price: 6, emoji: '🫧' },
+    { id: 'trophy-cup', slot: 'hold', name: 'Gold trophy', trophy: true, emoji: '🏆' },
     // Press-on nails (drawn on the avatar's fingers)
     { id: 'nails-pink', slot: 'nails', name: 'Pink heart nails', price: 6, nails: ['#ff8fc7'] },
     { id: 'nails-rainbow', slot: 'nails', name: 'Rainbow nails', price: 8, nails: ['#e63946', '#ffd60a', '#2bb673', '#3a86ff', '#8338ec'] },
@@ -140,6 +162,9 @@ const Rules = (() => {
     // Big things to play with, standing behind the avatar
     { id: 'monkey-bars', slot: 'play', name: 'Monkey bars', price: 25, emoji: '🛝' },
     { id: 'xmas-tree', slot: 'play', name: 'Christmas tree', price: 20, emoji: '🎄' },
+    { id: 'tent', slot: 'play', name: 'Tent', price: 20, emoji: '⛺' },
+    { id: 'castle', slot: 'play', name: 'Castle', trophy: true, emoji: '🏰' },
+    { id: 'carousel', slot: 'play', name: 'Merry-go-round horse', trophy: true, emoji: '🎠' },
     // Pets
     { id: 'pet-dog', slot: 'pet', name: 'Puppy', price: 20, emoji: '🐶' },
     { id: 'pet-cat', slot: 'pet', name: 'Kitten', price: 20, emoji: '🐱' },
@@ -148,6 +173,13 @@ const Rules = (() => {
     { id: 'pet-turtle', slot: 'pet', name: 'Turtle', price: 15, emoji: '🐢' },
     { id: 'pet-unicorn', slot: 'pet', name: 'Unicorn', trophy: true, emoji: '🦄' },
     { id: 'pet-dragon', slot: 'pet', name: 'Dragon', trophy: true, emoji: '🐉' },
+    { id: 'pet-chick', slot: 'pet', name: 'Chick', price: 12, emoji: '🐥' },
+    { id: 'pet-penguin', slot: 'pet', name: 'Penguin', price: 18, emoji: '🐧' },
+    { id: 'pet-hedgehog', slot: 'pet', name: 'Hedgehog', price: 15, emoji: '🦔' },
+    { id: 'pet-kangaroo', slot: 'pet', name: 'Kangaroo', price: 20, emoji: '🦘' },
+    { id: 'pet-peacock', slot: 'pet', name: 'Peacock', trophy: true, emoji: '🦚' },
+    { id: 'pet-dino', slot: 'pet', name: 'Dinosaur', trophy: true, emoji: '🦖' },
+    { id: 'pet-owl', slot: 'pet', name: 'Owl', trophy: true, emoji: '🦉' },
     // Things for the pet to wear
     { id: 'pet-bow', slot: 'petWear', name: 'Pet bow', price: 5, emoji: '🎀' },
     { id: 'pet-hat', slot: 'petWear', name: 'Pet party hat', price: 8, emoji: '🥳' },
@@ -164,6 +196,11 @@ const Rules = (() => {
     garden: { name: 'Garden', css: 'linear-gradient(#e9f9ff 0 62%, #bfe9a8 62%)' },
     candy: { name: 'Candy', css: 'repeating-linear-gradient(45deg, #ffe3ef 0 28px, #fff6fa 28px 56px)' },
     sunset: { name: 'Sunset', css: 'linear-gradient(#ffe0b8, #ffb3b8)' },
+    space: { name: 'Outer space', css: 'radial-gradient(#fff 1.5px, transparent 2.5px) 0 0 / 36px 36px, radial-gradient(#ffe9a8 2px, transparent 3px) 18px 22px / 64px 64px, linear-gradient(#c3c8ff, #8f96e8)' },
+    underwater: { name: 'Under the sea', css: 'radial-gradient(circle, transparent 5px, #ffffffaa 6px, transparent 7.5px) 0 0 / 60px 70px, linear-gradient(#c8f3ff, #5cc8e8)' },
+    snowy: { name: 'Snowy', css: 'radial-gradient(#fff 2.5px, transparent 3.5px) 0 0 / 30px 30px, linear-gradient(#eef7ff, #c6e0ff)' },
+    jungle: { name: 'Jungle', css: 'linear-gradient(#e8ffe0 0 58%, #8fd18a 58%)' },
+    beach: { name: 'Beach', css: 'linear-gradient(#cdeeff 0 50%, #7fd3f0 50% 62%, #ffe3a3 62%)' },
   };
   const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'glasses', 'nails', 'back', 'hold', 'play', 'pet', 'petWear'];
   const item = (id) => ITEMS.find((x) => x.id === id);

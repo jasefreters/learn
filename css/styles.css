@@ -1472,7 +1472,14 @@ body.area-page { background: linear-gradient(180deg, #fff 0%, var(--theme) 55%) 
 .tip-line { margin: 4px auto 10px; padding: 10px 16px; max-width: 640px; border-radius: 18px; background: #fff6c2; font-weight: bold; font-size: 1.15rem; }
 .sticker-count { text-align: center; font-size: 1.3rem; }
 .sticker-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; max-width: 900px; margin: 0 auto; padding: 16px; border-radius: 28px; background: #fff; box-shadow: 0 6px 0 #2d2a4a1a; }
-.sticker-slot { display: grid; place-items: center; aspect-ratio: 1; border: 0; border-radius: 18px; font-size: 2.6rem; background: #f6f3ff; }
+.sticker-slot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; margin: 0; padding: 0; border: 0; border-radius: 18px;
+  font-size: 2.6rem; line-height: 1; text-align: center; background: #f6f3ff; -webkit-appearance: none; appearance: none; }
+.sticker-art { display: block; line-height: 1; }
+.sticker-on { position: absolute; right: -4px; bottom: -4px; padding: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #2d2a4a33; font-size: 1rem; line-height: 1; }
+.sticker-show { display: block; font-size: 6rem; line-height: 1.1; }
+.pet-big { position: relative; }
+.pet-sticker { position: absolute; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #2d2a4a33; font-size: 1.6rem; line-height: 1; pointer-events: none; }
+.pet-sticker.s0 { left: 40%; top: 56%; } .pet-sticker.s1 { left: 12%; top: 36%; }
 .sticker-slot.got { background: #fff; box-shadow: 0 0 0 3px #f3e8ff inset; cursor: pointer; }
 .sticker-slot.empty { color: #cfc6e6; font-size: 1.6rem; font-weight: bold; border: 3px dashed #e3dcf5; background: none; }
 .sticker-slot.newest { box-shadow: 0 0 0 4px #ffd23f; animation: pop .5s .3s both; }

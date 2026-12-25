@@ -10,28 +10,28 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225204118">
+  <link rel="stylesheet" href="css/styles.css?v=20261225204554">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="sticker-body">
-  <script src="js/config.js?v=20261225204118"></script>
-  <script src="js/rules.js?v=20261225204118"></script>
-  <script src="js/sound.js?v=20261225204118"></script>
-  <script src="js/voice.js?v=20261225204118"></script>
-  <script src="js/avatar.js?v=20261225204118"></script>
-  <script src="js/game.js?v=20261225204118"></script>
-  <script src="js/checkup.js?v=20261225204118"></script>
-  <script src="js/fun.js?v=20261225204118"></script>
-  <script src="js/draw.js?v=20261225204118"></script>
-  <script src="js/readings.js?v=20261225204118"></script>
-  <script src="js/skills.js?v=20261225204118"></script>
-  <script src="js/skills-s1.js?v=20261225204118"></script>
-  <script src="js/places.js?v=20261225204118"></script>
-  <script src="js/stories.js?v=20261225204118"></script>
-  <script src="js/words.js?v=20261225204118"></script>
+  <script src="js/config.js?v=20261225204554"></script>
+  <script src="js/rules.js?v=20261225204554"></script>
+  <script src="js/sound.js?v=20261225204554"></script>
+  <script src="js/voice.js?v=20261225204554"></script>
+  <script src="js/avatar.js?v=20261225204554"></script>
+  <script src="js/game.js?v=20261225204554"></script>
+  <script src="js/checkup.js?v=20261225204554"></script>
+  <script src="js/fun.js?v=20261225204554"></script>
+  <script src="js/draw.js?v=20261225204554"></script>
+  <script src="js/readings.js?v=20261225204554"></script>
+  <script src="js/skills.js?v=20261225204554"></script>
+  <script src="js/skills-s1.js?v=20261225204554"></script>
+  <script src="js/places.js?v=20261225204554"></script>
+  <script src="js/stories.js?v=20261225204554"></script>
+  <script src="js/words.js?v=20261225204554"></script>
   <script>
     // stickers.html: the sticker book. Stickers come from being brave and trying tricky things
     // (see 'sticker' in js/rules.js), so the book shows trying, not getting things right.
@@ -39,6 +39,32 @@
     if (p) {
       document.title = "My stickers · Let's Learn!";
       document.body.style.setProperty('--theme', '#ffe8f4');
+      // Why and when she found a sticker, and sticking it on her avatar or her pet.
+      const WHY = { brave: 'for a brave try', tricky: 'for a tricky one', fixed: 'for fixing a mistake', team: 'for playing together',
+        trace: 'for a writing lesson', real: 'for an At home challenge', quest: 'for the daily quest' };
+      const onWho = (me, s) => ['me', 'pet'].find((k) => ((me.stuck && me.stuck[k]) || []).includes(s));
+      const dayWords = (day) => {
+        const d = new Date(`${day}T12:00:00`);
+        const ago = Math.round((new Date().setHours(12, 0, 0, 0) - d) / 86400000);
+        if (ago === 0) return 'today';
+        if (ago === 1) return 'yesterday';
+        return `on ${d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+      };
+      const showSticker = (s) => {
+        const me = Learn.player();
+        const i = Rules.STICKERS.findIndex((_, k) => Rules.stickerAt(k) === s);
+        const got = me.stickers && me.stickers.got && me.stickers.got[i];
+        const words = got ? `You got it ${WHY[got[0]] || 'for being brave'} ${dayWords(got[1])}.` : 'You got it for being brave!';
+        const on = onWho(me, s);
+        const stick = (where, said) => () => { Learn.act({ t: 'stick', sticker: s, on: where }); Sound.play('pop'); Learn.say(said); render(); };
+        const buttons = [];
+        if (on !== 'me') buttons.push({ label: '🧒 On me', onClick: stick('me', 'Stuck on you!') });
+        if (on !== 'pet' && me.wearing && me.wearing.pet) buttons.push({ label: '🐾 On my pet', onClick: stick('pet', 'Stuck on your pet!') });
+        if (on) buttons.push({ label: 'Take it off', plain: true, onClick: stick(null, 'Back in the book!') });
+        buttons.push({ label: 'Close', plain: true });
+        Learn.panel({ big: true, icon: `<span class="sticker-show">${s}</span>`, title: 'My sticker', text: words, buttons });
+        Learn.say(words);
+      };
       const render = () => {
         const me = Learn.player();
         const n = (me.stickers && me.stickers.n) || 0;
@@ -46,11 +72,12 @@
         const newest = n ? Rules.stickerAt(n - 1) : null;
         const shiny = Math.max(0, n - Rules.STICKERS.length);
         document.getElementById('book').innerHTML = Rules.STICKERS.map((s) => found.has(s)
-          ? `<button class="sticker-slot got ${s === newest ? 'newest' : ''}" aria-label="Sticker ${s}">${s}</button>`
+          ? `<button class="sticker-slot got ${s === newest ? 'newest' : ''}" data-s="${s}" aria-label="Sticker ${s}"><span class="sticker-art">${s}</span>${onWho(me, s) ? `<span class="sticker-on">${onWho(me, s) === 'me' ? '🧒' : '🐾'}</span>` : ''}</button>`
           : '<span class="sticker-slot empty" aria-hidden="true">?</span>').join('');
         document.getElementById('count').innerHTML = `<b>${found.size}</b> of ${Rules.STICKERS.length} found${shiny ? ` · ✨ ${shiny} shiny` : ''}`;
         document.querySelectorAll('.sticker-slot.got').forEach((b) => b.addEventListener('click', () => {
           b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); Sound.play('pop');
+          showSticker(b.dataset.s);
         }));
       };
       document.body.insertAdjacentHTML('afterbegin', `${Learn.bar('📒 My stickers')}

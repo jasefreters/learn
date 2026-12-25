@@ -186,7 +186,13 @@ const Avatar = (() => {
 
   // walk: true draws each arm and leg as its own part, so they can swing (see "Walking" in the CSS).
   let walkId = 0;
-  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false, faceOnly = false, faceZoom = 1 } = {}) => {
+  // Stickers stuck on her (on the top and the legs) and on her pet: where each one goes.
+  const STICK_AT = { me: [[70, 115], [59, 168], [81, 160]], pet: [[16, 189], [0, 178]] };
+  const stickersSvg = (list, at) => (list || []).slice(0, at.length).map((s, i) => `<g class="stuck-sticker">
+      <circle cx="${at[i][0]}" cy="${at[i][1]}" r="9" fill="#fff" stroke="${INK}" stroke-opacity=".25" stroke-width="1"/>
+      <text x="${at[i][0]}" y="${at[i][1] + 4.3}" font-size="12" text-anchor="middle">${s}</text></g>`).join('');
+
+  const svg = (look, wearing, { cls = 'avatar-svg', withPet = true, walk = false, faceOnly = false, faceZoom = 1, stuck = null } = {}) => {
     const L = { ...Rules.DEFAULT_LOOK, ...look };
     const get = (slot) => (wearing && wearing[slot] ? Rules.item(wearing[slot]) : null);
     const top = get('top') || Rules.item('tee-white');
@@ -252,10 +258,11 @@ const Avatar = (() => {
       ${glasses ? picture(glasses) : ''}
       ${hat && HEADBAND[hat.id] ? headband(HEADBAND[hat.id]) : ''}
       ${hat && hat.id === 'headphones' ? HEADPHONES : hat ? picture(hat) : ''}
+      ${stuck && !walk ? stickersSvg(stuck.me, STICK_AT.me) : ''}
       ${hold ? `${picture(hold)}<g class="arm arm-r"><circle cx="100" cy="140" r="6" fill="${skin}" stroke="${INK}" stroke-width="2"/></g>` : ''}`;
 
     const scale = HEIGHTS[L.height] || 1;
-    const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}` : '';
+    const petSvg = withPet && pet ? `${picture(pet)}${petWear ? picture(petWear) : ''}${stuck ? stickersSvg(stuck.pet, STICK_AT.pet) : ''}` : '';
     // faceOnly: a square around the head (it's drawn at 70,58 and the body is scaled from the feet),
     // so a round face button shows the face in the middle whatever the avatar's height.
     const headY = 200 - 142 * scale;
@@ -268,7 +275,7 @@ const Avatar = (() => {
   };
 
   // The current player's avatar.
-  const of = (p, opts) => svg(p.look, p.wearing, opts);
+  const of = (p, opts) => svg(p.look, p.wearing, { stuck: p.stuck, ...opts });
 
   return { svg, of, itemImg, hasPicture };
 })();

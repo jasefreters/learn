@@ -99,6 +99,13 @@ const Rules = (() => {
   const STICKER_REASONS = ['brave', 'tricky', 'fixed', 'team', 'trace', 'real', 'quest'];
   const STICKERS_A_DAY = 12;
   const stickerAt = (n) => STICKERS[(n * 7) % STICKERS.length];
+  // Stickers can be stuck on her avatar (3 places) and her pet (2 places).
+  const STICK_SPOTS = { me: 3, pet: 2 };
+  const stickerFound = (state, s) => {
+    const n = Math.min((state.stickers && state.stickers.n) || 0, STICKERS.length);
+    for (let i = 0; i < n; i++) if (stickerAt(i) === s) return true;
+    return false;
+  };
 
   // ---------- Pets: look after them and they grow, like a game pet ----------
   // Needs fill up over time; looking after one when it needs it gives the pet experience (xp).
@@ -452,10 +459,23 @@ const Rules = (() => {
         if (st.today >= STICKERS_A_DAY) return { ok: true, event: 'enough' };
         const sticker = stickerAt(st.n);
         const shiny = st.n >= STICKERS.length;
+        // Why and when each sticker was first found, for the sticker book: [why, day], one per sticker.
+        if (!shiny) st.got = [...(st.got || []), [op.why, op.day]];
         st.n += 1;
         st.today += 1;
         state.stickers = st;
         return { ok: true, event: 'sticker', sticker, shiny, n: st.n };
+      }
+      case 'stick': {
+        // Stick a sticker she has found on her avatar ('me') or her pet, or take it off (on: null).
+        // When there's no room, the one stuck longest ago comes off (it stays in the book).
+        if (!stickerFound(state, op.sticker)) return { ok: false, reason: 'not-found' };
+        if (op.on !== null && !STICK_SPOTS[op.on]) return { ok: false, reason: 'bad-place' };
+        const stuck = { me: [], pet: [], ...(state.stuck || {}) };
+        Object.keys(STICK_SPOTS).forEach((k) => { stuck[k] = stuck[k].filter((s) => s !== op.sticker); });
+        if (op.on) stuck[op.on] = [...stuck[op.on], op.sticker].slice(-STICK_SPOTS[op.on]);
+        state.stuck = stuck;
+        return { ok: true };
       }
       case 'quest': {
         // The daily quest is done: a mystery prize of 2 stars, once a day.
@@ -583,7 +603,7 @@ const Rules = (() => {
 
   return {
     IDEAS, ideasFor, idea, checkLevels, knownScore, learningAge, goodDay, goodTime, BRAVE_HEARTS,
-    STICKERS, STICKERS_A_DAY, stickerAt, CARE, PET_LEVELS, PET_LEVEL_NAMES, petLevel, REAL_A_DAY, DAYS_KEPT,
+    STICKERS, STICKERS_A_DAY, stickerAt, STICK_SPOTS, CARE, PET_LEVELS, PET_LEVEL_NAMES, petLevel, REAL_A_DAY, DAYS_KEPT,
     STARS_PER_ACTIVITY, TROPHIES_FOR_FREE_ITEM, ES1_SKILLS, S1_SKILLS, AGES, LOOKS, DEFAULT_LOOK, ITEMS, BACKGROUNDS, SLOTS,
     stageForAge, levelForAge, skillsForAge, item, pricesFor, priceFor, newState, has, hasBackground, isDone, apply,
   };

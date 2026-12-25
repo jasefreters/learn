@@ -10,28 +10,28 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225204118">
+  <link rel="stylesheet" href="css/styles.css?v=20261225204554">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="pet-body">
-  <script src="js/config.js?v=20261225204118"></script>
-  <script src="js/rules.js?v=20261225204118"></script>
-  <script src="js/sound.js?v=20261225204118"></script>
-  <script src="js/voice.js?v=20261225204118"></script>
-  <script src="js/avatar.js?v=20261225204118"></script>
-  <script src="js/game.js?v=20261225204118"></script>
-  <script src="js/checkup.js?v=20261225204118"></script>
-  <script src="js/fun.js?v=20261225204118"></script>
-  <script src="js/draw.js?v=20261225204118"></script>
-  <script src="js/readings.js?v=20261225204118"></script>
-  <script src="js/skills.js?v=20261225204118"></script>
-  <script src="js/skills-s1.js?v=20261225204118"></script>
-  <script src="js/places.js?v=20261225204118"></script>
-  <script src="js/stories.js?v=20261225204118"></script>
-  <script src="js/words.js?v=20261225204118"></script>
+  <script src="js/config.js?v=20261225204554"></script>
+  <script src="js/rules.js?v=20261225204554"></script>
+  <script src="js/sound.js?v=20261225204554"></script>
+  <script src="js/voice.js?v=20261225204554"></script>
+  <script src="js/avatar.js?v=20261225204554"></script>
+  <script src="js/game.js?v=20261225204554"></script>
+  <script src="js/checkup.js?v=20261225204554"></script>
+  <script src="js/fun.js?v=20261225204554"></script>
+  <script src="js/draw.js?v=20261225204554"></script>
+  <script src="js/readings.js?v=20261225204554"></script>
+  <script src="js/skills.js?v=20261225204554"></script>
+  <script src="js/skills-s1.js?v=20261225204554"></script>
+  <script src="js/places.js?v=20261225204554"></script>
+  <script src="js/stories.js?v=20261225204554"></script>
+  <script src="js/words.js?v=20261225204554"></script>
   <script>
     // pet.html: look after her pet. Needs fill up over time; looking after it when it needs it
     // gives it experience, and it grows through 5 levels (see 'care' in js/rules.js).
@@ -71,7 +71,7 @@
             <div class="pet-level">Level ${level} · ${Learn.esc(Fun.petTitle(me, pet))}</div>
             <div class="pet-xp"><i style="width:${nextAt ? ((xp - from) / (nextAt - from)) * 100 : 100}%"></i></div>
             <p class="pet-xp-words">${nextAt ? `${nextAt - xp} more to grow` : '🌟 Fully grown!'}</p>
-            <button class="pet-big level-${level}" id="pet-big" aria-label="Pat ${Learn.esc(nameOf(pet))}"><img src="img/items/${pet}.png" alt=""></button>
+            <button class="pet-big level-${level}" id="pet-big" aria-label="Pat ${Learn.esc(nameOf(pet))}"><img src="img/items/${pet}.png" alt="">${((me.stuck && me.stuck.pet) || []).map((s, i) => `<span class="pet-sticker s${i}" aria-hidden="true">${s}</span>`).join('')}</button>
             <div class="pet-fx" id="pet-fx" aria-hidden="true"></div>
           </div>
           <div class="pet-needs">${ACTS.map((a) => `<div class="need ${m[a.act] < 0.3 ? 'low' : ''}"><span>${a.emoji}</span><b>${a.need}</b>

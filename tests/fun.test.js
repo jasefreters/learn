@@ -6,6 +6,23 @@ const Rules = require('../js/rules.js');
 const day = new Date().toISOString().slice(0, 10);
 const withPet = () => { const s = Rules.newState(); s.owned.push('pet-dog'); s.wearing.pet = 'pet-dog'; return s; };
 
+test('stickers remember why and when, and stick on her avatar or pet', () => {
+  const s = Rules.newState();
+  const day = new Date().toISOString().slice(0, 10);
+  Rules.apply(s, { t: 'sticker', why: 'tricky', day }, 5);
+  Rules.apply(s, { t: 'sticker', why: 'trace', day }, 5);
+  assert.deepStrictEqual(s.stickers.got, [['tricky', day], ['trace', day]]);
+  const [a, b] = [Rules.stickerAt(0), Rules.stickerAt(1)];
+  assert.strictEqual(Rules.apply(s, { t: 'stick', sticker: Rules.stickerAt(5), on: 'me' }, 5).ok, false); // not found yet
+  assert.strictEqual(Rules.apply(s, { t: 'stick', sticker: a, on: 'hat' }, 5).ok, false);
+  assert.ok(Rules.apply(s, { t: 'stick', sticker: a, on: 'me' }, 5).ok);
+  assert.ok(Rules.apply(s, { t: 'stick', sticker: a, on: 'pet' }, 5).ok); // moves, not copied
+  assert.deepStrictEqual(s.stuck, { me: [], pet: [a] });
+  Rules.apply(s, { t: 'stick', sticker: b, on: 'pet' }, 5);
+  Rules.apply(s, { t: 'stick', sticker: a, on: null }, 5);
+  assert.deepStrictEqual(s.stuck, { me: [], pet: [b] });
+});
+
 test('stickers: every sticker once before repeats, and only a few a day', () => {
   assert.strictEqual(new Set([...Array(Rules.STICKERS.length)].map((_, i) => Rules.stickerAt(i))).size, Rules.STICKERS.length);
   const s = Rules.newState();

@@ -10,29 +10,29 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261224134959">
+  <link rel="stylesheet" href="css/styles.css?v=20261225031738">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="trace-body">
-  <script src="js/config.js?v=20261224134959"></script>
-  <script src="js/rules.js?v=20261224134959"></script>
-  <script src="js/sound.js?v=20261224134959"></script>
-  <script src="js/voice.js?v=20261224134959"></script>
-  <script src="js/avatar.js?v=20261224134959"></script>
-  <script src="js/game.js?v=20261224134959"></script>
-  <script src="js/checkup.js?v=20261224134959"></script>
-  <script src="js/strokes.js?v=20261224134959"></script>
-  <script src="js/fun.js?v=20261224134959"></script>
-  <script src="js/draw.js?v=20261224134959"></script>
-  <script src="js/readings.js?v=20261224134959"></script>
-  <script src="js/skills.js?v=20261224134959"></script>
-  <script src="js/skills-s1.js?v=20261224134959"></script>
-  <script src="js/places.js?v=20261224134959"></script>
-  <script src="js/stories.js?v=20261224134959"></script>
-  <script src="js/words.js?v=20261224134959"></script>
+  <script src="js/config.js?v=20261225031738"></script>
+  <script src="js/rules.js?v=20261225031738"></script>
+  <script src="js/sound.js?v=20261225031738"></script>
+  <script src="js/voice.js?v=20261225031738"></script>
+  <script src="js/avatar.js?v=20261225031738"></script>
+  <script src="js/game.js?v=20261225031738"></script>
+  <script src="js/checkup.js?v=20261225031738"></script>
+  <script src="js/strokes.js?v=20261225031738"></script>
+  <script src="js/fun.js?v=20261225031738"></script>
+  <script src="js/draw.js?v=20261225031738"></script>
+  <script src="js/readings.js?v=20261225031738"></script>
+  <script src="js/skills.js?v=20261225031738"></script>
+  <script src="js/skills-s1.js?v=20261225031738"></script>
+  <script src="js/places.js?v=20261225031738"></script>
+  <script src="js/stories.js?v=20261225031738"></script>
+  <script src="js/words.js?v=20261225031738"></script>
   <script>
     // trace.html: handwriting lessons, made for a finger. Each letter has four steps:
     //   👀 Watch: her buddy shows how the letter is made, stroke by stroke.
@@ -103,7 +103,9 @@
         const wide = box.right + Strokes.SLANT * 2 + 0.25; // the letter's width with its lean
         const cellUnits = Math.max(wide + 0.7, 1.6);
         const W = Math.min(main.clientWidth - 8, 760);
-        const H = Math.max(260, Math.min(window.innerHeight - 300, 500));
+        // As tall as the space left on the screen (under the board: the tip and the buttons).
+        const spare = window.innerHeight - (main.querySelector('.write-area') || main).getBoundingClientRect().top - 150;
+        const H = Math.max(200, Math.min(spare, 500));
         const u = Math.min(H / 3.7, W / (cells * cellUnits));
         const width = cells > 1 ? W : Math.min(W, Math.max(cellUnits * u, 3 * u));
         const height = 3.7 * u;
@@ -274,6 +276,8 @@
           <p class="write-tip" id="tip"></p>
           <div class="write-foot" id="foot"></div>`;
         const area = document.getElementById('area'); const tip = document.getElementById('tip'); const foot = document.getElementById('foot');
+        // Phones: the letter to copy sits in the top row, leaving the screen for the writing board.
+        if (matchMedia('(max-width: 700px)').matches) main.querySelector('.write-top').insertBefore(main.querySelector('.write-model'), document.getElementById('hear'));
         document.getElementById('all').addEventListener('click', () => { Sound.play('tap'); Learn.hush(); pickScreen(); });
         document.getElementById('hear').addEventListener('click', () => say(`${sayChar(ch)}. ${howTo(ch)}`));
         main.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { Sound.play('tap'); go(Number(b.dataset.step)); }));
@@ -288,15 +292,15 @@
         const live = (r) => r === run;
 
         // A step is finished: show its score, then go on.
-        const stepDone = (n, score) => {
+        const stepDone = (n, score, into) => {
           scores[STEPS[n].id] = score;
           const r = Strokes.rate(score);
           Sound.play(r.stars === 3 ? 'star' : 'right');
           const words = `${r.emoji} ${r.words}`;
           const el = document.createElement('div');
-          el.className = 'step-score';
+          el.className = into ? 'step-score in' : 'step-score over';
           el.innerHTML = `<div class="step-stars">${starRow(r.stars)}</div>${meterHtml('🎯 Accuracy', score)}<p>${words}</p>`;
-          area.append(el);
+          (into || area).append(el);
           fillMeters(el);
           cheer(Learn.pick(r.stars === 3 ? ['Wow, perfect writing!', 'You are a writing star!'] : ['Great job!', 'You did it!', 'Good writing!']), 'dance');
           say(`${r.words} ${score} percent.`);
@@ -425,11 +429,11 @@
             foot.innerHTML = '';
             const el = document.createElement('div');
             el.className = 'write-marks';
-            el.innerHTML = `${meterHtml('🔤 Shape', parts.shape)}${meterHtml('📏 Size', parts.size)}${meterHtml('➖ On the lines', parts.lines)}${meterHtml('👯 Same each time', parts.same)}
+            el.innerHTML = `${meterHtml('🔤 Shape', parts.shape)}${meterHtml('📏 Size', parts.size)}${meterHtml('➖ On the lines', parts.lines)}${meterHtml('👯 All the same', parts.same)}
               ${parts[weakest] < 85 ? `<p class="write-tip">${tips[weakest]}</p>` : ''}`;
             area.append(el);
             fillMeters(el);
-            setTimeout(() => { if (live(r)) { stepDone(n, score); if (parts[weakest] < 85) setTimeout(() => say(tips[weakest].replace('Tip: ', '')), 2600); } }, 700);
+            setTimeout(() => { if (live(r)) { stepDone(n, score, el); if (parts[weakest] < 85) setTimeout(() => say(tips[weakest].replace('Tip: ', '')), 2600); } }, 700);
           });
         };
 

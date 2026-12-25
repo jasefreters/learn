@@ -808,9 +808,26 @@ const Learn = (() => {
       }
       if (current.flash) hideAfter(current.flash);
       showStatus();
+      fit();
       say(moved < 0 ? `Let's warm up. ${speech()}` : speech());
       moved = 0;
     };
+
+    // Small screens: fit the question on the screen, so there's no scrolling to find the answers.
+    // The picture and the answers shrink together just enough, but never below 60% (to stay easy to tap).
+    const fit = () => {
+      const els = [$('show'), $('choices')];
+      els.forEach((el) => { el.style.zoom = ''; });
+      els.forEach((el) => el.querySelectorAll('img').forEach((img) => { if (!img.complete) img.addEventListener('load', fit, { once: true }); }));
+      const over = document.scrollingElement.scrollHeight - window.innerHeight;
+      if (over <= 0) return;
+      const tall = els.reduce((n, el) => n + el.offsetHeight, 0);
+      if (!tall) return;
+      const k = Math.max(0.6, (tall - over - 6) / tall);
+      els.forEach((el) => { el.style.zoom = k; });
+    };
+    let fitTimer = null;
+    window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 150); });
 
     const endRound = () => {
       const rightFirstTime = results.filter(Boolean).length;
@@ -1055,6 +1072,7 @@ const Learn = (() => {
       const el = $('hint');
       el.textContent = `💡 ${words}`;
       el.hidden = false;
+      fit();
       el.classList.remove('pop-in');
       void el.offsetWidth;
       el.classList.add('pop-in');

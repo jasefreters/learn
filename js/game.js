@@ -756,7 +756,12 @@ const Learn = (() => {
       if (!steps[stepNow()].fewer || !q || q.order || !q.choices || q.choices.length < 3) return q;
       const wrong = q.choices.filter((c) => ![].concat(q.answer).map(String).includes(String(c.key)));
       if (!wrong.length) return q;
-      const gone = pick(wrong);
+      // Numbers: take away the answer furthest from the right one, so the one left is still worth
+      // thinking about (7 or 8 for 15 − 8, not 7 or 23).
+      const right = Number([].concat(q.answer)[0]);
+      const far = (c) => Math.abs(Number(c.key) - right);
+      const numbers = Number.isFinite(right) && wrong.every((c) => Number.isFinite(Number(c.key)));
+      const gone = numbers ? wrong.reduce((a, c) => (far(c) > far(a) ? c : a)) : pick(wrong);
       return { ...q, choices: q.choices.filter((c) => c !== gone), flash: q.flash && Math.round(q.flash * 1.5) };
     };
     let upcoming = activity.check ? null : makeOne(); // a check-up makes each question after the last answer

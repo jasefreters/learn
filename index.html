@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225031738">
+  <link rel="stylesheet" href="css/styles.css?v=20261225203149">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -81,28 +81,27 @@
       <a class="dock-btn" href="stickers.html"><span class="dock-art">📒</span><b>Stickers</b><span class="gift free" id="sticker-badge" hidden></span></a>
       <a class="dock-btn" href="real.html"><span class="dock-art">🏡</span><b>At home</b><span class="gift" id="real-badge" hidden></span></a>
       <a class="dock-btn" href="team.html"><span class="dock-art">👭</span><b>Together</b></a>
-      <a class="dock-btn" href="trace.html"><span class="dock-art">✍️</span><b>Writing</b></a>
     </nav>
     <p class="sync" id="sync" aria-live="polite"></p>
   </section>
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261225031738"></script>
-  <script src="js/rules.js?v=20261225031738"></script>
-  <script src="js/sound.js?v=20261225031738"></script>
-  <script src="js/voice.js?v=20261225031738"></script>
-  <script src="js/avatar.js?v=20261225031738"></script>
-  <script src="js/game.js?v=20261225031738"></script>
-  <script src="js/checkup.js?v=20261225031738"></script>
-  <script src="js/fun.js?v=20261225031738"></script>
-  <script src="js/draw.js?v=20261225031738"></script>
-  <script src="js/readings.js?v=20261225031738"></script>
-  <script src="js/skills.js?v=20261225031738"></script>
-  <script src="js/skills-s1.js?v=20261225031738"></script>
-  <script src="js/places.js?v=20261225031738"></script>
-  <script src="js/stories.js?v=20261225031738"></script>
-  <script src="js/words.js?v=20261225031738"></script>
+  <script src="js/config.js?v=20261225203149"></script>
+  <script src="js/rules.js?v=20261225203149"></script>
+  <script src="js/sound.js?v=20261225203149"></script>
+  <script src="js/voice.js?v=20261225203149"></script>
+  <script src="js/avatar.js?v=20261225203149"></script>
+  <script src="js/game.js?v=20261225203149"></script>
+  <script src="js/checkup.js?v=20261225203149"></script>
+  <script src="js/fun.js?v=20261225203149"></script>
+  <script src="js/draw.js?v=20261225203149"></script>
+  <script src="js/readings.js?v=20261225203149"></script>
+  <script src="js/skills.js?v=20261225203149"></script>
+  <script src="js/skills-s1.js?v=20261225203149"></script>
+  <script src="js/places.js?v=20261225203149"></script>
+  <script src="js/stories.js?v=20261225203149"></script>
+  <script src="js/words.js?v=20261225203149"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -180,7 +179,17 @@
       'how-many': [21, 31], 'put-together': [40, 22], 'patterns-sharing': [60, 22],
       'long-short': [82, 35], 'graphs-guessing': [13, 60], 'letters-sounds': [49, 55],
       'heavy-time': [31, 76], 'solid-shapes': [57, 81], 'flat-shapes': [78, 68],
-      'story-library': [68, 49],
+      'story-library': [68, 49], writing: [33, 50],
+    };
+
+    // The Writing House: handwriting lessons (trace.html), with her writing stars from this device.
+    const writingHouse = (p) => {
+      const [x, y] = SPOTS.writing;
+      let stars = 0;
+      try { stars = Object.values(JSON.parse(localStorage.getItem(`learn-write-${p.id}`)) || {}).reduce((n, l) => n + (l.stars || 0), 0); } catch (e) { /* none yet */ }
+      const badge = stars ? `<span class="spot-badge"><img src="img/ui/star.png" alt="">${stars}</span>` : '<span class="spot-badge new" title="New">✨<span class="visually-hidden">New</span></span>';
+      return `<a class="spot ${stars ? '' : 'fresh'}" href="trace.html?id=writing" data-id="writing" style="left:${x}%;top:${y}%" data-name="Writing House" aria-label="Writing House">
+          ${Places.art('writing', 'spot-img')}<span class="spot-name">Writing House</span>${badge}</a>`;
     };
 
     const renderHome = (p) => {
@@ -241,11 +250,11 @@
         // A finished island shows the decoration she picked (a flag until she picks one).
         const decoration = done === ids.length ? `<span class="spot-deco" aria-hidden="true">${Fun.deco(p, a.id) || '🚩'}</span>` : '';
         const twoStars = ids.includes(double) ? '<span class="spot-double" title="Double stars today"><img src="img/ui/star.png" alt=""><img src="img/ui/star.png" alt=""><b>×2</b></span>' : '';
-        return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}"
+        return `<a class="spot ${done === ids.length ? 'done' : started ? '' : 'fresh'}" href="area.html?id=${a.id}" data-id="${a.id}"
             style="left:${x}%;top:${y}%" data-name="${a.title}" aria-label="${a.title}" title="${a.syllabus}">
           ${Places.art(a.id, 'spot-img')}
           <span class="spot-name">${a.title}</span>${badge}${twoStars}${decoration}</a>`;
-      }).join('');
+      }).join('') + writingHouse(p);
       // Stand the avatar outside the last place visited.
       const at = SPOTS[localStorage.getItem(LAST_PLACE)];
       const [mx, my] = at ? standAt(at) : HOME;
@@ -393,7 +402,7 @@
           map.style.transformOrigin = `${x}% ${y}%`;
           map.classList.add('zoom');
         }, 200);
-        Learn.tripGo(href, { kind: 'in', colour: (place && place.colour) || '#fff', x: door.left + door.width / 2, y: door.top + door.height * 0.6, wait });
+        Learn.tripGo(href, { kind: 'in', colour: (place && place.colour) || (id === 'writing' ? '#efe4ff' : '#fff'), x: door.left + door.width / 2, y: door.top + door.height * 0.6, wait });
       };
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = href; return; }
       if (!me || getComputedStyle(me).display === 'none') { goIn(150); return; }
@@ -412,7 +421,7 @@
       const root = document.documentElement;
       const me = document.querySelector('.map-me');
       const id = localStorage.getItem(LAST_PLACE);
-      const spot = document.querySelector(`.spot[href="area.html?id=${id}"]`);
+      const spot = document.querySelector(`.spot[data-id="${id}"]`);
       if (root.classList.contains('trip-out') && spot) {
         const map = $('map');
         const [x, y] = SPOTS[id];

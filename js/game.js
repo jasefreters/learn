@@ -621,6 +621,7 @@ const Learn = (() => {
           <p class="hint" id="hint" role="status" hidden></p>
           <div class="show" id="show"></div>
           <div class="choices" id="choices"></div>
+          <button class="pill small dunno" id="dunno" hidden>🤷 I don't know</button>
         </section>
       </main>`;
 
@@ -693,6 +694,7 @@ const Learn = (() => {
         $('path').hidden = true;
         $('slots').hidden = true;
         $('help').hidden = true;
+        $('dunno').hidden = false;
         fillBar();
         return;
       }
@@ -1025,6 +1027,17 @@ const Learn = (() => {
       if (moved > 0) moved = 0;
       setTimeout(results.length === QUESTIONS_PER_STAR ? endRound : next, 1300);
     };
+
+    // A check-up: "I don't know" is a fine answer (better than a guess). It counts as not known yet.
+    $('dunno').addEventListener('click', () => {
+      if (busy || !activity.check) return;
+      busy = true;
+      hush();
+      clearTimeout(flashTimer);
+      Sound.play('tap');
+      say(pick(["That's okay!", 'Thanks for telling me!', "That's fine!"]));
+      setTimeout(() => { if (activity.check.answered(false)) next(); }, 900);
+    });
 
     const answer = (button, choice) => {
       if (busy || button.disabled) return;

@@ -10,29 +10,29 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225031738">
+  <link rel="stylesheet" href="css/styles.css?v=20261225203149">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
   <script>(()=>{let t=null;try{t=JSON.parse(sessionStorage.getItem('learn-trip'));sessionStorage.removeItem('learn-trip')}catch(e){}const r=document.documentElement;if(t&&Date.now()-t.t<6000&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('trip-'+t.kind);r.style.setProperty('--trip-colour',t.colour||'#fff')}else t=null;['pagereveal','pageswap'].forEach((n)=>addEventListener(n,(e)=>{const v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach((p)=>p&&p.catch(()=>{}));if(t&&n==='pagereveal')v.skipTransition()}))})()</script>
 </head>
 <body class="check-page">
-  <script src="js/config.js?v=20261225031738"></script>
-  <script src="js/rules.js?v=20261225031738"></script>
-  <script src="js/sound.js?v=20261225031738"></script>
-  <script src="js/voice.js?v=20261225031738"></script>
-  <script src="js/avatar.js?v=20261225031738"></script>
-  <script src="js/game.js?v=20261225031738"></script>
-  <script src="js/checkup.js?v=20261225031738"></script>
-  <script src="js/fun.js?v=20261225031738"></script>
-  <script src="js/draw.js?v=20261225031738"></script>
-  <script src="js/readings.js?v=20261225031738"></script>
-  <script src="js/skills.js?v=20261225031738"></script>
-  <script src="js/skills-s1.js?v=20261225031738"></script>
-  <script src="js/places.js?v=20261225031738"></script>
-  <script src="js/stories.js?v=20261225031738"></script>
-  <script src="js/words.js?v=20261225031738"></script>
-  <script src="js/hints.js?v=20261225031738"></script>
+  <script src="js/config.js?v=20261225203149"></script>
+  <script src="js/rules.js?v=20261225203149"></script>
+  <script src="js/sound.js?v=20261225203149"></script>
+  <script src="js/voice.js?v=20261225203149"></script>
+  <script src="js/avatar.js?v=20261225203149"></script>
+  <script src="js/game.js?v=20261225203149"></script>
+  <script src="js/checkup.js?v=20261225203149"></script>
+  <script src="js/fun.js?v=20261225203149"></script>
+  <script src="js/draw.js?v=20261225203149"></script>
+  <script src="js/readings.js?v=20261225203149"></script>
+  <script src="js/skills.js?v=20261225203149"></script>
+  <script src="js/skills-s1.js?v=20261225203149"></script>
+  <script src="js/places.js?v=20261225203149"></script>
+  <script src="js/stories.js?v=20261225203149"></script>
+  <script src="js/words.js?v=20261225203149"></script>
+  <script src="js/hints.js?v=20261225203149"></script>
   <script>
     // check.html            the brain map: what I know, what to learn next, and my learning age
     // check.html?go=1       start (or carry on) a whole check-up
@@ -63,7 +63,7 @@
       Learn.start({
         id: 'checkup', title: 'Check-up', emoji: '🧠', theme: '#e8e3ff', back: 'check.html', noStars: true,
         steps: [{ level: 'big' }],
-        intro: resumed ? "Welcome back! Let's carry on with your check-up." : "Let's find out what you already know! There are no hints this time. Just do your best, and if you're not sure, have a guess.",
+        intro: resumed ? "Welcome back! Let's carry on with your check-up." : "Let's find out what you already know! There are no hints this time. Just do your best. If you don't know, tap I don't know. That's fine!",
         makeQuestion: () => make(ideas[run.i].check, run.phase === 'high' ? levels()[1] : levels()[0]),
         check: {
           progress: () => [run.i, ideas.length],

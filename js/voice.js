@@ -29,11 +29,21 @@ const Voice = (() => {
   let percent = 0;
   let lastMs = 0;
   // Speed check: time to make a line ÷ how long the line is. Under 1 means it keeps up.
-  // Remembered per device so a slow device doesn't redo the check on every page.
+  // Remembered on the device for a day, so a slow device doesn't redo the check on every page,
+  // but gets another go tomorrow (a busy or warming-up device can be slow once).
   const SPEED_KEY = 'learn-voice-speed';
-  let speed = Number(localStorage.getItem(SPEED_KEY)) || 0;
+  const SPEED_DAYS = 1;
+  const savedSpeed = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SPEED_KEY));
+      return s && s.at && Date.now() - s.at < SPEED_DAYS * 86400000 ? Number(s.speed) || 0 : 0; // an old plain number: check again
+    } catch (e) { return 0; }
+  };
+  let speed = savedSpeed();
   let timed = 0;
-  const TOO_SLOW = 1.1;
+  // Lines are made ahead of time (the next question while she answers this one), so a device can be a
+  // little slower than talking speed and still keep up.
+  const TOO_SLOW = 1.5;
   const slow = () => speed > TOO_SLOW;
   const listeners = [];
   const changed = () => listeners.forEach((fn) => { try { fn(status()); } catch { /* ignore */ } });
@@ -109,7 +119,7 @@ const Voice = (() => {
         // The first line includes warm-up, so it isn't counted.
         if (timed > 0) speed = speed && timed > 1 ? (speed * (timed - 1) + data.ms / 1000 / secs) / timed : data.ms / 1000 / secs;
         timed++;
-        if (timed > 1) { localStorage.setItem(SPEED_KEY, speed.toFixed(2)); changed(); }
+        if (timed > 1) { localStorage.setItem(SPEED_KEY, JSON.stringify({ speed: Number(speed.toFixed(2)), at: Date.now() })); changed(); }
       }
       try {
         const a = audio();
@@ -181,6 +191,15 @@ const Voice = (() => {
     else stop();
     changed();
   };
+  // Try the AI voice again on this device (after it was too slow or didn't load).
+  const retry = () => {
+    speed = 0; timed = 0; localStorage.removeItem(SPEED_KEY);
+    if (worker && state === 'failed') { worker.terminate(); worker = null; }
+    state = worker ? state : 'off';
+    if (mode !== 'ai') { setMode('ai'); return; }
+    load();
+    changed();
+  };
   const setVoice = (id) => {
     if (!VOICES.some((v) => v.id === id)) return;
     voiceId = id;
@@ -195,5 +214,5 @@ const Voice = (() => {
   else if (document.readyState === 'complete') setTimeout(load, 800);
   else window.addEventListener('load', () => setTimeout(load, 800));
 
-  return { VOICES, speak, prefetch, stop, setMode, setVoice, status, onChange, clean };
+  return { VOICES, speak, prefetch, stop, setMode, setVoice, retry, status, onChange, clean };
 })();

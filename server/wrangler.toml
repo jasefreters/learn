@@ -7,6 +7,10 @@ binding = "DB"
 database_name = "learn"
 database_id = "49deef5e-9064-454b-b331-c708f9db7a26"
 
+# Workers AI, for the cloud AI voice (POST /api/voice).
+[ai]
+binding = "AI"
+
 # Keep the server's error logs, so a sync problem can be looked up in the Cloudflare dashboard.
 [observability]
 enabled = true

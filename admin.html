@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225204816">
+  <link rel="stylesheet" href="css/styles.css?v=20261225210342">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -44,7 +44,7 @@
 
     <section class="form-card voice-card" aria-labelledby="voice-title">
       <h2 id="voice-title">🗣️ Voice on this device</h2>
-      <p class="hint">The AI voice sounds like a real person. It runs on this device (nothing is sent anywhere) and downloads about 90 MB once. Set it on each device. If a device is too slow to keep up, it uses its own voice for the day, then tries again.</p>
+      <p class="hint">The AI voice sounds like a real person. Set it on each device. Computers make it themselves (a 90 MB download, and nothing is sent anywhere). iPads, phones and slower devices get each line from the Let's Learn server instead, using Cloudflare's voice, which keeps nothing. Each line is then kept on the device, so it plays at once next time.</p>
       <div class="voice-modes" role="radiogroup" aria-label="Which voice">
         <label><input type="radio" name="voice-mode" value="ai"> AI voice</label>
         <label><input type="radio" name="voice-mode" value="device"> Device voice</label>
@@ -62,19 +62,19 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261225204816"></script>
-  <script src="js/rules.js?v=20261225204816"></script>
-  <script src="js/sound.js?v=20261225204816"></script>
-  <script src="js/voice.js?v=20261225204816"></script>
-  <script src="js/game.js?v=20261225204816"></script>
-  <script src="js/checkup.js?v=20261225204816"></script>
-  <script src="js/fun.js?v=20261225204816"></script>
-  <script src="js/draw.js?v=20261225204816"></script>
-  <script src="js/readings.js?v=20261225204816"></script>
-  <script src="js/skills.js?v=20261225204816"></script>
-  <script src="js/skills-s1.js?v=20261225204816"></script>
-  <script src="js/stories.js?v=20261225204816"></script>
-  <script src="js/words.js?v=20261225204816"></script>
+  <script src="js/config.js?v=20261225210342"></script>
+  <script src="js/rules.js?v=20261225210342"></script>
+  <script src="js/sound.js?v=20261225210342"></script>
+  <script src="js/voice.js?v=20261225210342"></script>
+  <script src="js/game.js?v=20261225210342"></script>
+  <script src="js/checkup.js?v=20261225210342"></script>
+  <script src="js/fun.js?v=20261225210342"></script>
+  <script src="js/draw.js?v=20261225210342"></script>
+  <script src="js/readings.js?v=20261225210342"></script>
+  <script src="js/skills.js?v=20261225210342"></script>
+  <script src="js/skills-s1.js?v=20261225210342"></script>
+  <script src="js/stories.js?v=20261225210342"></script>
+  <script src="js/words.js?v=20261225210342"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -348,14 +348,14 @@
         pickName.value = st.voice;
         pickName.disabled = st.mode !== 'ai';
         const pace = st.speed ? ` It makes speech at ${(1 / st.speed).toFixed(1)}× talking speed.` : '';
-        status.textContent = !st.supported ? 'This device can\'t run the AI voice, so it uses its own voice.'
+        status.textContent = !st.supported ? 'This device can\'t play the AI voice, so it uses its own voice.'
           : st.mode === 'device' ? 'Using the device\'s own voice.'
-          : st.state === 'failed' ? 'The AI voice couldn\'t load here, so the device voice is used.'
+          : st.state === 'failed' ? `⚠️ ${st.why || 'The AI voice couldn\'t load here.'} Until then the device voice talks.`
+          : st.engine === 'cloud' ? `AI voice is on ✅ ${st.why}${st.lastMs ? ` The last new line took ${(st.lastMs / 1000).toFixed(1)} seconds to arrive.` : ' Tap "Hear it" to check.'}`
           : st.state !== 'ready' ? `Downloading the AI voice… ${st.percent}% (the device voice talks until it's ready)`
-          : st.slow ? `⚠️ This device is too slow for the AI voice, so it keeps using its own voice.${pace}`
-          : st.speed ? `AI voice is on and this device keeps up ✅${pace}`
+          : st.speed ? `AI voice is on and this device makes it itself ✅${pace}`
           : 'AI voice is ready. Tap "Hear it" a few times to check this device is fast enough.';
-        document.getElementById('voice-retry').hidden = !(st.mode === 'ai' && (st.slow || st.state === 'failed'));
+        document.getElementById('voice-retry').hidden = !(st.mode === 'ai' && st.state === 'failed');
       };
       Voice.onChange(show);
       show(Voice.status());

@@ -1,6 +1,10 @@
-// The AI voice: Kokoro, an open-source text-to-speech model that runs on the device itself
-// (in js/voice-worker.js). Nothing is sent to a server. Until the model has downloaded, or on a
-// device that can't run it, Learn.say() falls back to the device's own voice.
+// The AI voice, made one of two ways:
+//  - on the device: Kokoro, an open-source text-to-speech model (in js/voice-worker.js), on computers
+//    that can run it;
+//  - in the cloud: on iPads, phones and older or slower devices (the model is too big for them), the
+//    server makes the line (POST /api/voice) and the device only plays it.
+// Every cloud line is kept on the device (Cache Storage), so a line heard once plays at once next time,
+// even offline. If a line isn't ready in time, Learn.say() falls back to the device's own voice.
 //
 // Voice.speak(text, fallback) -> true if the AI voice will say it
 // Voice.setMode('ai' | 'device'), Voice.setVoice(id), Voice.status(), Voice.onChange(fn)
@@ -8,24 +12,36 @@
 const Voice = (() => {
   const MODE_KEY = 'learn-voice';
   const NAME_KEY = 'learn-voice-name';
+  // Each choice has an on-device voice (id) and the nearest cloud voice (cloud).
   const VOICES = [
-    { id: 'af_heart', name: 'Heart (American)' },
-    { id: 'af_bella', name: 'Bella (American)' },
-    { id: 'bf_emma', name: 'Emma (British)' },
-    { id: 'bm_george', name: 'George (British)' },
+    { id: 'af_heart', cloud: 'luna', name: 'Heart (American)' },
+    { id: 'af_bella', cloud: 'asteria', name: 'Bella (American)' },
+    { id: 'bf_emma', cloud: 'athena', name: 'Emma (British)' },
+    { id: 'bm_george', cloud: 'helios', name: 'George (British)' },
   ];
   // If the AI voice hasn't started talking by then, the device voice says it instead.
   const WAIT_MS = 3500;
 
   // Load the worker with the same ?v= as this script, so phones don't keep an old copy.
   const VERSION = (document.currentScript && new URL(document.currentScript.src).search) || '';
-  const supported = 'Worker' in window && typeof WebAssembly === 'object' && !!(window.AudioContext || window.webkitAudioContext);
+  const hasAudio = !!(window.AudioContext || window.webkitAudioContext);
+  // iPads and iPhones (an iPad can call itself a Mac): the on-device model runs out of memory there,
+  // and can even make Safari reload the page, so they always use the cloud voice. So do small devices.
+  const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const small = (navigator.deviceMemory && navigator.deviceMemory < 4) || /Android/.test(navigator.userAgent);
+  const canLocal = !apple && !small && 'Worker' in window && typeof WebAssembly === 'object' && hasAudio;
+  const supported = hasAudio;
+  // A tap lets iPads play sound even with the silent switch on (iPadOS 17 and later).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iPads */ }
   // Off until a grown-up turns it on (Grown-ups page): it's a big download.
   let mode = localStorage.getItem(MODE_KEY) || 'device';
   let voiceId = localStorage.getItem(NAME_KEY) || VOICES[0].id;
 
   let worker = null;
+  let engine = canLocal ? 'local' : 'cloud'; // which way lines are made on this device
   let state = 'off'; // off | loading | ready | failed
+  let why = ''; // why the AI voice isn't working, for the grown-ups page
+  let cloudFails = 0;
   let percent = 0;
   let lastMs = 0;
   // Speed check: time to make a line ÷ how long the line is. Under 1 means it keeps up.
@@ -64,9 +80,20 @@ const Voice = (() => {
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
-  const unlock = () => { try { audio(); } catch { /* ignore */ } };
-  window.addEventListener('pointerdown', unlock, { once: true, capture: true });
-  window.addEventListener('keydown', unlock, { once: true, capture: true });
+  // iPads only let sound start from a tap. Older ones also need a sound actually started in the tap,
+  // and some count only the end of a touch, so keep listening until sound is on.
+  const unlock = () => {
+    try {
+      const a = audio();
+      if (!a) return;
+      const src = a.createBufferSource();
+      src.buffer = a.createBuffer(1, 1, 22050);
+      src.connect(a.destination);
+      src.start(0);
+      if (a.state === 'running') ['pointerdown', 'touchend', 'click', 'keydown'].forEach((e) => window.removeEventListener(e, unlock, true));
+    } catch { /* ignore */ }
+  };
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach((e) => window.addEventListener(e, unlock, true));
 
   // Make the words easy for the model: no emoji, maths symbols as words.
   const clean = (text) => String(text)
@@ -99,12 +126,63 @@ const Voice = (() => {
     playing = src;
   };
 
+  // A line is ready: keep it, and play it if it's the one we're waiting for.
+  const madeLine = (key, buffer) => {
+    cache.set(key, buffer);
+    if (wanted && wanted.key === key) { clearTimeout(wanted.timer); wanted = null; play(buffer); }
+  };
+
+  // Turning sound file bytes into sound. Older iPads only have the callback form.
+  const decode = (bytes) => new Promise((ok, bad) => {
+    const p = audio().decodeAudioData(bytes, ok, bad);
+    if (p && p.then) p.then(ok, bad);
+  });
+
+  // ---------- The cloud voice ----------
+  const DISK = 'learn-voice-v1';
+  const diskKey = (job) => `${location.origin}/voice-line/${job.cloud}/${encodeURIComponent(job.text)}`;
+  const token = () => {
+    try { const s = JSON.parse(localStorage.getItem('learn-v2')); return s.accounts[s.current].token; } catch { return ''; }
+  };
+  const fromCloud = async (job) => {
+    let disk = null;
+    try { disk = 'caches' in window ? await caches.open(DISK) : null; } catch { disk = null; }
+    let res = disk && await disk.match(diskKey(job));
+    if (!res) {
+      const t = token();
+      if (!t) throw Object.assign(new Error('Sign in to use the AI voice.'), { stop: true });
+      res = await fetch(`${LEARN_CONFIG.api}/api/voice`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify({ text: job.text, voice: job.cloud }),
+      });
+      if (!res.ok) {
+        const msg = { 401: 'Sign in again to use the AI voice.', 429: 'The AI voice has done enough talking for today. It comes back tomorrow.' }[res.status];
+        throw Object.assign(new Error(msg || `The AI voice server said ${res.status}.`), { stop: !!msg });
+      }
+      if (disk) { try { await disk.put(diskKey(job), res.clone()); } catch { /* full: fine */ } }
+    }
+    return decode(await res.arrayBuffer());
+  };
+
   const pump = () => {
     if (busy || state !== 'ready' || !queue.length) return;
     const job = queue.shift();
     if (cache.has(job.key)) { pump(); return; }
     busy = job.key;
-    worker.postMessage({ type: 'say', id: nextId++, key: job.key, text: job.text, voice: job.voice });
+    if (engine === 'local') { worker.postMessage({ type: 'say', id: nextId++, key: job.key, text: job.text, voice: job.voice }); return; }
+    const t0 = performance.now();
+    fromCloud(job).then((buffer) => {
+      lastMs = Math.round(performance.now() - t0);
+      cloudFails = 0;
+      busy = null;
+      madeLine(job.key, buffer);
+      pump();
+    }, (err) => {
+      busy = null;
+      cloudFails += 1;
+      if (err.stop || cloudFails >= 3) { state = 'failed'; why = err.message || 'The AI voice could not be reached.'; changed(); return; }
+      pump();
+    });
   };
 
   const onMessage = ({ data }) => {
@@ -125,45 +203,60 @@ const Voice = (() => {
         const a = audio();
         const buffer = a.createBuffer(1, data.samples.length, data.rate);
         buffer.getChannelData(0).set(data.samples);
-        cache.set(key, buffer);
-        if (wanted && wanted.key === key) { clearTimeout(wanted.timer); wanted = null; play(buffer); }
+        madeLine(key, buffer);
       } catch { /* audio is optional */ }
+      // Too slow here: switch to the cloud voice instead of giving up.
+      if (slow()) { toCloud('This device was too slow to make the voice itself, so the cloud makes it.'); return; }
       pump();
     } else if (data.type === 'error') {
       busy = null;
-      if (state === 'loading') { state = 'failed'; changed(); console.warn('AI voice could not load:', data.message); }
+      if (state === 'loading') { console.warn('AI voice could not load:', data.message); toCloud('The voice couldn\'t load on this device, so the cloud makes it.'); return; }
       pump();
     }
   };
 
+  // Use the cloud voice from now on, on this page (and, if the device is too slow, for the day).
+  const toCloud = (reason) => {
+    if (worker) { worker.terminate(); worker = null; }
+    engine = 'cloud'; why = reason; busy = null; state = 'ready';
+    changed();
+    pump();
+  };
+
   const load = () => {
-    if (!supported || mode !== 'ai' || worker) return;
-    // Already found too slow here: don't spend the battery loading it on every page.
-    if (speed > TOO_SLOW) { changed(); return; }
+    if (!supported || mode !== 'ai' || state !== 'off') return;
+    // On iPads and slower devices, or where it was too slow today: the cloud makes the lines.
+    if (engine === 'cloud' || speed > TOO_SLOW) {
+      engine = 'cloud'; state = 'ready';
+      if (!why) why = !canLocal ? 'This device uses the cloud to make the AI voice.' : 'This device was too slow to make the voice itself, so the cloud makes it.';
+      changed(); pump(); return;
+    }
     try {
       worker = new Worker(`js/voice-worker.js${VERSION}`, { type: 'module' });
     } catch {
-      state = 'failed'; changed(); return;
+      toCloud('The voice couldn\'t load on this device, so the cloud makes it.'); return;
     }
     worker.onmessage = onMessage;
-    worker.onerror = () => { state = 'failed'; changed(); };
+    worker.onerror = () => { if (state === 'loading') toCloud('The voice couldn\'t load on this device, so the cloud makes it.'); };
     state = 'loading';
     changed();
     worker.postMessage({ type: 'load' });
   };
 
-  const keyFor = (text) => `${voiceId}|${text}`;
+  const cloudVoice = () => (VOICES.find((v) => v.id === voiceId) || VOICES[0]).cloud;
+  const keyFor = (text) => `${engine}|${voiceId}|${text}`;
+  const jobFor = (words, extra) => ({ key: keyFor(words), text: words, voice: voiceId, cloud: cloudVoice(), ...extra });
 
   const speak = (text, fallback) => {
     stop();
-    if (mode !== 'ai' || state !== 'ready' || slow()) return false;
+    if (mode !== 'ai' || state !== 'ready' || (engine === 'local' && slow())) return false;
     const words = clean(text);
     if (!words) return false;
     const key = keyFor(words);
     if (cache.has(key)) { play(cache.get(key)); return true; }
     // Only the newest line matters: drop older lines that were waiting to be spoken.
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].speak) queue.splice(i, 1);
-    if (busy !== key) queue.unshift({ key, text: words, voice: voiceId, speak: true });
+    if (busy !== key) queue.unshift(jobFor(words, { speak: true }));
     wanted = { key, timer: setTimeout(() => { wanted = null; if (fallback) fallback(text); }, WAIT_MS) };
     pump();
     return true;
@@ -173,7 +266,7 @@ const Voice = (() => {
   // soon: true puts them ahead of other waiting lines (e.g. the next question before praise words).
   const prefetch = (lines, { soon = false } = {}) => {
     if (mode !== 'ai' || !supported) return;
-    const jobs = lines.map(clean).filter(Boolean).map((words) => ({ key: keyFor(words), text: words, voice: voiceId, soon }))
+    const jobs = lines.map(clean).filter(Boolean).map((words) => jobFor(words, { soon }))
       .filter((j) => !cache.has(j.key) && j.key !== busy);
     jobs.forEach((j) => { const i = queue.findIndex((q) => q.key === j.key); if (i >= 0) queue.splice(i, 1); });
     if (soon) {
@@ -193,9 +286,9 @@ const Voice = (() => {
   };
   // Try the AI voice again on this device (after it was too slow or didn't load).
   const retry = () => {
-    speed = 0; timed = 0; localStorage.removeItem(SPEED_KEY);
-    if (worker && state === 'failed') { worker.terminate(); worker = null; }
-    state = worker ? state : 'off';
+    speed = 0; timed = 0; cloudFails = 0; why = ''; localStorage.removeItem(SPEED_KEY);
+    if (worker) { worker.terminate(); worker = null; }
+    engine = canLocal ? 'local' : 'cloud'; state = 'off'; busy = null;
     if (mode !== 'ai') { setMode('ai'); return; }
     load();
     changed();
@@ -206,8 +299,20 @@ const Voice = (() => {
     localStorage.setItem(NAME_KEY, id);
     changed();
   };
-  const status = () => ({ supported, mode, state, percent, voice: voiceId, lastMs, made: cache.size, waiting: queue.length, speed, slow: slow() });
+  const status = () => ({ supported, mode, state, percent, voice: voiceId, lastMs, made: cache.size, waiting: queue.length, speed, slow: engine === 'local' && slow(), engine, why });
   const onChange = (fn) => { listeners.push(fn); };
+
+  // Keep the lines kept on the device to a sensible number (about 40 MB): the oldest go first.
+  const tidyDisk = async () => {
+    try {
+      if (!('caches' in window) || localStorage.getItem('learn-voice-tidy') === new Date().toDateString()) return;
+      localStorage.setItem('learn-voice-tidy', new Date().toDateString());
+      const disk = await caches.open(DISK);
+      const keys = await disk.keys();
+      for (const k of keys.slice(0, Math.max(0, keys.length - 2500))) await disk.delete(k);
+    } catch { /* fine */ }
+  };
+  setTimeout(tidyDisk, 5000);
 
   // Start loading quietly once the page has settled.
   if (/read\.html$/.test(location.pathname)) window.addEventListener('learn:ears-ready', () => setTimeout(load, 800), { once: true });

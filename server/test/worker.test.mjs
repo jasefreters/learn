@@ -23,11 +23,14 @@ const world = () => {
     return { ...make0(make), bind: (...args) => make(args) };
   };
   const make0 = (make) => ({ first: () => make([]).first(), all: () => make([]).all(), run: () => make([]).run() });
-  const env = { DB: { prepare }, ADMIN_PASSWORD: 'a long admin password' };
+  const made = [];
+  const AI = { run: async (model, input) => { made.push(input); return new Response(new Uint8Array([1, 2, 3])); } };
+  const env = { DB: { prepare }, ADMIN_PASSWORD: 'a long admin password', AI, made };
   const call = async (method, path, { body, token, ip = '1.1.1.1' } = {}) => {
     const res = await worker.fetch(new Request('https://x.example' + path, {
       method, headers: { 'CF-Connecting-IP': ip, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body && JSON.stringify(body),
     }), env);
+    if (res.headers.get('Content-Type') === 'audio/mpeg') return { status: res.status, bytes: (await res.arrayBuffer()).byteLength };
     return { status: res.status, ...(await res.json()) };
   };
   return { db, env, call };
@@ -156,4 +159,20 @@ test('stickers, the daily quest, at-home challenges and the weekly log reach the
   assert.strictEqual(me.quest.count, 1);
   assert.strictEqual(me.real.count, 1);
   assert.strictEqual(me.days[day].st, 3);
+});
+
+test('the cloud voice: signed-in players only, checked words and voice, and a daily limit', async () => {
+  const { call, env, db } = world();
+  const a = await call('POST', '/api/signup', { body: sam });
+  assert.strictEqual((await call('POST', '/api/voice', { body: { text: 'Hello', voice: 'luna' } })).status, 401);
+  const ok = await call('POST', '/api/voice', { token: a.token, body: { text: '  Which has   3? ', voice: 'luna' } });
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(ok.bytes, 3);
+  assert.deepStrictEqual(env.made[0], { text: 'Which has 3?', speaker: 'luna', encoding: 'mp3' });
+  assert.strictEqual((await call('POST', '/api/voice', { token: a.token, body: { text: 'Hi', voice: 'zeus' } })).status, 400);
+  assert.strictEqual((await call('POST', '/api/voice', { token: a.token, body: { text: 'x'.repeat(401), voice: 'luna' } })).status, 400);
+  db.exec("UPDATE throttle SET failed = 20000 WHERE key LIKE 'voice|%'");
+  assert.strictEqual((await call('POST', '/api/voice', { token: a.token, body: { text: 'One more', voice: 'luna' } })).status, 429);
+  db.exec("UPDATE throttle SET locked_until = locked_until - 1 WHERE key LIKE 'voice|%'"); // the next day
+  assert.strictEqual((await call('POST', '/api/voice', { token: a.token, body: { text: 'One more', voice: 'luna' } })).status, 200);
 });

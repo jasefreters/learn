@@ -293,6 +293,41 @@ const adminDelete = async (req, env) => {
   return gone.meta.changes ? json(req, { ok: true }) : fail(req, 404, 'Student not found');
 };
 
+// ---------- The cloud AI voice ----------
+// For devices that can't run the AI voice themselves (iPads, older tablets): Cloudflare makes the line
+// (Deepgram Aura, which keeps nothing) and it is kept in Cloudflare's cache, so each line is only made once.
+// Only signed-in players can use it, with a daily limit each. Nothing is saved in the database but a count.
+const VOICE_MODEL = '@cf/deepgram/aura-1';
+const CLOUD_VOICES = ['luna', 'asteria', 'athena', 'helios'];
+const VOICE_CHARS_A_DAY = 20000; // about 400 lines a day for each player
+const VOICE_MAX = 400; // characters in one line
+
+const voice = async (req, env) => {
+  const who = await sessionUser(req, env);
+  if (!who || !who.row) return fail(req, 401, 'Please sign in again.');
+  const { text, voice: speaker } = await body(req);
+  const words = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!words || words.length > VOICE_MAX) return fail(req, 400, 'Bad line');
+  if (!CLOUD_VOICES.includes(speaker)) return fail(req, 400, 'Bad voice');
+  const key = new Request(`https://learn-voice.cache/${await sha(`${VOICE_MODEL}|${speaker}|${words}`)}.mp3`);
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const hit = cache && await cache.match(key);
+  const send = (bytes) => new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg', ...cors(req) } });
+  if (hit) return send(await hit.arrayBuffer());
+  // Count today's characters for this player (one row each; the day is kept in locked_until).
+  const day = Math.floor(Date.now() / 86400000);
+  const count = await env.DB.prepare(`INSERT INTO throttle (key, failed, locked_until) VALUES (?1, ?2, ?3)
+    ON CONFLICT(key) DO UPDATE SET failed = CASE WHEN locked_until = ?3 THEN failed + ?2 ELSE ?2 END, locked_until = ?3
+    RETURNING failed`).bind(`voice|${who.row.id}`, words.length, day).first();
+  if (count && count.failed > VOICE_CHARS_A_DAY) return fail(req, 429, 'That is enough talking for today');
+  if (!env.AI) return fail(req, 503, 'No voice here');
+  const made = await env.AI.run(VOICE_MODEL, { text: words, speaker, encoding: 'mp3' }, { returnRawResponse: true });
+  if (!made.ok) return fail(req, 502, 'The voice could not be made');
+  const bytes = await made.arrayBuffer();
+  if (cache) await cache.put(key, new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=2592000' } }));
+  return send(bytes);
+};
+
 // ---------- Router ----------
 
 const ROUTES = {
@@ -301,6 +336,7 @@ const ROUTES = {
   'POST /api/logout': logout,
   'GET /api/state': getState,
   'POST /api/ops': postOps,
+  'POST /api/voice': voice,
   'POST /api/admin/login': adminLogin,
   'GET /api/admin/students': students,
   'POST /api/admin/reset': adminReset,

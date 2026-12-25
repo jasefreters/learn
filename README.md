@@ -119,6 +119,14 @@ The dock beside the map (under it on phones and upright iPads) holds most of the
 - A finished island gets a decoration on the map, picked on the island page.
 - The grown-ups page has **This week**: days played, rounds, stars, games, what she avoided, and a summary to copy or email.
 
+## The AI voice
+
+Turned on for each device on the grown-ups page (`js/voice.js`). Until a line is ready, or if anything goes wrong, the device's own voice talks, so there is always a voice.
+
+- **Computers** make it themselves: Kokoro, an open-source voice (`js/voice-worker.js`, a 90 MB download), and nothing is sent anywhere.
+- **iPads, phones and slower devices** can't run that model (it runs out of memory, and on iPads it can make Safari reload the page). They ask the server (`POST /api/voice`), which makes the line with Cloudflare's Deepgram Aura voice (it keeps nothing) and keeps it in Cloudflare's cache, so each line is only made once. Only signed-in players can use it, up to 20,000 characters each a day. Cloudflare gives about 7,000 characters a day free; after that it costs US$0.015 for each 1,000 characters on the Workers Paid plan (on the free plan it stops for the day and the device voice talks).
+- Every line is also kept on the device (Cache Storage, about the newest 2,500), so it plays at once next time, even offline.
+
 ## The writing font
 
 - **Writing font**: the school Foundation font (outline letters with numbered arrows) can't go on the website, because its licence doesn't allow sharing the file. On each device, a grown-up chooses the font file under "Writing font on this device" on the grown-ups page. It is kept in that browser only (`Fun.saveWritingFont` in `js/fun.js`). Without it, the Writing page uses a plain font. To put it on the website instead, School Fonts would need to give a web licence.

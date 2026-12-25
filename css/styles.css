@@ -461,6 +461,14 @@ body.home-map { background: linear-gradient(#8fe3f7, #46c6ea) fixed !important; 
 }
 .icon-btn img { width: 50px; height: 50px; object-fit: contain; }
 .icon-btn.small { width: 48px; height: 48px; font-size: 1.3rem; opacity: .85; }
+.hud .icon-btn small { position: absolute; bottom: 2px; left: 0; right: 0; font-size: .68rem; font-weight: bold; color: #4a4266; text-align: center; }
+.hud .icon-btn:has(small) { width: 70px; height: 66px; padding-bottom: 14px; }
+.hud .icon-btn:has(small) img { width: 40px; height: 40px; }
+.hud-art { font-size: 1.7rem; line-height: 1; }
+.hud-me { position: relative; }
+.hud-more { position: relative; }
+.hud-more-pop { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; display: flex; gap: 10px; padding: 10px; border-radius: 22px; background: #fff; box-shadow: 0 8px 24px #2d2a4a33; }
+.hud-more-pop[hidden] { display: none; }
 .icon-btn:hover, .icon-btn:focus-visible { transform: translateY(-2px) rotate(-3deg); }
 .gift { position: absolute; top: -10px; right: -12px; display: flex; align-items: center; gap: 2px; padding: 2px 8px 2px 2px; border-radius: 999px; background: #c2185b; color: #fff; font-weight: bold; animation: bounce 1s 4; }
 .gift img { width: 26px; height: 26px; }
@@ -1684,3 +1692,19 @@ body.lights-off::after { content: ''; position: fixed; inset: 0; z-index: 30; ba
 
 /* Check-up: a small "I don't know" under the answers */
 .dunno { align-self: center; margin-top: 4px; min-height: 48px; padding: 6px 18px; font-size: 1rem; opacity: .9; }
+/* Phones: the home top bar fits on one line. */
+@media (max-width: 600px) {
+  #home .hud { gap: 5px; padding: 6px 8px; border-radius: 26px; flex-wrap: nowrap; }
+  #home .hud-me b { display: none; }
+  #home .hud-me .face, #home #hud-face svg { width: 40px; height: 40px; }
+  #home .hud-stat { padding: 2px 8px 2px 2px; font-size: 1.05rem; }
+  #home .hud-stat .ui-icon { width: 30px; height: 30px; }
+  #home .hud .icon-btn { width: 46px; height: 46px; border-radius: 16px; }
+  #home .hud .icon-btn img, #home .hud .two-stars img { width: 30px; height: 30px; }
+  #home .hud .icon-btn:has(small) { width: 54px; height: 52px; padding-bottom: 12px; }
+  #home .hud .icon-btn:has(small) img { width: 28px; height: 28px; }
+  #home .hud .icon-btn small { font-size: .6rem; }
+  #home .hud-art { font-size: 1.3rem; }
+  #home .hud .gift { top: -8px; right: -6px; padding: 0 5px; font-size: .8rem; }
+  #home .hud-space { display: none; }
+}

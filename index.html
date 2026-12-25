@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261225204554">
+  <link rel="stylesheet" href="css/styles.css?v=20261225204816">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -60,19 +60,23 @@
   <section id="home" hidden>
     <header class="hud">
       <a class="hud-me" href="me.html" aria-label="My avatar">
-        <span id="hud-face"></span><b id="my-name"></b>
+        <span id="hud-face"></span><b id="my-name"></b><span class="gift" id="reward-badge" hidden></span>
       </a>
       <span class="hud-stat" title="Stars to spend"><img class="ui-icon" src="img/ui/star-jar.png" alt="Stars"><b id="my-stars"></b></span>
       <span class="hud-stat" title="Trophies"><img class="ui-icon" src="img/ui/trophy.png" alt="Trophies"><b id="my-trophies"></b></span>
       <span class="hud-space"></span>
       <a class="icon-btn double-btn" id="double-btn" href="index.html" aria-label="Double stars today" title="Double stars today" hidden><span class="two-stars"><img src="img/ui/star.png" alt=""><img src="img/ui/star.png" alt=""></span></a>
-      <a class="icon-btn check-btn" id="check-btn" href="check.html" aria-label="My Check-up" title="My Check-up">🧠<span class="gift check" id="check-badge" hidden></span></a>
+      <a class="icon-btn check-btn" id="check-btn" href="check.html" aria-label="My Check-up" title="My Check-up"><span class="hud-art">🧠</span><small>Check-up</small><span class="gift check" id="check-badge" hidden></span></a>
       <a class="icon-btn tricky-btn" id="tricky-btn" href="play.html?skill=tricky" aria-label="Practise my tricky ones" title="Practise my tricky ones" hidden>🎯<span class="gift tricky" id="tricky-badge"></span></a>
-      <a class="icon-btn" href="me.html" aria-label="My avatar and wardrobe"><img src="img/ui/wardrobe.png" alt=""><span class="gift" id="reward-badge" hidden></span></a>
-      <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""><span class="gift free" id="free-badge" hidden></span></a>
-      <button class="icon-btn sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
-      <span id="full-slot"></span>
-      <button class="icon-btn small" id="switch" aria-label="Change player">👥</button>
+      <a class="icon-btn" href="shop.html" aria-label="Star Shop"><img src="img/ui/shop.png" alt=""><small>Shop</small><span class="gift free" id="free-badge" hidden></span></a>
+      <div class="hud-more">
+        <button class="icon-btn small" id="more-btn" aria-label="Sound, full screen and change player" aria-expanded="false">⚙️</button>
+        <div class="hud-more-pop" id="more-pop" hidden>
+          <button class="icon-btn sound-btn" data-sound aria-label="Sounds and talking on or off" title="Sounds and talking on or off"></button>
+          <span id="full-slot"></span>
+          <button class="icon-btn" id="switch" aria-label="Change player">👥</button>
+        </div>
+      </div>
     </header>
     <main class="map" id="map" aria-label="Learning island"></main>
     <nav class="dock" aria-label="More things to do">
@@ -87,21 +91,21 @@
 
   <footer class="foot"><a href="admin.html">Grown-ups</a></footer>
 
-  <script src="js/config.js?v=20261225204554"></script>
-  <script src="js/rules.js?v=20261225204554"></script>
-  <script src="js/sound.js?v=20261225204554"></script>
-  <script src="js/voice.js?v=20261225204554"></script>
-  <script src="js/avatar.js?v=20261225204554"></script>
-  <script src="js/game.js?v=20261225204554"></script>
-  <script src="js/checkup.js?v=20261225204554"></script>
-  <script src="js/fun.js?v=20261225204554"></script>
-  <script src="js/draw.js?v=20261225204554"></script>
-  <script src="js/readings.js?v=20261225204554"></script>
-  <script src="js/skills.js?v=20261225204554"></script>
-  <script src="js/skills-s1.js?v=20261225204554"></script>
-  <script src="js/places.js?v=20261225204554"></script>
-  <script src="js/stories.js?v=20261225204554"></script>
-  <script src="js/words.js?v=20261225204554"></script>
+  <script src="js/config.js?v=20261225204816"></script>
+  <script src="js/rules.js?v=20261225204816"></script>
+  <script src="js/sound.js?v=20261225204816"></script>
+  <script src="js/voice.js?v=20261225204816"></script>
+  <script src="js/avatar.js?v=20261225204816"></script>
+  <script src="js/game.js?v=20261225204816"></script>
+  <script src="js/checkup.js?v=20261225204816"></script>
+  <script src="js/fun.js?v=20261225204816"></script>
+  <script src="js/draw.js?v=20261225204816"></script>
+  <script src="js/readings.js?v=20261225204816"></script>
+  <script src="js/skills.js?v=20261225204816"></script>
+  <script src="js/skills-s1.js?v=20261225204816"></script>
+  <script src="js/places.js?v=20261225204816"></script>
+  <script src="js/stories.js?v=20261225204816"></script>
+  <script src="js/words.js?v=20261225204816"></script>
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -143,6 +147,12 @@
       return Learn.signUp(data.get('name'), Number(data.get('age')), data.get('passcode'));
     });
 
+    // The ⚙️ button opens the grown-up bits: sound, full screen, change player. A tap anywhere else closes it.
+    $('more-btn').addEventListener('click', (e) => {
+      e.stopPropagation(); Sound.play('tap');
+      const pop = $('more-pop'); pop.hidden = !pop.hidden; $('more-btn').setAttribute('aria-expanded', String(!pop.hidden));
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.hud-more')) { $('more-pop').hidden = true; $('more-btn').setAttribute('aria-expanded', 'false'); } });
     $('switch').addEventListener('click', () => {
       Learn.switchTo(null);
     });

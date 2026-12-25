@@ -611,7 +611,7 @@ const Learn = (() => {
             <div class="meter" id="meter" role="img" hidden></div>
             <div class="slots big-slots" id="slots" aria-label="Stars in this game"></div>
           </div>
-          <div class="check-bar" id="check-bar" hidden><i></i></div>
+          <div class="check-progress" id="check-bar" hidden><div class="check-bar"><i></i><span class="check-rider"></span></div><span class="check-end">🏁</span><b class="check-count"></b></div>
           <p class="practice" id="practice" hidden>🎯 Practice mode: you've won all the stars here!</p>
           <div class="ask">
             <p class="prompt" id="prompt"></p>
@@ -689,8 +689,17 @@ const Learn = (() => {
       if (activity.check) {
         // A check-up: no stars or stepping stones, just how far through it is.
         const [done, total] = activity.check.progress();
-        $('check-bar').hidden = false;
-        $('check-bar').firstChild.style.width = `${Math.round((100 * done) / Math.max(1, total))}%`;
+        // How far through: a bar that fills up, with her pet (or a brain) riding along to the flag.
+        const bar = $('check-bar');
+        const pct = Math.round((100 * done) / Math.max(1, total));
+        bar.hidden = false;
+        bar.querySelector('i').style.width = `${pct}%`;
+        const rider = bar.querySelector('.check-rider');
+        const pet = FUN && FUN.petNow(p);
+        rider.innerHTML = pet ? `<img src="img/items/${pet}.png" alt="">` : '🧠';
+        rider.style.left = `${pct}%`;
+        bar.querySelector('.check-count').textContent = `${Math.min(done + 1, total)} of ${total}`;
+        bar.setAttribute('aria-label', `Part ${Math.min(done + 1, total)} of ${total}`);
         $('path').hidden = true;
         $('slots').hidden = true;
         $('help').hidden = true;

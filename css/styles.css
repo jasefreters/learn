@@ -1220,7 +1220,12 @@ html.trip-in { --enter: .35s; }
 @media (prefers-reduced-motion: reduce) { .brave-hearts i.beat, .icon-btn.double-btn, .spot-double, .ribbon.double { animation: none; } }
 
 /* ---------- The Check-up ---------- */
-.check-bar { height: 22px; border-radius: 999px; background: #efeaff; box-shadow: inset 0 0 0 3px #9d4edd55; overflow: hidden; margin: 6px 4px 10px; }
+.check-progress { display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0 6px; }
+.check-bar { position: relative; flex: 1; height: 22px; border-radius: 999px; background: #efeaff; box-shadow: inset 0 0 0 3px #9d4edd55; }
+.check-rider { position: absolute; top: 50%; transform: translate(-50%, -62%); font-size: 1.8rem; line-height: 1; transition: left .6s ease; pointer-events: none; }
+.check-rider img { width: 40px; height: 40px; object-fit: contain; }
+.check-end { font-size: 1.6rem; }
+.check-count { min-width: 4.2em; font-size: 1rem; color: #5a5075; white-space: nowrap; }
 .check-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #9d4edd, #c77dff); transition: width .6s ease; }
 .choice.picked { background: #e8e3ff; box-shadow: 0 0 0 5px #9d4edd; transform: scale(1.04); }
 .big-emoji { display: inline-block; font-size: 5rem; line-height: 1.1; }

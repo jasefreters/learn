@@ -180,20 +180,29 @@ test('the how-tricky meter moves down and up and is remembered', async () => {
   p.setDefaultTimeout(8000);
   await p.route(/^https?:/, (r) => r.abort());
   await p.goto(ROOT + '/index.html');
-  // plan: 'any' (the first question, made before the test can watch), 'right' first time, or 'miss' then right.
+  // Keep each question the game makes, from the moment the page opens, so the test knows the right answer.
+  // Tap questions only: drag questions have no answer buttons.
+  await p.addInitScript(() => {
+    const id = localStorage.getItem('test-tap-only');
+    if (!id) return;
+    window.made = [];
+    const swap = () => {
+      const s = typeof Topics !== 'undefined' && Topics.SKILLS[id];
+      if (!s || s.watched) return;
+      s.watched = true;
+      const make = s.make;
+      Object.defineProperty(s, 'make', { get: () => (l) => { let q; do { q = make(l); } while (q.build); window.made.push(q); return q; }, set() {} });
+    };
+    new MutationObserver(swap).observe(document, { childList: true, subtree: true });
+  });
+  // plan: 'any' (the first question, in case it was made before the test could watch), 'right' first time, or 'miss' then right.
   const play = async (id, age, plan) => {
-    // The first question is made as the page opens, so it can be a drag one: then open the game again.
+    // If the page made a question before the test could watch, open the game again.
     for (let tries = 0; tries < 8; tries++) {
-      await p.evaluate((a) => { localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, age);
+      await p.evaluate(([a, i]) => { localStorage.setItem('test-tap-only', i); localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, [age, id]);
       await p.goto(`${ROOT}/play.html?skill=${id}`);
-      // Keep each question the game makes from now on, so the test knows the right answer.
-      await p.evaluate((i) => {
-        window.made = [];
-        const s = Topics.SKILLS[i]; const make = s.make;
-        s.make = (l) => { let q; do { q = make(l); } while (q.build); window.made.push(q); return q; }; // tap questions only
-      }, id);
       await p.click('.panel .pill');
-      if (await p.locator('#choices button.choice').count()) break;
+      if (await p.evaluate(() => window.made.length >= 2)) break;
     }
     return p.evaluate(async (moves) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));

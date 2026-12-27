@@ -201,8 +201,8 @@ test('the how-tricky meter moves down and up and is remembered', async () => {
     for (let tries = 0; tries < 8; tries++) {
       await p.evaluate(([a, i]) => { localStorage.setItem('test-tap-only', i); localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, [age, id]);
       await p.goto(`${ROOT}/play.html?skill=${id}`);
-      await p.click('.panel .pill');
-      if (await p.evaluate(() => window.made.length >= 2)) break;
+      try { await p.click('.panel .pill', { timeout: 3000 }); } catch (e) { continue; } // sent back to sign in: again
+      if (await p.evaluate(() => (window.made || []).length >= 2)) break;
     }
     return p.evaluate(async (moves) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));

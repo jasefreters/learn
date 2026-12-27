@@ -751,8 +751,12 @@ const Learn = (() => {
     // The question after this one is made early, so the AI voice can get its words ready
     // while the child is still working on this one.
     // An easier step can take one wrong answer away before the question starts.
+    // Drag questions (q.build) are for a child on Easy: struggling, or very young. Elsewhere, and in a
+    // check-up, the game asks again for a tap question.
+    const dragOk = () => !activity.check && steps.length > 1 && step === 0;
     const makeOne = () => {
-      const q = activity.makeQuestion(level());
+      let q = activity.makeQuestion(level());
+      for (let i = 0; i < 50 && q && q.build && !dragOk(); i++) q = activity.makeQuestion(level());
       if (!steps[stepNow()].fewer || !q || q.order || !q.choices || q.choices.length < 3) return q;
       const wrong = q.choices.filter((c) => ![].concat(q.answer).map(String).includes(String(c.key)));
       if (!wrong.length) return q;
@@ -789,7 +793,7 @@ const Learn = (() => {
       buddy(null);
       if (activity.check) current = makeOne();
       else {
-        current = upcoming;
+        current = upcoming && upcoming.build && !dragOk() ? makeOne() : upcoming; // she may have moved up off Easy
         upcoming = makeOne();
         getReady(upcoming);
       }

@@ -112,7 +112,10 @@ test('help never takes away the right answer', async () => {
     for (const [id, age] of jobs.filter((_, i) => i % 4 === k)) {
       await p.evaluate((a) => localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })), age);
       await p.goto(`${ROOT}/play.html?skill=${id}`);
-      await p.click('.panel .pill');
+      try { await p.click('.panel .pill', { timeout: 3000 }); } catch (e) {
+        await p.screenshot({ path: '/tmp/claude-0/s/229036283631/scratchpad/nopill.png' });
+        console.log('NOPILL', p.url(), (await p.locator('body').innerText()).slice(0, 300)); throw e;
+      }
       const r = await p.evaluate(async () => {
         const help = document.getElementById('help');
         help.click(); help.click(); help.click();
@@ -243,19 +246,20 @@ test('drag questions: make the number, then Done', async () => {
   await p.addInitScript(() => {
     const w = JSON.parse(localStorage.getItem('test-question') || 'null');
     if (!w) return;
-    const swap = () => { const s = typeof Topics !== 'undefined' && Topics.SKILLS[w.id]; if (s && !s.forced) { s.make = () => JSON.parse(JSON.stringify(w.q)); s.forced = true; } };
+    const swap = () => { const s = typeof Topics !== 'undefined' && Topics.SKILLS[w.id]; if (s && !s.forced) { s.forced = true; Object.defineProperty(s, 'make', { get: () => () => JSON.parse(JSON.stringify(w.q)), set() {} }); } };
     new MutationObserver(swap).observe(document, { childList: true, subtree: true });
   });
   const go = async (id, age, q) => {
     await p.goto(ROOT + '/css/styles.css'); // leave the last game first, or it saves its player over this one
-    await p.evaluate(([a, w]) => {
-      localStorage.setItem('test-question', JSON.stringify(w));
-      localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } }));
-    }, [age, { id, q }]);
-    // The swap can land just after the first question is made: then open the game again.
+    // The swap can land just after the first question is made, or an earlier page can still be saving
+    // its player: then set up the player again and open the game again.
     for (let tries = 0; tries < 8; tries++) {
+      await p.evaluate(([a, w]) => {
+        localStorage.setItem('test-question', JSON.stringify(w));
+        localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } }));
+      }, [age, { id, q }]);
       await p.goto(`${ROOT}/play.html?skill=${id}`);
-      await p.click('.panel .pill');
+      try { await p.click('.panel .pill', { timeout: 3000 }); } catch (e) { continue; }
       await p.waitForTimeout(400);
       if (await p.locator('#prompt').textContent() === q.prompt) break;
     }

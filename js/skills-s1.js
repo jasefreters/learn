@@ -733,7 +733,12 @@
   };
 
   const tensOnes = () => {
-    const kind = pick(['read', 'read3', 'build', 'split', 'bundles', 'digits', 'round', 'hundreds']);
+    const kind = pick(['read', 'read3', 'build', 'split', 'bundles', 'digits', 'round', 'hundreds', 'make', 'make']);
+    if (kind === 'make') {
+      // Build the number with tens sticks and ones cubes.
+      const n = rand(1, 9) * 10 + rand(0, 9);
+      return { prompt: `Make ${n}.`, say: `Make ${n} with tens and ones, then tap Done.`, build: { kind: 'place' }, answer: n };
+    }
     const t = rand(1, 9);
     const o = rand(0, 9);
     const n = t * 10 + o;
@@ -787,7 +792,15 @@
   };
 
   const numberLine = () => {
-    const kind = pick(['arrow1', 'arrow10', 'arrow5', 'missing']);
+    const kind = pick(['arrow1', 'arrow10', 'arrow5', 'missing', 'hop', 'hop']);
+    if (kind === 'hop') {
+      // Drag the frog: hop on (or back) along a number line to 20.
+      const back = T && Math.random() < 0.5;
+      const jump = rand(2, T ? 9 : 6);
+      const start = back ? rand(jump + 1, 20) : rand(0, 20 - jump);
+      return { prompt: `Start at ${start}. Hop ${back ? 'back' : 'on'} ${jump}.`, say: `The frog is on ${start}. Make it hop ${back ? 'back' : 'on'} ${jump}, then tap Done.`,
+        build: { kind: 'line', min: 0, max: 20, start }, answer: back ? start - jump : start + jump };
+    }
     if (kind === 'arrow1') {
       const target = rand(1, 19);
       return { prompt: 'What number is the arrow pointing to?', show: numberLineSvg({ min: 0, max: 20, step: 1, label: T ? 10 : 5, arrow: target }), answer: target, choices: nums(threeOf(target, [target + 1, target - 1])) };
@@ -860,7 +873,13 @@
   // ---------- Put Together & Take Apart ----------
 
   const numberBonds = () => {
-    const kind = pick(['missing', 'missing', 'pair', 'tenframe', 'compare']);
+    const kind = pick(['missing', 'missing', 'pair', 'tenframe', 'compare', 'fill']);
+    if (kind === 'fill') {
+      // Fill the ten frame: drag in counters until it makes 10 (or 20 when tricky).
+      const max = T ? 20 : 10;
+      const given = rand(T ? 11 : 1, max - 2);
+      return { prompt: `There are ${given}. Fill it up to make ${max}.`, build: { kind: 'frame', given, max, emoji: '🟡' }, answer: max };
+    }
     if (kind === 'tenframe') {
       const n = rand(1, 9);
       return { prompt: 'How many more to make 10?', show: Draw.tenFrame(n), answer: 10 - n, choices: numOpts(10 - n, 0, 10) };

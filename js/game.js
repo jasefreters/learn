@@ -802,6 +802,7 @@ const Learn = (() => {
       //   flash: ms         hide the picture after a quick look (with a "look again" button)
       //   lead: html        a picture placed before the answers
       if (current.order) buildOrder();
+      else if (current.build) buildIt();
       else {
         $('choices').className = `choices ${current.layout || ''}`;
         const buttons = current.choices.map((choice, i) => {
@@ -997,6 +998,149 @@ const Learn = (() => {
         if (!spare.length) return null;
         return pick(spare);
       };
+    };
+
+    // ---------- Drag questions: { build: { kind, ... }, answer } ----------
+    // Hands-on maths: she drags things (or taps, for little fingers) and then taps Done.
+    //   kind 'frame': counters into a ten frame   { target, given (already there), max: 10 or 20, emoji }
+    //   kind 'line':  a frog hops along a number line   { min, max, start, target }
+    //   kind 'place': tens sticks and ones cubes onto a mat   { target }
+    // Nothing shows the count for her: she counts, then checks with Done.
+    const draggable = (el, { ghost, onDrop, onTap }) => {
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        if (busy) return;
+        e.preventDefault();
+        const x0 = e.clientX; const y0 = e.clientY;
+        let g = null;
+        const move = (m) => {
+          if (!g && Math.hypot(m.clientX - x0, m.clientY - y0) > 8) {
+            g = document.createElement('div');
+            g.className = 'drag-ghost';
+            g.innerHTML = ghost();
+            document.body.append(g);
+            el.classList.add('dragging');
+          }
+          if (g) { g.style.left = `${m.clientX}px`; g.style.top = `${m.clientY}px`; }
+        };
+        const up = (u) => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+          el.classList.remove('dragging');
+          if (g) { g.remove(); if (u.type === 'pointerup') onDrop(document.elementFromPoint(u.clientX, u.clientY), u); }
+          else if (u.type === 'pointerup' && onTap) onTap();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+      });
+    };
+
+    const buildIt = () => {
+      const b = current.build;
+      const area = document.createElement('div');
+      area.className = `build build-${b.kind}`;
+      $('show').append(area);
+      $('choices').className = 'choices build-tray';
+      const tray = [];
+      let value = 0; // what she has made so far
+      let draw = () => {};
+
+      if (b.kind === 'frame') {
+        const max = b.max || 10;
+        const given = b.given || 0;
+        let placed = 0;
+        draw = () => {
+          value = given + placed;
+          area.innerHTML = [...Array(max / 10)].map((_, f) => `<div class="frame">${[...Array(10)].map((__, i) => {
+            const n = f * 10 + i;
+            return `<span class="cell ${n < given ? 'given' : n < value ? 'put' : ''}" data-n="${n}">${n < value ? `<span class="counter">${b.emoji || '🟡'}</span>` : ''}</span>`;
+          }).join('')}</div>`).join('');
+          area.querySelectorAll('.cell.put').forEach((c) => draggable(c, {
+            ghost: () => `<span class="counter">${b.emoji || '🟡'}</span>`,
+            onDrop: (at) => { if (!at || !at.closest('.build-frame')) take(); },
+            onTap: take,
+          }));
+        };
+        const add = () => { if (given + placed >= max) { Sound.play('wrong'); return; } placed += 1; Sound.play('pop'); draw(); };
+        const take = () => { if (placed > 0) { placed -= 1; Sound.play('tap'); draw(); } };
+        const pile = document.createElement('button');
+        pile.className = 'choice pile';
+        pile.innerHTML = `<span class="counter">${b.emoji || '🟡'}</span><span class="counter">${b.emoji || '🟡'}</span><span class="counter">${b.emoji || '🟡'}</span>`;
+        pile.setAttribute('aria-label', 'Add a counter');
+        draggable(pile, { ghost: () => `<span class="counter">${b.emoji || '🟡'}</span>`, onDrop: (at) => { if (at && at.closest('.build-frame')) add(); }, onTap: add });
+        tray.push(pile);
+      }
+
+      if (b.kind === 'line') {
+        const { min, max } = b;
+        value = b.start;
+        area.innerHTML = `<div class="line-track"><div class="line-hops"></div>${[...Array(max - min + 1)].map((_, i) => `<button class="tick" data-v="${min + i}" aria-label="${min + i}"><i></i><b>${min + i}</b></button>`).join('')}<span class="frog" aria-hidden="true">🐸</span></div>`;
+        const track = area.querySelector('.line-track');
+        const frog = area.querySelector('.frog');
+        const ticks = [...area.querySelectorAll('.tick')];
+        const pos = (v) => `${((v - min + 0.5) / (max - min + 1)) * 100}%`;
+        draw = () => {
+          frog.style.left = pos(value);
+          // Little hop arcs from where she started to where the frog is, to count along.
+          const from = Math.min(b.start, value); const to = Math.max(b.start, value);
+          area.querySelector('.line-hops').innerHTML = [...Array(to - from)].map((_, i) => `<span class="hop" style="left:${pos(from + i)};width:${100 / (max - min + 1)}%"></span>`).join('');
+        };
+        const go = (v) => { if (v !== value) { value = v; Sound.play('step'); frog.classList.remove('jump'); void frog.offsetWidth; frog.classList.add('jump'); draw(); } };
+        ticks.forEach((t) => t.addEventListener('click', () => { if (!busy) go(Number(t.dataset.v)); }));
+        const nearest = (x) => ticks.reduce((a, t) => { const r = t.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - x); return d < a.d ? { d, v: Number(t.dataset.v) } : a; }, { d: Infinity, v: value }).v;
+        draggable(frog, { ghost: () => '🐸', onDrop: (at, u) => { if (at && track.contains(at)) go(nearest(u.clientX)); } });
+        frog.style.pointerEvents = 'auto';
+      }
+
+      if (b.kind === 'place') {
+        let tens = 0; let ones = 0;
+        draw = () => {
+          value = tens * 10 + ones;
+          area.innerHTML = `<div class="mat"><div class="mat-col tens"><b>Tens</b><div class="mat-items">${'<span class="stick"></span>'.repeat(tens)}</div></div>
+            <div class="mat-col ones"><b>Ones</b><div class="mat-items">${'<span class="cube"></span>'.repeat(ones)}</div></div></div>`;
+          area.querySelectorAll('.stick').forEach((s) => draggable(s, { ghost: () => '<span class="stick"></span>', onDrop: (at) => { if (!at || !at.closest('.mat')) change(-1, 0); }, onTap: () => change(-1, 0) }));
+          area.querySelectorAll('.cube').forEach((s) => draggable(s, { ghost: () => '<span class="cube"></span>', onDrop: (at) => { if (!at || !at.closest('.mat')) change(0, -1); }, onTap: () => change(0, -1) }));
+        };
+        const change = (t, o) => {
+          if (tens + t > 9 || ones + o > 9 || tens + t < 0 || ones + o < 0) { Sound.play('wrong'); return; }
+          tens += t; ones += o; Sound.play(t + o > 0 ? 'pop' : 'tap'); draw();
+        };
+        [['stick', 'Add a ten', 1, 0], ['cube', 'Add a one', 0, 1]].forEach(([cls, label, t, o]) => {
+          const btn = document.createElement('button');
+          btn.className = `choice source ${cls}s`;
+          btn.innerHTML = `<span class="${cls}"></span><small>${cls === 'stick' ? '10' : '1'}</small>`;
+          btn.setAttribute('aria-label', label);
+          draggable(btn, { ghost: () => `<span class="${cls}"></span>`, onDrop: (at) => { if (at && at.closest('.mat')) change(t, o); }, onTap: () => change(t, o) });
+          tray.push(btn);
+        });
+      }
+
+      draw();
+      const done = document.createElement('button');
+      done.className = 'choice done-btn';
+      done.innerHTML = '✅ <b>Done</b>';
+      done.setAttribute('aria-label', 'Done');
+      done.addEventListener('click', () => {
+        if (busy) return;
+        const right = value === current.answer;
+        if (activity.check) {
+          busy = true; hush(); Sound.play('pop'); buddy('cheer');
+          say(pick(['Thank you!', 'Okay!', 'Got it!', 'Thanks!']));
+          setTimeout(() => { if (activity.check.answered(right)) next(); }, 1000);
+          return;
+        }
+        if (!right) {
+          area.classList.remove('wobble'); void area.offsetWidth; area.classList.add('wobble');
+          oops();
+          return;
+        }
+        area.classList.add('done');
+        gotIt(done);
+      });
+      tray.push(done);
+      $('choices').replaceChildren(...tray);
     };
 
     // A wrong answer. The first one in a question, her pet cheers her on.

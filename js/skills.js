@@ -33,6 +33,16 @@ const Topics = (() => {
   };
 
   const countMatch = (level) => {
+    // Sometimes she makes the number herself: drag things into a ten frame.
+    if (Math.random() < 0.3) {
+      const [e, name] = pick(THINGS);
+      if (isTricky(level)) {
+        const given = rand(2, 6); const more = rand(2, 4);
+        return { prompt: `There are ${given} ${name}. Put in ${more} more.`, build: { kind: 'frame', given, max: 10, emoji: e }, answer: given + more };
+      }
+      const n = rand(1, isBig(level) ? 10 : 5);
+      return { prompt: `Put ${n} ${n === 1 ? name.replace(/s$/, '') : name} in the frame.`, build: { kind: 'frame', given: 0, max: 10, emoji: e }, answer: n };
+    }
     if (isTricky(level)) {
       // Bigger numbers, and groups that are only one or two apart.
       const [e, name] = pick(THINGS);

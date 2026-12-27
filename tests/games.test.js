@@ -26,6 +26,15 @@ test('every game makes questions that can be answered', async () => {
         if (!q) { bad[id + ' ' + level] = 'no question'; break; }
         const kind = q.choices ? 'choices' : 'other'; kinds[kind] = (kinds[kind] || 0) + 1;
         if (/undefined|NaN|\[object/.test([q.prompt, q.say, q.show].join(' '))) bad[id + ' ' + level] = 'shows a code word: ' + q.prompt;
+        if (q.build) {
+          // A drag question: the answer can be made with what's there.
+          const bd = q.build; const n = q.answer;
+          const can = bd.kind === 'frame' ? Number.isInteger(n) && n > (bd.given || 0) && n <= bd.max
+            : bd.kind === 'line' ? Number.isInteger(n) && n >= bd.min && n <= bd.max && n !== bd.start
+            : bd.kind === 'place' ? Number.isInteger(n) && n >= 1 && n <= 99 : false;
+          if (!can) bad[id + ' ' + level] = `drag question can't be answered: ${q.prompt} (${n})`;
+          continue;
+        }
         if (!q.choices) continue;
         const keys = q.choices.map((c) => String(c.key));
         const answers = [].concat(q.answer).map(String);
@@ -179,7 +188,7 @@ test('the how-tricky meter moves down and up and is remembered', async () => {
     await p.evaluate((i) => {
       window.made = [];
       const s = Topics.SKILLS[i]; const make = s.make;
-      s.make = (l) => { const q = make(l); window.made.push(q); return q; };
+      s.make = (l) => { let q; do { q = make(l); } while (q.build); window.made.push(q); return q; }; // tap questions only
     }, id);
     await p.click('.panel .pill');
     return p.evaluate(async (moves) => {
@@ -220,5 +229,64 @@ test('the how-tricky meter moves down and up and is remembered', async () => {
   // (Never fewer than 2 answers: a question with only 2 keeps both.)
   assert.strictEqual(r.seen[4].shown, r.seen[4].made >= 3 ? r.seen[4].made - 1 : 2);
   assert.strictEqual(r.saved.t['add-subtract'], 0);
+  await p.close();
+});
+
+test('drag questions: make the number, then Done', async () => {
+  const p = await browser.newPage();
+  p.setDefaultTimeout(8000);
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.route(/^https?:/, (r) => r.abort());
+  await p.goto(ROOT + '/index.html');
+  // The game makes its first question as the page opens, so the question is swapped in while it loads,
+  // as soon as the game's file has run (each script is followed by a check for changes to the page).
+  await p.addInitScript(() => {
+    const w = JSON.parse(localStorage.getItem('test-question') || 'null');
+    if (!w) return;
+    const swap = () => { const s = typeof Topics !== 'undefined' && Topics.SKILLS[w.id]; if (s && !s.forced) { s.make = () => JSON.parse(JSON.stringify(w.q)); s.forced = true; } };
+    new MutationObserver(swap).observe(document, { childList: true, subtree: true });
+  });
+  const go = async (id, age, q) => {
+    await p.goto(ROOT + '/css/styles.css'); // leave the last game first, or it saves its player over this one
+    await p.evaluate(([a, w]) => {
+      localStorage.setItem('test-question', JSON.stringify(w));
+      localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } }));
+    }, [age, { id, q }]);
+    // The swap can land just after the first question is made: then open the game again.
+    for (let tries = 0; tries < 8; tries++) {
+      await p.goto(`${ROOT}/play.html?skill=${id}`);
+      await p.click('.panel .pill');
+      await p.waitForTimeout(400);
+      if (await p.locator('#prompt').textContent() === q.prompt) break;
+    }
+    assert.strictEqual(await p.locator('#prompt').textContent(), q.prompt);
+  };
+  // Ten frame: 3 taps on the pile, one taken off, Done is wrong; one more, Done is right.
+  await go('count-match', 5, { prompt: 'Put 3 apples in the frame.', build: { kind: 'frame', given: 0, max: 10, emoji: '🍎' }, answer: 3 });
+  for (let i = 0; i < 4; i++) await p.click('.pile');
+  await p.click('.cell.put >> nth=0');
+  await p.click('.pile');
+  await p.click('.cell.put >> nth=0');
+  assert.strictEqual(await p.locator('.cell.put').count(), 3);
+  await p.click('.done-btn');
+  assert.ok(await p.locator('.done-btn.right').count());
+  // Dragging works too: drag a counter from the pile into the frame.
+  await go('count-match', 5, { prompt: 'Put 1 apple in the frame.', build: { kind: 'frame', given: 0, max: 10, emoji: '🍎' }, answer: 1 });
+  const pile = await p.locator('.pile').boundingBox(); const frame = await p.locator('.frame').boundingBox();
+  await p.mouse.move(pile.x + pile.width / 2, pile.y + pile.height / 2); await p.mouse.down();
+  await p.mouse.move(frame.x + 40, frame.y + 30, { steps: 8 }); await p.mouse.up();
+  assert.strictEqual(await p.locator('.cell.put').count(), 1);
+  // Number line: tap 8 from 5, Done is right.
+  await go('number-line', 7, { prompt: 'Start at 5. Hop on 3.', build: { kind: 'line', min: 0, max: 20, start: 5 }, answer: 8 });
+  await p.click('.tick[data-v="8"]');
+  await p.click('.done-btn');
+  assert.ok(await p.locator('.done-btn.right').count());
+  // Tens and ones: 3 tens and 4 ones make 34.
+  await go('tens-ones', 7, { prompt: 'Make 34.', build: { kind: 'place' }, answer: 34 });
+  for (let i = 0; i < 3; i++) await p.click('.source.sticks');
+  for (let i = 0; i < 4; i++) await p.click('.source.cubes');
+  await p.click('.done-btn');
+  assert.ok(await p.locator('.done-btn.right').count());
+  assert.deepStrictEqual(errs, []);
   await p.close();
 });

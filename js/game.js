@@ -676,11 +676,14 @@ const Learn = (() => {
       getReady(upcoming);
     };
 
-    const buddy = (mood) => {
+    // How her avatar reacts: cheer, oops, think ("I don't know"), or dance. A dance lasts longer the
+    // more stars she has in this game, and a trophy is the biggest dance of all.
+    const buddy = (mood, dances = 1) => {
       const el = $('buddy');
-      el.classList.remove('cheer', 'oops', 'dance');
+      el.classList.remove('cheer', 'oops', 'dance', 'think', 'trophy-dance');
+      el.style.setProperty('--dances', String(Math.max(1, dances) * 2));
       void el.offsetWidth;
-      if (mood) el.classList.add(mood);
+      if (mood) el.classList.add(...mood.split(' '));
     };
 
     const showStatus = () => {
@@ -689,14 +692,14 @@ const Learn = (() => {
       if (activity.check) {
         // A check-up: no stars or stepping stones, just how far through it is.
         const [done, total] = activity.check.progress();
-        // How far through: a bar that fills up, with her pet (or a brain) riding along to the flag.
+        // How far through: a bar that fills up, with her avatar and her pet riding along to the flag.
         const bar = $('check-bar');
         const pct = Math.round((100 * done) / Math.max(1, total));
         bar.hidden = false;
         bar.querySelector('i').style.width = `${pct}%`;
         const rider = bar.querySelector('.check-rider');
         const pet = FUN && FUN.petNow(p);
-        rider.innerHTML = pet ? `<img src="img/items/${pet}.png" alt="">` : '🧠';
+        rider.innerHTML = `<span class="rider-me">${Avatar.of(p, { cls: 'avatar-svg', withPet: false })}</span>${pet ? `<img src="img/items/${pet}.png" alt="">` : ''}`;
         rider.style.left = `${pct}%`;
         bar.querySelector('.check-count').textContent = `${Math.min(done + 1, total)} of ${total}`;
         bar.setAttribute('aria-label', `Part ${Math.min(done + 1, total)} of ${total}`);
@@ -917,7 +920,7 @@ const Learn = (() => {
       }
       flyStar();
       if (r.event === 'trophy') {
-        buddy('dance');
+        buddy('dance trophy-dance', 4);
         Sound.play('trophy');
         confetti(['🏆', '⭐', '🎉', '✨', '🌈'], 50);
         const trophyArt = `<div class="trophy-show">${icon('trophy', '')}<span class="trophy-me">${Avatar.of(player(), { cls: 'avatar-svg' })}</span></div>`;
@@ -941,7 +944,7 @@ const Learn = (() => {
         return;
       }
       const filled = player().activityStars[id] || 0;
-      buddy('dance');
+      buddy('dance', filled);
       Sound.play('star');
       confetti(['⭐', '✨', '🌟']);
       if (doubled) confetti(['⭐', '🌟', '⭐', '✨'], 40);
@@ -1007,7 +1010,7 @@ const Learn = (() => {
     // ---------- Drag questions: { build: { kind, ... }, answer } ----------
     // Hands-on maths: she drags things (or taps, for little fingers) and then taps Done.
     //   kind 'frame': counters into a ten frame   { target, given (already there), max: 10 or 20, emoji }
-    //   kind 'line':  a frog hops along a number line   { min, max, start, target }
+    //   kind 'line':  her avatar hops along a number line   { min, max, start, target }
     //   kind 'place': tens sticks and ones cubes onto a mat   { target }
     // Nothing shows the count for her: she counts, then checks with Done.
     const draggable = (el, { ghost, onDrop, onTap }) => {
@@ -1080,21 +1083,21 @@ const Learn = (() => {
       if (b.kind === 'line') {
         const { min, max } = b;
         value = b.start;
-        area.innerHTML = `<div class="line-track"><div class="line-hops"></div>${[...Array(max - min + 1)].map((_, i) => `<button class="tick" data-v="${min + i}" aria-label="${min + i}"><i></i><b>${min + i}</b></button>`).join('')}<span class="frog" aria-hidden="true">🐸</span></div>`;
+        area.innerHTML = `<div class="line-track"><div class="line-hops"></div>${[...Array(max - min + 1)].map((_, i) => `<button class="tick" data-v="${min + i}" aria-label="${min + i}"><i></i><b>${min + i}</b></button>`).join('')}<span class="frog me-hop" aria-hidden="true">${Avatar.of(p, { cls: 'avatar-svg', withPet: false })}</span></div>`;
         const track = area.querySelector('.line-track');
         const frog = area.querySelector('.frog');
         const ticks = [...area.querySelectorAll('.tick')];
         const pos = (v) => `${((v - min + 0.5) / (max - min + 1)) * 100}%`;
         draw = () => {
           frog.style.left = pos(value);
-          // Little hop arcs from where she started to where the frog is, to count along.
+          // Little hop arcs from where she started to where she is now, to count along.
           const from = Math.min(b.start, value); const to = Math.max(b.start, value);
           area.querySelector('.line-hops').innerHTML = [...Array(to - from)].map((_, i) => `<span class="hop" style="left:${pos(from + i)};width:${100 / (max - min + 1)}%"></span>`).join('');
         };
         const go = (v) => { if (v !== value) { value = v; Sound.play('step'); frog.classList.remove('jump'); void frog.offsetWidth; frog.classList.add('jump'); draw(); } };
         ticks.forEach((t) => t.addEventListener('click', () => { if (!busy) go(Number(t.dataset.v)); }));
         const nearest = (x) => ticks.reduce((a, t) => { const r = t.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - x); return d < a.d ? { d, v: Number(t.dataset.v) } : a; }, { d: Infinity, v: value }).v;
-        draggable(frog, { ghost: () => '🐸', onDrop: (at, u) => { if (at && track.contains(at)) go(nearest(u.clientX)); } });
+        draggable(frog, { ghost: () => `<span class="me-hop">${Avatar.of(p, { cls: 'avatar-svg', withPet: false })}</span>`, onDrop: (at, u) => { if (at && track.contains(at)) go(nearest(u.clientX)); } });
         frog.style.pointerEvents = 'auto';
       }
 
@@ -1197,6 +1200,7 @@ const Learn = (() => {
       hush();
       clearTimeout(flashTimer);
       Sound.play('tap');
+      buddy('think');
       say(pick(["That's okay!", 'Thanks for telling me!', "That's fine!"]));
       setTimeout(() => { if (activity.check.answered(false)) next(); }, 900);
     });

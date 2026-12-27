@@ -1750,3 +1750,44 @@ body.lights-off::after { content: ''; position: fixed; inset: 0; z-index: 30; ba
   .mat-col { min-width: 130px; min-height: 140px; }
   .stick { height: 92px; width: 14px; }
 }
+
+/* ---------- Her avatar in more places ---------- */
+/* Games: a thinking look for "I don't know", and a dance that lasts longer with more stars. */
+.buddy.think .avatar-svg { animation: think 1.6s ease-in-out; transform-origin: 50% 90%; }
+.buddy.think::after { content: '💭'; position: absolute; top: -6px; right: 4%; font-size: 2.6rem; animation: pop .4s both, fade-out .5s 1.4s forwards; pointer-events: none; }
+@keyframes think { 20%, 80% { transform: rotate(-7deg); } }
+@keyframes fade-out { to { opacity: 0; } }
+.buddy.dance .avatar-svg { animation: dance .6s var(--dances, 3); }
+.buddy.trophy-dance .avatar-svg { animation: dance .6s 4, big-jump .8s 2.4s 2; }
+@keyframes big-jump { 40% { transform: translateY(-40px) rotate(-10deg) scale(1.08); } 70% { transform: translateY(-40px) rotate(10deg) scale(1.08); } }
+/* Waving: the right arm (used in the turn banner). */
+.wave-me .arm-r { animation: wave .35s ease-in-out 4 alternate; }
+/* Number line: she stands on the line and hops. */
+.frog.me-hop { top: 6px; width: 46px; font-size: 0; }
+.me-hop .avatar-svg { display: block; width: 100%; height: auto; }
+.drag-ghost .me-hop { display: block; width: 46px; }
+/* Check-up: she rides the bar with her pet. */
+.check-rider { display: flex; align-items: flex-end; gap: 0; }
+.rider-me { display: block; width: 34px; }
+.rider-me .avatar-svg { display: block; width: 100%; height: auto; }
+/* New Knowledge: she sits by the teacher, listening, and cheers at the end. */
+.lesson-me { display: block; width: 70%; max-width: 120px; }
+.lesson-me .avatar-svg { display: block; width: 100%; height: auto; animation: idle 3s ease-in-out infinite; }
+.lesson-me.cheering .avatar-svg { animation: dance .6s 4; }
+/* Playing together: both of them, and the one whose turn it is stands tall and waves. */
+.turn-me { display: inline-block; width: 40px; vertical-align: bottom; opacity: .55; transition: width .3s, opacity .3s; }
+.turn-me.now { width: 58px; opacity: 1; }
+.turn-me .avatar-svg { display: block; width: 100%; height: auto; }
+/* Writing House: she holds a pencil, and claps when a step is done. */
+.write-me { position: relative; flex: none; width: 92px; align-self: flex-end; }
+.write-me .avatar-svg { display: block; width: 100%; height: auto; }
+.write-me .pencil { position: absolute; right: -4px; top: 58%; font-size: 1.7rem; rotate: -20deg; }
+.write-me.clapping .avatar-svg { animation: hop .5s 2; }
+.write-me.clapping::after { content: '👏'; position: absolute; top: -8px; left: 50%; translate: -50% 0; font-size: 2rem; animation: pop .4s both, fade-out .5s 1.2s forwards; }
+@media (max-width: 600px) { .write-me { display: none; } }
+/* Grown-ups view: her face by her name. */
+.admin-face { display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: #ffe9c7; vertical-align: middle; margin-right: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .buddy.think .avatar-svg, .buddy.dance .avatar-svg, .lesson-me .avatar-svg, .wave-me .arm-r, .write-me .avatar-svg { animation: none !important; }
+}
+@media (max-width: 760px) { .buddy { position: relative; } } /* so the 💭 sits by her */

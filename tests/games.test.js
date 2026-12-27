@@ -48,6 +48,28 @@ test('every game makes questions that can be answered', async () => {
   assert.ok(r.kinds.choices > 3000);
 });
 
+// Stories star the child: her name goes in for the hero's. Whatever her name, each question still has
+// one right answer and no {me} left over (a name already in the story keeps the story's own hero).
+test('stories with her name still have one right answer', async () => {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    const real = Learn.player;
+    try {
+      for (const name of ['Mia', 'Dad', 'Nan', 'Grandpa', 'Biscuit', 'Leo', "Ma'ya", 'Jo-Anne', 'X']) {
+        Learn.player = () => ({ name, look: {}, wearing: {} });
+        for (const id of ['story-time', 'story-time-s1']) for (let i = 0; i < 300; i++) {
+          const q = Topics.SKILLS[id].make('tricky');
+          const keys = q.choices.map((c) => String(c.key));
+          if (JSON.stringify(q).includes('{me}')) out.push(`${name}: {me} left in ${q.prompt}`);
+          if (keys.filter((k) => k === String(q.answer)).length !== 1 || new Set(keys).size !== keys.length) out.push(`${name}: ${q.prompt} ${keys}`);
+        }
+      }
+    } finally { Learn.player = real; }
+    return [...new Set(out)];
+  });
+  assert.deepStrictEqual(bad, []);
+});
+
 test('every game can earn stars and has a place on the map', async () => {
   const r = await page.evaluate(() => {
     const places = Topics.STRANDS.flatMap((s) => s.areas);

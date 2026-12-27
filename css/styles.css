@@ -1791,3 +1791,7 @@ body.lights-off::after { content: ''; position: fixed; inset: 0; z-index: 30; ba
   .buddy.think .avatar-svg, .buddy.dance .avatar-svg, .lesson-me .avatar-svg, .wave-me .arm-r, .write-me .avatar-svg { animation: none !important; }
 }
 @media (max-width: 760px) { .buddy { position: relative; } } /* so the 💭 sits by her */
+.admin-face.small { width: 30px; height: 30px; margin-right: 6px; }
+/* Story Time: her face on a story she stars in. */
+.story-me { display: inline-block; width: 46px; height: 46px; margin-right: 8px; border-radius: 50%; overflow: hidden; background: #ffe9c7; vertical-align: middle; }
+.story-me .avatar-svg { display: block; width: 100%; height: 100%; }

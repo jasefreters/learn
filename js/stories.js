@@ -25,20 +25,20 @@
       ['What does Pip find?', ['🔴', 'a ball'], ['🦴', 'a bone'], ['🎩', 'a hat']],
       ['How does Pip feel?', ['😀', 'happy'], ['😢', 'sad'], ['😠', 'cross']],
     ] },
-    { title: 'Rainy Day', emoji: '🌧️', text: 'It is raining. Mia puts on her boots. Mia jumps in the puddles. Splash!', qs: [
+    { title: 'Rainy Day', emoji: '🌧️', hero: 'Mia', text: 'It is raining. {me} puts on rain boots. {me} jumps in the puddles. Splash!', qs: [
       ['What is the weather like?', ['🌧️', 'rainy'], ['☀️', 'sunny'], ['❄️', 'snowy']],
-      ['What does Mia put on?', ['👢', 'boots'], ['👒', 'a sun hat'], ['🧤', 'gloves']],
-      ['What does Mia jump in?', ['💦', 'puddles'], ['🍂', 'leaves'], ['🛏️', 'her bed']],
+      ['What does {me} put on?', ['👢', 'boots'], ['👒', 'a sun hat'], ['🧤', 'gloves']],
+      ['What does {me} jump in?', ['💦', 'puddles'], ['🍂', 'leaves'], ['🛏️', 'the bed']],
     ] },
-    { title: 'The Big Bus', emoji: '🚌', text: 'Dad and Leo get on the bus. The bus goes to the zoo. Leo sees a big lion. The lion roars!', qs: [
-      ['Who goes with Leo?', ['👨', 'Dad'], ['👵', 'Gran'], ['🐶', 'his dog']],
+    { title: 'The Big Bus', emoji: '🚌', hero: 'Leo', text: 'Dad and {me} get on the bus. The bus goes to the zoo. {me} sees a big lion. The lion roars!', qs: [
+      ['Who goes with {me}?', ['👨', 'Dad'], ['👵', 'Gran'], ['🐶', 'the dog']],
       ['How do they get to the zoo?', ['🚌', 'on a bus'], ['🚲', 'on a bike'], ['✈️', 'on a plane']],
-      ['What does Leo see?', ['🦁', 'a lion'], ['🐘', 'an elephant'], ['🐒', 'a monkey']],
+      ['What does {me} see?', ['🦁', 'a lion'], ['🐘', 'an elephant'], ['🐒', 'a monkey']],
     ] },
-    { title: 'Lunch Time', emoji: '🥪', text: 'Ava is hungry. Ava eats a sandwich. Then she eats an apple. Then she has a drink of water.', qs: [
-      ['What does Ava eat first?', ['🥪', 'a sandwich'], ['🍕', 'pizza'], ['🍌', 'a banana']],
-      ['What fruit does Ava eat?', ['🍎', 'an apple'], ['🍇', 'grapes'], ['🍉', 'watermelon']],
-      ['What does Ava drink?', ['💧', 'water'], ['🥛', 'milk'], ['🧃', 'juice']],
+    { title: 'Lunch Time', emoji: '🥪', hero: 'Ava', text: '{me} is hungry. {me} eats a sandwich. Then {me} eats an apple. Then {me} has a drink of water.', qs: [
+      ['What does {me} eat first?', ['🥪', 'a sandwich'], ['🍕', 'pizza'], ['🍌', 'a banana']],
+      ['What fruit does {me} eat?', ['🍎', 'an apple'], ['🍇', 'grapes'], ['🍉', 'watermelon']],
+      ['What does {me} drink?', ['💧', 'water'], ['🥛', 'milk'], ['🧃', 'juice']],
     ] },
     { title: 'Kip the Koala', emoji: '🐨', text: 'Kip is a koala. Kip lives in a gum tree. Kip eats gum leaves. Kip sleeps all day.', qs: [
       ['What is Kip?', ['🐨', 'a koala'], ['🐻', 'a bear'], ['🦘', 'a kangaroo']],
@@ -55,9 +55,9 @@
       ['What walks past?', ['🦀', 'a crab'], ['🐕', 'a dog'], ['🐢', 'a turtle']],
       ['What do we do at the end?', ['🏊', 'swim'], ['🍦', 'eat ice cream'], ['😴', 'go to sleep']],
     ] },
-    { title: 'The Lost Hat', emoji: '🧢', text: 'Ben lost his hat. It is not in his bag. It is not on his bed. It is on the dog!', qs: [
-      ['What did Ben lose?', ['🧢', 'his hat'], ['👟', 'his shoe'], ['🎒', 'his bag']],
-      ['Where was the hat?', ['🐕', 'on the dog'], ['🛏️', 'on his bed'], ['🎒', 'in his bag']],
+    { title: 'The Lost Hat', emoji: '🧢', hero: 'Ben', text: '{me} lost a hat. It is not in the bag. It is not on the bed. It is on the dog!', qs: [
+      ['What did {me} lose?', ['🧢', 'a hat'], ['👟', 'a shoe'], ['🎒', 'a bag']],
+      ['Where was the hat?', ['🐕', 'on the dog'], ['🛏️', 'on the bed'], ['🎒', 'in the bag']],
       ['Is the end of the story funny or sad?', ['😂', 'funny'], ['😢', 'sad'], ['😨', 'scary']],
     ] },
     { title: 'The Garden', emoji: '🌻', text: 'Gran and I plant a seed. We water it every day. It grows and grows. Now it is a big sunflower!', qs: [
@@ -72,8 +72,22 @@
     ] },
   ];
 
+  // A story with a hero stars the child: her name goes in for {me}, and her face is on the card.
+  // Not if her name is already another person in the story (then two answers could match).
+  const starring = (story) => {
+    if (!story.hero) return story;
+    const p = typeof Learn.player === 'function' ? Learn.player() : null;
+    const mine = p && String(p.name || '').trim();
+    const everyWord = JSON.stringify([story.text, story.qs]).toLowerCase();
+    const ok = mine && mine.length <= 20 && !new RegExp(`\\b${mine.replace(/[^\w]/g, '')}\\b`, 'i').test(everyWord.replace(/\{me\}/g, ''));
+    const name = ok ? mine : story.hero;
+    const fill = (x) => (typeof x === 'string' ? x.replace(/\{me\}/g, name) : Array.isArray(x) ? x.map(fill) : x);
+    const face = ok && typeof Avatar !== 'undefined' ? `<span class="story-me">${Avatar.of(p, { cls: 'avatar-svg', withPet: false, faceOnly: true })}</span>` : '';
+    return { ...story, title: fill(story.title), text: fill(story.text), qs: fill(story.qs), face };
+  };
+
   const storyTime = (level) => {
-    const story = pick(LITTLE_STORIES);
+    const story = starring(pick(LITTLE_STORIES));
     const [q, right, ...wrong] = pick(story.qs);
     if (isTricky(level)) {
       // A fourth answer that IS in the story, but doesn't answer this question: listen carefully.
@@ -82,7 +96,7 @@
     }
     return {
       prompt: q, say: `${story.text} ... ${q}`,
-      show: `<div class="story-card"><div class="story-title"><span class="emo">${story.emoji}</span> ${esc(story.title)}</div>${tapLine(story.text, 'story-text')}</div>`,
+      show: `<div class="story-card"><div class="story-title">${story.face || ''}<span class="emo">${story.emoji}</span> ${esc(story.title)}</div>${tapLine(story.text, 'story-text')}</div>`,
       answer: right[1],
       choices: shuffle([right, ...wrong]).map(([e, c]) => pictureOpt(c, e, c)),
     };
@@ -95,11 +109,11 @@
   // =====================================================================
 
   const BIG_STORIES = [
-    { title: 'The Sleepover', kind: 'story', text: 'Ruby was staying at Nan’s house for the first time. When the lights went out, she heard a scratch, scratch, scratch at the window. Ruby hid under the blanket. Nan opened the curtains. It was only a branch from the old tree, tapping in the wind. Ruby laughed and soon fell asleep.', qs: [
-      ['Where was Ruby staying?', 'at Nan’s house', 'at school camp', 'at a hotel'],
+    { title: 'The Sleepover', kind: 'story', hero: 'Ruby', text: '{me} was staying at Nan’s house for the first time. When the lights went out, {me} heard a scratch, scratch, scratch at the window. {me} hid under the blanket. Nan opened the curtains. It was only a branch from the old tree, tapping in the wind. {me} laughed and soon fell asleep.', qs: [
+      ['Where was {me} staying?', 'at Nan’s house', 'at school camp', 'at a hotel'],
       ['What made the scratching sound?', 'a branch', 'a cat', 'a mouse'],
-      ['How did Ruby feel when she heard the sound?', 'scared', 'bored', 'hungry'],
-      ['How did Ruby feel at the end?', 'calm and happy', 'angry', 'still scared'],
+      ['How did {me} feel when the sound came?', 'scared', 'bored', 'hungry'],
+      ['How did {me} feel at the end?', 'calm and happy', 'angry', 'still scared'],
     ] },
     { title: 'Wombats', kind: 'facts', text: 'Wombats are Australian animals. They have short legs and strong claws for digging. Wombats dig long tunnels called burrows. They sleep in their burrows during the day and come out at night to eat grass and roots.', qs: [
       ['When do wombats sleep?', 'during the day', 'at night', 'only in winter'],
@@ -113,27 +127,27 @@
       ['What shape do you cut the bread into?', 'triangles', 'circles', 'squares'],
       ['What goes on top of the butter?', 'sprinkles', 'jam', 'cheese'],
     ] },
-    { title: 'A Letter to Grandpa', kind: 'letter', text: 'Dear Grandpa, Thank you for the kite you sent me for my birthday. Dad and I flew it at the park on Sunday. It went higher than the trees! I love it. Love from Zara', qs: [
-      ['Who wrote the letter?', 'Zara', 'Grandpa', 'Dad'],
-      ['Why did Zara write the letter?', 'to say thank you', 'to ask for a kite', 'to say sorry'],
+    { title: 'A Letter to Grandpa', kind: 'letter', hero: 'Zara', text: 'Dear Grandpa, Thank you for the kite you sent me for my birthday. Dad and I flew it at the park on Sunday. It went higher than the trees! I love it. Love from {me}', qs: [
+      ['Who wrote the letter?', '{me}', 'Grandpa', 'Dad'],
+      ['Why did {me} write the letter?', 'to say thank you', 'to ask for a kite', 'to say sorry'],
       ['Where did they fly the kite?', 'at the park', 'at the beach', 'at school'],
       ['When did they fly the kite?', 'on Sunday', 'on Monday', 'at night'],
     ] },
-    { title: 'The Missing Sock', kind: 'story', text: 'Max could only find one red sock. He looked under his bed. He looked in the washing basket. Then he saw his puppy, Biscuit, wagging her tail. A red sock was hanging out of her mouth! “Biscuit!” laughed Max.', qs: [
-      ['What was the problem in the story?', 'Max lost a sock', 'Max lost his puppy', 'Max was late for school'],
-      ['Who had the sock?', 'Biscuit the puppy', 'Max’s mum', 'nobody'],
+    { title: 'The Missing Sock', kind: 'story', hero: 'Max', text: '{me} could only find one red sock. {me} looked under the bed. {me} looked in the washing basket. Then {me} saw Biscuit the puppy, wagging her tail. A red sock was hanging out of her mouth! “Biscuit!” laughed {me}.', qs: [
+      ['What was the problem in the story?', '{me} lost a sock', '{me} lost the puppy', '{me} was late for school'],
+      ['Who had the sock?', 'Biscuit the puppy', 'Mum', 'nobody'],
       ['Which clue tells you Biscuit was happy?', 'she was wagging her tail', 'she was hiding', 'she was asleep'],
-      ['Where did Max look first?', 'under his bed', 'in the washing basket', 'in the garden'],
+      ['Where did {me} look first?', 'under the bed', 'in the washing basket', 'in the garden'],
     ] },
     { title: 'Sea Turtles', kind: 'facts', text: 'Sea turtles live in the ocean, but they lay their eggs on the beach. A mother turtle digs a hole in the sand and lays about one hundred eggs. When the baby turtles hatch, they race down to the sea.', qs: [
       ['Where do sea turtles lay their eggs?', 'on the beach', 'in the sea', 'in a tree'],
       ['About how many eggs does a mother turtle lay?', 'one hundred', 'ten', 'two'],
       ['What do baby turtles do after they hatch?', 'race to the sea', 'stay in the hole', 'climb the trees'],
     ] },
-    { title: 'Sports Day', kind: 'story', text: 'Lena was the slowest runner in her class, but she never gave up. On sports day, she tripped near the start of the race. She got up, brushed off her knees and kept running. She came last, but everyone clapped the loudest for her.', qs: [
-      ['What kind of person is Lena?', 'she never gives up', 'she is lazy', 'she is unkind'],
-      ['What happened near the start of the race?', 'Lena tripped', 'Lena won', 'Lena stopped running'],
-      ['Why did everyone clap so loudly for Lena?', 'she kept going', 'she came first', 'she told a joke'],
+    { title: 'Sports Day', kind: 'story', hero: 'Lena', text: '{me} was the slowest runner in the class, but never gave up. On sports day, {me} tripped near the start of the race. {me} got up, brushed off both knees and kept running. {me} came last, but everyone clapped the loudest for {me}.', qs: [
+      ['What kind of person is {me}?', 'never gives up', 'lazy', 'unkind'],
+      ['What happened near the start of the race?', '{me} tripped', '{me} won', '{me} stopped running'],
+      ['Why did everyone clap so loudly for {me}?', '{me} kept going', '{me} came first', '{me} told a joke'],
     ] },
     { title: 'Our Chooks', kind: 'poem', text: 'Our chooks say cluck, cluck, cluck. They scratch around the yard for luck. Each morning in the nesting box, we find brown eggs, all safe from fox!', qs: [
       ['What are chooks?', 'chickens', 'ducks', 'puppies'],
@@ -155,7 +169,7 @@
   ];
 
   const storyTimeS1 = (level) => {
-    const story = pick(BIG_STORIES);
+    const story = starring(pick(BIG_STORIES));
     const [q, right, ...wrong] = pick(story.qs);
     if (isTricky(level)) {
       // A fourth answer that IS in the text, but answers a different question.
@@ -164,7 +178,7 @@
     }
     return {
       prompt: q, words: true, layout: 'column',
-      show: `<div class="story-card big"><div class="story-title">${esc(story.title)}</div><p class="story-text">${esc(story.text)}</p>${hearButton(story.text)}</div>`,
+      show: `<div class="story-card big"><div class="story-title">${story.face || ''}${esc(story.title)}</div><p class="story-text">${esc(story.text)}</p>${hearButton(story.text)}</div>`,
       answer: right,
       choices: shuffle([right, ...wrong]).map((c) => opt(c, esc(c), c)),
     };

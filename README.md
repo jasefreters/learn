@@ -123,7 +123,7 @@ The dock beside the map (under it on phones and upright iPads) holds most of the
 
 Turned on for each device on the grown-ups page (`js/voice.js`). Until a line is ready, or if anything goes wrong, the device's own voice talks, so there is always a voice.
 
-- **Computers** make it themselves: Kokoro, an open-source voice (`js/voice-worker.js`, a 90 MB download), and nothing is sent anywhere.
+- **Computers** make it themselves: Kokoro, an open-source voice (`js/voice-worker.js`, a 90 MB download). It loads again on every page, so until it's ready, or when a line takes more than about a second, that line comes from the server's voice instead (below), so the device's own robot voice is rarely heard.
 - **iPads, phones and slower devices** can't run that model (it runs out of memory, and on iPads it can make Safari reload the page). They ask the server (`POST /api/voice`), which makes the line with Cloudflare's Deepgram Aura voice (it keeps nothing) and keeps it in Cloudflare's cache, so each line is only made once. Only signed-in players can use it, up to 20,000 characters each a day. Cloudflare gives about 7,000 characters a day free; after that it costs US$0.015 for each 1,000 characters on the Workers Paid plan (on the free plan it stops for the day and the device voice talks).
 - Every line is also kept on the device (Cache Storage, about the newest 2,500), so it plays at once next time, even offline.
 

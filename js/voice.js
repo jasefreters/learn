@@ -20,7 +20,8 @@ const Voice = (() => {
     { id: 'bm_george', cloud: 'helios', name: 'George (British)' },
   ];
   // If the AI voice hasn't started talking by then, the device voice says it instead.
-  const WAIT_MS = 3500;
+  const WAIT_MS = 5000; // the longest to wait for an AI line before the device's own voice reads it
+  const BACKUP_MS = 1200; // a computer's own AI voice still not ready after this: ask the cloud too
 
   // Load the worker with the same ?v= as this script, so phones don't keep an old copy.
   const VERSION = (document.currentScript && new URL(document.currentScript.src).search) || '';
@@ -67,7 +68,7 @@ const Voice = (() => {
   const cache = new Map(); // "voice|text" -> AudioBuffer
   const queue = []; // { key, text, voice }
   let busy = null; // key being made right now
-  let wanted = null; // { key, timer } the line we're waiting to play
+  let wanted = null; // { keys, timer, backup } the line we're waiting to play (made here, or by the cloud)
   let playing = null; // AudioBufferSourceNode
   let nextId = 1;
 
@@ -111,7 +112,7 @@ const Voice = (() => {
 
   const stop = () => {
     if (playing) { try { playing.stop(); } catch { /* already stopped */ } playing = null; }
-    if (wanted) { clearTimeout(wanted.timer); wanted = null; }
+    if (wanted) { clearTimeout(wanted.timer); clearTimeout(wanted.backup); wanted = null; }
   };
 
   const play = (buffer) => {
@@ -129,7 +130,7 @@ const Voice = (() => {
   // A line is ready: keep it, and play it if it's the one we're waiting for.
   const madeLine = (key, buffer) => {
     cache.set(key, buffer);
-    if (wanted && wanted.key === key) { clearTimeout(wanted.timer); wanted = null; play(buffer); }
+    if (wanted && wanted.keys.includes(key)) { clearTimeout(wanted.timer); clearTimeout(wanted.backup); wanted = null; play(buffer); }
   };
 
   // Turning sound file bytes into sound. Older iPads only have the callback form.
@@ -247,18 +248,36 @@ const Voice = (() => {
   const keyFor = (text) => `${engine}|${voiceId}|${text}`;
   const jobFor = (words, extra) => ({ key: keyFor(words), text: words, voice: voiceId, cloud: cloudVoice(), ...extra });
 
+  // A computer makes the AI voice itself, but it loads again on every page and some lines take a
+  // while. Until it's ready, or when a line is slow, the cloud makes that line (if she's signed in),
+  // so the device's own robot voice is only for when neither can.
+  const cloudJob = (words) => ({ key: `cloud|${voiceId}|${words}`, text: words, voice: voiceId, cloud: cloudVoice() });
+  const askCloud = (job) => { if (!cache.has(job.key)) fromCloud(job).then((b) => madeLine(job.key, b), () => {}); };
+
   const speak = (text, fallback) => {
     stop();
-    if (mode !== 'ai' || state !== 'ready' || (engine === 'local' && slow())) return false;
+    if (mode !== 'ai' || !supported) return false;
+    const local = engine === 'local';
+    const ready = state === 'ready' && !(local && slow());
+    const backup = local && (state === 'loading' || state === 'ready') && !!token();
+    if (!ready && !backup) return false;
     const words = clean(text);
     if (!words) return false;
     const key = keyFor(words);
+    const fromSky = local ? cloudJob(words) : null;
     if (cache.has(key)) { play(cache.get(key)); return true; }
-    // Only the newest line matters: drop older lines that were waiting to be spoken.
-    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].speak) queue.splice(i, 1);
-    if (busy !== key) queue.unshift(jobFor(words, { speak: true }));
-    wanted = { key, timer: setTimeout(() => { wanted = null; if (fallback) fallback(text); }, WAIT_MS) };
-    pump();
+    if (fromSky && cache.has(fromSky.key)) { play(cache.get(fromSky.key)); return true; }
+    if (ready) {
+      // Only the newest line matters: drop older lines that were waiting to be spoken.
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].speak) queue.splice(i, 1);
+      if (busy !== key) queue.unshift(jobFor(words, { speak: true }));
+    }
+    wanted = {
+      keys: fromSky ? [key, fromSky.key] : [key],
+      timer: setTimeout(() => { wanted = null; if (fallback) fallback(text); }, WAIT_MS),
+      backup: backup ? setTimeout(() => askCloud(fromSky), ready ? BACKUP_MS : 0) : null,
+    };
+    if (ready) pump();
     return true;
   };
 

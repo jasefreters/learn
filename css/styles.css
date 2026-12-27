@@ -1754,7 +1754,7 @@ body.lights-off::after { content: ''; position: fixed; inset: 0; z-index: 30; ba
 /* ---------- Her avatar in more places ---------- */
 /* Games: a thinking look for "I don't know", and a dance that lasts longer with more stars. */
 .buddy.think .avatar-svg { animation: think 1.6s ease-in-out; transform-origin: 50% 90%; }
-.buddy.think::after { content: '💭'; position: absolute; top: -6px; right: 4%; font-size: 2.6rem; animation: pop .4s both, fade-out .5s 1.4s forwards; pointer-events: none; }
+.buddy.think::after { content: '?'; position: absolute; top: -10px; right: 2%; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 #2d2a4a22; color: #9d4edd; font-size: 2rem; font-weight: 800; animation: pop .4s both, fade-out .5s 1.4s forwards; pointer-events: none; }
 @keyframes think { 20%, 80% { transform: rotate(-7deg); } }
 @keyframes fade-out { to { opacity: 0; } }
 .buddy.dance .avatar-svg { animation: dance .6s var(--dances, 3); }
@@ -1763,7 +1763,7 @@ body.lights-off::after { content: ''; position: fixed; inset: 0; z-index: 30; ba
 /* Waving: the right arm (used in the turn banner). */
 .wave-me .arm-r { animation: wave .35s ease-in-out 4 alternate; }
 /* Number line: she stands on the line and hops. */
-.frog.me-hop { top: 6px; width: 46px; font-size: 0; }
+.frog.me-hop { top: -8px; width: 58px; font-size: 0; }
 .me-hop .avatar-svg { display: block; width: 100%; height: auto; }
 .drag-ghost .me-hop { display: block; width: 46px; }
 /* Check-up: she rides the bar with her pet. */

@@ -112,10 +112,7 @@ test('help never takes away the right answer', async () => {
     for (const [id, age] of jobs.filter((_, i) => i % 4 === k)) {
       await p.evaluate((a) => localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })), age);
       await p.goto(`${ROOT}/play.html?skill=${id}`);
-      try { await p.click('.panel .pill', { timeout: 3000 }); } catch (e) {
-        await p.screenshot({ path: '/tmp/claude-0/s/229036283631/scratchpad/nopill.png' });
-        console.log('NOPILL', p.url(), (await p.locator('body').innerText()).slice(0, 300)); throw e;
-      }
+      await p.click('.panel .pill');
       const r = await p.evaluate(async () => {
         const help = document.getElementById('help');
         help.click(); help.click(); help.click();
@@ -185,15 +182,19 @@ test('the how-tricky meter moves down and up and is remembered', async () => {
   await p.goto(ROOT + '/index.html');
   // plan: 'any' (the first question, made before the test can watch), 'right' first time, or 'miss' then right.
   const play = async (id, age, plan) => {
-    await p.evaluate((a) => { localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, age);
-    await p.goto(`${ROOT}/play.html?skill=${id}`);
-    // Keep each question the game makes from now on, so the test knows the right answer.
-    await p.evaluate((i) => {
-      window.made = [];
-      const s = Topics.SKILLS[i]; const make = s.make;
-      s.make = (l) => { let q; do { q = make(l); } while (q.build); window.made.push(q); return q; }; // tap questions only
-    }, id);
-    await p.click('.panel .pill');
+    // The first question is made as the page opens, so it can be a drag one: then open the game again.
+    for (let tries = 0; tries < 8; tries++) {
+      await p.evaluate((a) => { localStorage.removeItem('learn-steps'); localStorage.setItem('learn-v2', JSON.stringify({ current: 't', accounts: { t: { user: { id: 't', name: 'Test', age: a }, token: 'x', state: {}, pending: [] } } })); }, age);
+      await p.goto(`${ROOT}/play.html?skill=${id}`);
+      // Keep each question the game makes from now on, so the test knows the right answer.
+      await p.evaluate((i) => {
+        window.made = [];
+        const s = Topics.SKILLS[i]; const make = s.make;
+        s.make = (l) => { let q; do { q = make(l); } while (q.build); window.made.push(q); return q; }; // tap questions only
+      }, id);
+      await p.click('.panel .pill');
+      if (await p.locator('#choices button.choice').count()) break;
+    }
     return p.evaluate(async (moves) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const seen = [];

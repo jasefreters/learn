@@ -120,6 +120,29 @@ test('every game page opens without errors', async () => {
   assert.deepStrictEqual(errors, []);
 });
 
+// A wi-fi sign-in page or web filter can answer in the server's place. That must never wipe a saved
+// player, and a player already damaged that way must still leave the sign-in buttons on the first page.
+test('a saved player missing its details never leaves a blank first page', async () => {
+  const p = await browser.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.route(/^https?:/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>Sign in to this wi-fi</p>' }));
+  await p.goto(`${ROOT}/index.html`);
+  await p.evaluate(() => localStorage.setItem('learn-v2', JSON.stringify({ current: 'u1', accounts: {
+    u1: { token: 'x', pending: [] }, u2: { user: { id: 'u2', name: 'Sam', age: 5 }, token: 'y' } } })));
+  await p.reload();
+  await p.waitForTimeout(300);
+  const seen = await p.evaluate(() => ({ buttons: !!document.getElementById('show-login').offsetParent, names: [...document.querySelectorAll('.player b')].map((b) => b.textContent) }));
+  await p.evaluate(() => Learn.switchTo('u2'));
+  await p.evaluate(() => Learn.refresh());
+  await p.waitForTimeout(300);
+  const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('learn-v2')).accounts.u2.user);
+  await p.close();
+  assert.deepStrictEqual(errs, []);
+  assert.deepStrictEqual(seen, { buttons: true, names: ['Sam'] });
+  assert.deepStrictEqual(kept, { id: 'u2', name: 'Sam', age: 5 });
+});
+
 // The 💡 help button may take one wrong answer away, but never the right one, and always leaves at least two.
 test('help never takes away the right answer', async () => {
   const ids = await page.evaluate(() => Object.entries(Topics.SKILLS).filter(([, s]) => s.make).map(([id]) => id));

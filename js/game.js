@@ -47,8 +47,22 @@ const Learn = (() => {
   // ---------- Saved accounts on this device ----------
 
   const load = () => {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { current: null, accounts: {} }; } catch { return { current: null, accounts: {} }; }
+    let store = null;
+    try { store = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { /* unreadable: start again */ }
+    if (!store || typeof store !== 'object' || !store.accounts || typeof store.accounts !== 'object') return { current: store && store.current || null, accounts: {} };
+    // Mend a saved player that lost its details (an older copy of the site saved a wi-fi sign-in
+    // page's answer as if it came from the server). The sign-in token is kept, so the next
+    // refresh from the server fills the details back in; until then it counts as signed out.
+    Object.entries(store.accounts).forEach(([key, a]) => {
+      if (!a || typeof a !== 'object') { delete store.accounts[key]; return; }
+      if (!a.user || a.user.id == null) a.user = { id: a.user && a.user.id != null ? a.user.id : key };
+      if (!a.state || typeof a.state !== 'object') a.state = {};
+      if (!Array.isArray(a.pending)) a.pending = [];
+    });
+    return store;
   };
+  // A saved player with a name and age (not one waiting for the server to fill its details back in).
+  const whole = (a) => !!(a && a.user && a.user.name && Number.isFinite(a.user.age));
   const save = (store) => localStorage.setItem(STORE_KEY, JSON.stringify(store));
   // The signed-in account, or another one saved on this device (playing together).
   const account = (id) => {
@@ -68,7 +82,7 @@ const Learn = (() => {
   // The player as this device sees them: last server copy + changes not yet sent.
   const player = (id) => {
     const acc = account(id);
-    if (!acc) return null;
+    if (!whole(acc)) return null;
     const state = JSON.parse(JSON.stringify({ ...Rules.newState(), ...acc.state }));
     acc.pending.forEach((op) => Rules.apply(state, op, acc.user.age));
     return {
@@ -92,8 +106,10 @@ const Learn = (() => {
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    let data = {};
-    try { data = await res.json(); } catch { /* empty */ }
+    let data = null;
+    try { data = await res.json(); } catch { /* not the server: a wi-fi sign-in page or a web filter */ }
+    if (res.ok && (!data || typeof data !== 'object')) throw Object.assign(new Error("Can't reach the server"), { status: 0 });
+    data = data || {};
     if (!res.ok) {
       const err = new Error(data.error || 'Something went wrong');
       err.status = res.status;
@@ -132,7 +148,7 @@ const Learn = (() => {
     save(fresh);
     changed();
   };
-  const savedAccounts = () => Object.values(load().accounts);
+  const savedAccounts = () => Object.values(load().accounts).filter(whole);
 
   // The server said this device's sign-in is no longer valid (e.g. passcode changed).
   const expired = (id) => {
@@ -151,6 +167,7 @@ const Learn = (() => {
     const batch = acc.pending.slice(0, 50);
     try {
       const data = await api('POST', '/api/ops', { ops: batch }, acc.token);
+      if (!data.state || !data.user || !Array.isArray(data.results)) throw new Error("The server's answer was cut short");
       const done = new Set(data.results.map((r) => r.id));
       updateAccount(acc.user.id, (a) => {
         a.state = data.state;
@@ -176,6 +193,7 @@ const Learn = (() => {
     if (!acc) return;
     try {
       const data = await api('GET', '/api/state', null, acc.token);
+      if (!data.state || !data.user) return;
       updateAccount(acc.user.id, (a) => { a.state = data.state; a.user = data.user; delete a.expired; });
       changed();
       flush();

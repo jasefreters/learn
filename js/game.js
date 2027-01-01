@@ -1363,3 +1363,9 @@ const Learn = (() => {
     applyBackground, starSlots, face, icon, sayThenGo, tripGo, doorAt, soundReady, morphBack, fullButton, trickyList, trickyCount, startTricky, say, hush, confetti, panel, bar, fillBar, start,
   };
 })();
+
+// Keep a copy of the site on this device so it opens without the internet (sw.js).
+// Only on the real website: not when the files are opened straight from a folder.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* fine: it works online */ }));
+}

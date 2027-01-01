@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Let's Learn">
   <link rel="apple-touch-icon" href="img/ui/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261229030119">
+  <link rel="stylesheet" href="css/styles.css?v=20270101021644">
   <!-- Arriving through a door (from the map into a place, or back out): start hidden, so the page
        can open out of the door. And when the browser skips a page-to-page blend, that's fine: don't
        count it as an error. -->
@@ -32,6 +32,12 @@
       <button class="pill go-pill" type="submit">Sign in</button>
     </form>
 
+
+    <section class="form-card voice-card" aria-labelledby="app-title" id="app-card">
+      <h2 id="app-title">📱 Put it on the home screen</h2>
+      <p class="hint">Let's Learn then opens like an app: full screen, with its own icon and no Safari buttons to tap by mistake. It also works without the internet once it has been opened online, and sends her stars when the internet is back.</p>
+      <p class="admin-note" id="app-how">On an iPad or iPhone: in Safari, tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>. On Android or a computer: open the browser's menu and choose <b>Install</b> or <b>Add to Home screen</b>.</p>
+    </section>
 
     <section class="form-card voice-card" aria-labelledby="font-title">
       <h2 id="font-title">✍️ Writing font on this device</h2>
@@ -62,20 +68,20 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261229030119"></script>
-  <script src="js/rules.js?v=20261229030119"></script>
-  <script src="js/avatar.js?v=20261229030119"></script>
-  <script src="js/sound.js?v=20261229030119"></script>
-  <script src="js/voice.js?v=20261229030119"></script>
-  <script src="js/game.js?v=20261229030119"></script>
-  <script src="js/checkup.js?v=20261229030119"></script>
-  <script src="js/fun.js?v=20261229030119"></script>
-  <script src="js/draw.js?v=20261229030119"></script>
-  <script src="js/readings.js?v=20261229030119"></script>
-  <script src="js/skills.js?v=20261229030119"></script>
-  <script src="js/skills-s1.js?v=20261229030119"></script>
-  <script src="js/stories.js?v=20261229030119"></script>
-  <script src="js/words.js?v=20261229030119"></script>
+  <script src="js/config.js?v=20270101021644"></script>
+  <script src="js/rules.js?v=20270101021644"></script>
+  <script src="js/avatar.js?v=20270101021644"></script>
+  <script src="js/sound.js?v=20270101021644"></script>
+  <script src="js/voice.js?v=20270101021644"></script>
+  <script src="js/game.js?v=20270101021644"></script>
+  <script src="js/checkup.js?v=20270101021644"></script>
+  <script src="js/fun.js?v=20270101021644"></script>
+  <script src="js/draw.js?v=20270101021644"></script>
+  <script src="js/readings.js?v=20270101021644"></script>
+  <script src="js/skills.js?v=20270101021644"></script>
+  <script src="js/skills-s1.js?v=20270101021644"></script>
+  <script src="js/stories.js?v=20270101021644"></script>
+  <script src="js/words.js?v=20270101021644"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY = 'learn-admin-token';
@@ -366,6 +372,11 @@
       pickName.addEventListener('change', () => { Voice.setVoice(pickName.value); Learn.say('Hello! Let\'s learn together.'); });
       document.getElementById('voice-test').addEventListener('click', () => Learn.say(['Hello! Let\'s learn together. Can you count to ten?', 'How many apples are there? Count them, then tap the number.', 'Which number sentence matches the picture? 5 plus 4 equals 9, or 9 minus 4 equals 5?'][tests++ % 3]));
     })();
+  </script>
+  <script>
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+      document.getElementById('app-how').textContent = '✅ This device opens it from the home screen already.';
+    }
   </script>
 </body>
 </html>

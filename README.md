@@ -138,4 +138,8 @@ Chromium). `cd server && npm test` checks the sync server.
 
 ## After changing js/ or css/
 
-Run `sh bump-version.sh` so browsers fetch the new files instead of old cached copies.
+Run `sh bump-version.sh` so browsers fetch the new files instead of old cached copies. It also updates `sw.js` with the new version and the list of files to keep on each device, so run it after adding a page or a picture too.
+
+## Offline and the home screen
+
+`sw.js` keeps a copy of the whole site (about 4 MB) on each device after its first visit online. Pages come from the internet when it answers within 4 seconds, otherwise from the saved copy; code, styles and pictures come from the saved copy. Progress made offline waits on the device and is sent when the internet is back. Signing in, the AI voice and the server still need the internet (the device voice talks instead). `manifest.webmanifest` and the Apple settings in each page let it open full screen from the home screen; the grown-ups page says how to add it. Safari can clear a website's saved copy after a few weeks without a visit, but not one added to the home screen.
